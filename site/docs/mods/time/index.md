@@ -1,10 +1,10 @@
 # Time System
 
-The in-game clock tracks time progression and drives day/night lighting cycles. Time affects quest progression, character stats, and scene appearance via the `light_use_time` feature.
+The in-game clock advances game time and drives the day/night lighting cycle through `light_use_time`. Mods can react to `TimeTickEvent`.
 
 ## Time data structure
 
-Time is tracked in `TimeData` as a single tick counter, from which all other values are derived:
+`TimeData` derives its clock values from a minute counter. The calendar uses 30-day months and 12 months per year, for a total of 360 days.
 
 | Property | Type | Description |
 |---|---|---|

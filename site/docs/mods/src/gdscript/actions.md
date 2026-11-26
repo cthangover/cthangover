@@ -1,10 +1,11 @@
 # Scenario Actions
 
-A GDScript that has both `get_name()` and `run(ctx)` is registered as a **scenario action**. The `ctx` parameter is a `GDActionContext` providing access to all game subsystems.
+Implement `get_name()` and `run(ctx)` in a script selected by `gd_sources`. The loader registers the action under the nonempty name returned by the script. When a scenario calls it, `run(ctx)` receives a `GDActionContext`.
 
 ## Minimal action
 
-`scripts/greet.gd`:
+Save the script as `scripts/greet.gd`.
+
 ```gdscript
 extends RefCounted
 
@@ -15,7 +16,8 @@ func run(ctx):
     ctx.Log("EVENT", "Hello from GDScript!")
 ```
 
-Usage in `.scenario`:
+Call it from a `.scenario` file.
+
 ```scenario
 action my.hello
 ```
@@ -31,8 +33,10 @@ func get_name():
 func run(ctx):
     var name = ctx.GetParam("name")
     var count = ctx.GetParam("count")
-    if name == "":
+    if not name:
         name = "Unknown"
+    if not count:
+        count = "1"
     ctx.Log("EVENT", "Announcing: " + name + " x" + count)
 ```
 
@@ -40,42 +44,39 @@ func run(ctx):
 action my.announce name=Marao count=3
 ```
 
-## Action context (GDActionContext) API
-
-The `ctx` object provides these properties and methods:
+## Action context
 
 | Member | Type | Description |
-|---|---|---|
-| `GetParam(name)` | `string` | Read a parameter passed via `key=value` in the DSL |
-| `Log(category, msg)` | `void` | Debug-level log |
-| `LogWarning(category, msg)` | `void` | Warning-level log |
-| `Quests` | `GDQuestService` | Full quest subsystem API |
-| `Character` | `GDCharacterService` | Character party management |
-| `Battle` | `GDBattleService` | Battle initiation |
-| `Lighting` | `GDLightingService` | Lighting/depth map control |
-| `Scene` | `GDSceneNodeService` | Scene node instantiation/removal |
-| `Inventory` | `GDInventoryService` | Player inventory queries and mutations |
-| `ModRegistry` | `GDModRegistryService` | Loaded mod introspection |
-| `PublishEvent(key, data)` | `void` | Publish an event to the global event bus (see [Events](../../events/)) |
+| --- | --- | --- |
+| `GetParam(name)` | `string` | Read a scenario variable, including a parameter passed as `key=value`. Treat missing or empty values as absent. |
+| `Log(category, msg)` | `void` | Write a debug-level message. |
+| `LogWarning(category, msg)` | `void` | Write a warning. |
+| `Quests` | `GDQuestService` | Query quests and update status, progress and tags. |
+| `Character` | `GDCharacterService` | Modify the party and unlock skills. |
+| `Lighting` | `GDLightingService` | Control lighting and the use of in-game time. |
+| `Scene` | `GDSceneNodeService` | Instantiate and remove scene nodes. |
+| `Inventory` | `GDInventoryService` | Query and change the inventory. |
+| `ModRegistry` | `GDModRegistryService` | Query loaded mods. |
+| `PublishEvent(key, data)` | `void` | Send an event on the global event bus. See [Events](../../events/). |
 
-## Service API reference
+## Service methods
 
 ### GDQuestService
 
 | Method | Description |
-|---|---|
-| `Exists(id)` | Check if a quest is registered |
-| `SetStatus(id, status)` | Set quest lifecycle state (e.g. `"Active"`, `"Completed"`) |
-| `SetDataStatus(id, level)` | Set numeric progress counter |
-| `AddTag(id, tag)` | Attach a tag for conditional logic |
-| `RemoveTag(id, tag)` | Remove a tag |
-| `SendNotification(id)` | Trigger "Quest Updated" UI popup |
+| --- | --- |
+| `Exists(id)` | Check whether a quest is registered. |
+| `SetStatus(id, status)` | Set the quest state, for example `"Progress"` or `"End"`. |
+| `SetDataStatus(id, level)` | Set the numeric progress value. |
+| `AddTag(id, tag)` | Add a tag for scenario conditions. |
+| `RemoveTag(id, tag)` | Remove a tag. |
+| `SendNotification(id)` | Show a quest update notification. |
 
 ```gdscript
 func run(ctx):
     var qid = ctx.GetParam("quest_id")
     if ctx.Quests.Exists(qid):
-        ctx.Quests.SetStatus(qid, "Active")
+        ctx.Quests.SetStatus(qid, "Progress")
         ctx.Quests.AddTag(qid, "started_by_gd")
         ctx.Quests.SendNotification(qid)
 ```
@@ -83,47 +84,42 @@ func run(ctx):
 ### GDCharacterService
 
 | Method | Description |
-|---|---|
-| `AddToParty(type)` | Add a character to the player's party |
-| `SendNotification(type)` | Show "new party member" UI popup |
-
-### GDBattleService
-
-| Method | Description |
-|---|---|
-| `Init(sceneType, enemies, questId, newTag)` | Construct battle data and prepare encounter |
-
-Pass empty strings `""` for `questId`/`newTag` to omit them.
+| --- | --- |
+| `AddToParty(type)` | Add a character to the player's party. |
+| `SendNotification(type)` | Show a party member notification. |
+| `AddSkill(id)` | Unlock a skill by ID. |
 
 ### GDLightingService
 
 | Method | Description |
-|---|---|
-| `ClearDepthMap()` | Reset lighting depth/albedo maps |
-| `SetUseTime(useTime)` | Enable/disable time-of-day lighting |
+| --- | --- |
+| `ClearDepthMap()` | Reset lighting depth and albedo maps. |
+| `SetUseTime(useTime)` | Enable or disable time-of-day lighting. |
 
 ### GDSceneNodeService
 
 | Method | Description |
-|---|---|
-| `Instantiate(scenePath, nodeName)` | Load a PackedScene and add to scene tree |
-| `Remove(nodeName)` | Remove and free a named node |
+| --- | --- |
+| `Instantiate(scenePath, nodeName)` | Load a PackedScene and add a named node to the scene tree. |
+| `Remove(nodeName)` | Remove and free the named node. |
 
 ### GDInventoryService
 
 | Method | Description |
-|---|---|
-| `HasItem(id)` | Check if item exists in inventory |
-| `CheckCount(id)` | Get stack count of an item |
-| `Add(id, count)` | Add items (default count=1) |
-| `Remove(id, count)` | Remove items (returns `true` on success) |
+| --- | --- |
+| `HasItem(id)` | Check whether the inventory contains the item. |
+| `CheckCount(id)` | Return the total quantity of the item across slots. |
+| `Add(id, count)` | Add items. The default count is 1. |
+| `Remove(id, count)` | Remove items. Returns `true` on success. The default count is 1. |
+
+The inventory wrapper also has `HasItemByItem(item)`, `CheckCountByItem(item)`, `AddByItem(item, count)` and `RemoveByItem(item, count)` for [GDItem](items.md) objects.
 
 ### GDModRegistryService
 
 | Method | Description |
-|---|---|
-| `IsLoaded(modId)` | Check if a mod is loaded |
-| `GetOrderedModIds()` | Get ordered list of loaded mod IDs |
+| --- | --- |
+| `IsLoaded(modId)` | Check whether a mod is loaded. |
+| `GetOrderedModIds()` | Return the mod IDs in load order. |
 
 ## Full action example
 
@@ -137,7 +133,7 @@ func run(ctx):
     var quest = ctx.GetParam("quest_id")
     var hero = ctx.GetParam("hero")
 
-    ctx.Quests.SetStatus(quest, "Active")
+    ctx.Quests.SetStatus(quest, "Progress")
     ctx.Quests.AddTag(quest, "gds_managed")
     ctx.Quests.SendNotification(quest)
 
@@ -145,5 +141,5 @@ func run(ctx):
     ctx.Character.SendNotification(hero)
 
     if ctx.ModRegistry.IsLoaded("cthangover_game"):
-        ctx.Log("EVENT", "Core is loaded, all good")
+        ctx.Log("EVENT", "cthangover_game is loaded")
 ```

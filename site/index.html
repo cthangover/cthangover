@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="/img/favicon-16.png" sizes="16x16">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/fonts.css?v=20261105">
-<link rel="stylesheet" href="/css/style.css?v=20261120">
+<link rel="stylesheet" href="/css/style.css?v=20261126m">
 <script>document.documentElement.classList.add("js");</script>
 </head>
 
@@ -68,11 +68,13 @@
       <div class="ctarow">
         <a class="btn btn-gold" href="/quickstart.html"><span data-i18n="cta_start">Start in 5 minutes</span><span class="arr">→</span></a>
         <a class="btn btn-ghost" href="#gallery" data-i18n="cta_gallery">See the game</a>
+        <a class="btn btn-ghost" href="#host-debug">Host Debug</a>
       </div>
       <div class="stats">
+        <div class="stat"><div class="n" id="statMods">74</div><div class="l" id="statModsLabel">mods in public repositories</div></div>
+        <div class="stat"><div class="n" id="statPrivateMods">46</div><div class="l" id="statPrivateModsLabel">mods in private repositories</div></div>
         <div class="stat"><div class="n" id="statDsl">32</div><div class="l" data-i18n="st_dsl_l">DSL commands</div></div>
-        <div class="stat"><div class="n" id="statMods">76</div><div class="l" data-i18n="st_mods_l">mods in the repository</div></div>
-        <div class="stat"><div class="n" id="statLoc">249K</div><div class="l" data-i18n="st_loc_l">lines of C#, kernel and mods</div></div>
+        <div class="stat"><div class="n" id="statLoc">261K</div><div class="l" data-i18n="st_loc_l">lines of C#, kernel and mods</div></div>
         <div class="stat"><div class="n" id="statBattle">3</div><div class="l" data-i18n="st_battle_l">battle rulesets</div></div>
       </div>
     </div>
@@ -80,7 +82,42 @@
       <figure class="hs hs-main"><img src="/img/shots/stas_case__02_capital_gates.jpg?v=20261104" alt=""></figure>
       <figure class="hs hs-a"><img src="/img/shots/card_played__battle_round4.thumb.jpg?v=marao_retake_20261104T065313Z" alt=""></figure>
       <figure class="hs hs-b"><img src="/img/shots/site_shots__panel_inventory.thumb.jpg?v=20261104" alt=""></figure>
+      <figure class="hs hs-meadow"><img src="/img/demos/flower-meadow.webp" width="768" height="410" alt=""></figure>
     </div>
+  </div>
+</section>
+
+<section id="why-cthangover" aria-labelledby="whyCthangoverTitle">
+  <div class="wrap">
+    <div class="sechead reveal">
+      <div class="cap" data-i18n="why-cthangover_cap">Мод — это всё</div>
+      <h2 class="sec" id="whyCthangoverTitle" data-i18n="why_title">Зачем Cthangover, если есть Godot и плагины для моддинга?</h2>
+      <p class="sub" data-i18n="why_intro">В Cthangover моды определяют устройство самой игры. Коллекция модов задаёт её жанр, правила и контент, а общее ядро собирает и запускает эту коллекцию.</p>
+    </div>
+    <div class="architecture-choice">
+      <article class="reveal">
+        <div class="architecture-brand godot" aria-hidden="true">
+          <img class="godot-logo" src="/img/godot-icon.svg" width="1024" height="1024" alt="">
+          <span class="godot-plus">+</span>
+          <img class="godot-plugin" src="/img/godot-editor-plugin.svg" width="16" height="16" alt="">
+        </div>
+        <h3 data-i18n="why_plugin_title">Godot с плагином для моддинга</h3>
+        <p data-i18n="why_plugin">Типичный путь начинается с игрового проекта Godot, у которого уже есть сцены и механики. Команда открывает нужные точки расширения, а плагин загружает дополнения, которые ими пользуются.</p>
+      </article>
+      <span class="architecture-or" data-i18n="why_or">ИЛИ</span>
+      <article class="reveal">
+        <div class="architecture-brand cthangover">
+          <img src="/img/cthangover-on-godot.webp" width="768" height="768" alt="">
+        </div>
+        <h3 data-i18n="why_cthangover_title">Cthangover на Godot</h3>
+        <p data-i18n="why_cthangover">Разработка начинается с выбора модов. Диалоги, боевая система, интерфейс и встроенные редакторы подключаются через те же зависимости и контракты, что и моды с сюжетом. Можно переиспользовать эти системы в следующей игре, заменяя отдельные модули и собирая новую коллекцию.</p>
+      </article>
+    </div>
+    <div class="architecture-example reveal">
+      <p data-i18n="why_runtime">Среди рассмотренных решений для Godot только Cthangover совмещает сборку целой игры из выбранной коллекции модов, компиляцию исходников C# через Roslyn и автоматическое подключение интеграций между модами. Всё происходит в рантайме, когда игрок запускает коллекцию из лаунчера.</p>
+      <p class="architecture-references"><a href="https://docs.godotengine.org/en/4.6/tutorials/export/exporting_pcks.html">Godot PCK</a> · <a href="https://wiki.godotmodding.com/guides/integration/godot_project_setup/">Godot Mod Loader</a> · <a href="https://github.com/Carnagion/Modot#features">Modot</a> · <a href="https://sdggames.itch.io/modular-godot">Modular Godot</a></p>
+    </div>
+	<img class="architecture-assembly reveal" src="/img/module-assembly.webp" width="1774" height="887" alt="Кубики с символами движка, диалогов, боя и исследования соединяются на общем основании и образуют игровой мир." data-i18n-alt="why_assembly_alt" loading="lazy" decoding="async">
   </div>
 </section>
 
@@ -96,12 +133,173 @@
   </div>
 </section>
 
-<section>
+<section id="collections" aria-labelledby="collectionsTitle">
   <div class="wrap">
     <div class="sechead reveal">
-      <div class="cap" data-i18n="story_cap">Games</div>
-      <h2 class="sec" data-i18n="story_title">One engine, different games</h2>
-      <p class="sub" data-i18n="story_p2">A new game is a new collection…</p>
+      <div class="cap" data-i18n="story_cap">Общие модули</div>
+      <h2 class="sec" id="collectionsTitle" data-i18n="story_title">Коллекции / Игры</h2>
+      <p class="sub" data-i18n="story_p2">Как из разных наборов модов на одном ядре получаются визуальная новелла и 3D-игра.</p>
+    </div>
+    <div class="collection-scheme reveal">
+      <div class="collection-branches">
+        <article class="collection-branch collection-novel" aria-labelledby="collectionNovel">
+          <div class="collection-cover">
+            <img src="/img/collection-novel.webp?v=20261126-cthangover" width="960" height="400" alt="" loading="lazy" decoding="async">
+            <div class="collection-heading">
+              <p data-i18n="collection_novel_genre">Визуальная новелла</p>
+              <h3 id="collectionNovel">Cthangover</h3>
+            </div>
+          </div>
+          <ul class="collection-nodes">
+            <li class="collection-engine">
+              <strong data-i18n="collection_engine_2d">2D-движок</strong>
+              <dl class="collection-engine-mods">
+                <div>
+                  <dt><code class="collection-shared-mod">shell2d_base</code></dt>
+                  <dd data-i18n="collection_shell_role">Фон сцены, верхняя панель и окна</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code class="collection-shared-mod">ui_base</code> <code class="collection-shared-mod">time_base</code></dd>
+                </div>
+                <div>
+                  <dt><code class="collection-shared-mod">dialog_base</code></dt>
+                  <dd data-i18n="collection_dialog_role">Реплики, выборы и команды сценария</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code class="collection-shared-mod">shell2d_base</code> <code class="collection-shared-mod">ui_base</code> <code class="collection-shared-mod">time_base</code> <code class="collection-shared-mod">interactive_base</code> <code class="collection-shared-mod">effects_base</code> <code class="collection-shared-mod">expressions_base</code></dd>
+                </div>
+                <div>
+                  <dt><code class="collection-shared-mod">audio_base</code></dt>
+                  <dd data-i18n="collection_audio_role">Музыка, звуки сцены и микшер</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code class="collection-shared-mod">shell2d_base</code> <code class="collection-shared-mod">ui_base</code></dd>
+                </div>
+                <div>
+                  <dt><code>map_base</code></dt>
+                  <dd data-i18n="collection_map_role">Карта мира и переходы между локациями</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code class="collection-shared-mod">ui_base</code></dd>
+                </div>
+              </dl>
+            </li>
+            <li>
+              <strong data-i18n="collection_story">Сюжет</strong>
+              <div class="collection-mod-ids"><code>cthangover_game</code> <code>cthangover_murakami</code></div>
+              <span data-i18n="collection_story_detail">Сцены, пролог и сюжетная линия Мураками</span>
+            </li>
+            <li>
+              <strong data-i18n="collection_assets">Ресурсы</strong>
+              <div class="collection-mod-ids"><code>town_pack</code> <code>music_pack</code></div>
+              <span data-i18n="collection_assets_detail">Фоны, звуки и музыка</span>
+            </li>
+            <li>
+              <strong data-i18n="collection_characters">Персонажи и навыки</strong>
+              <div class="collection-mod-ids"><code class="collection-shared-mod">characters_base</code> <code>skills_base</code></div>
+            </li>
+            <li>
+              <strong data-i18n="collection_quests">Задания</strong>
+              <code>quests_base</code>
+            </li>
+            <li>
+              <strong data-i18n="collection_cooking">Инвентарь и готовка</strong>
+              <div class="collection-mod-ids"><code class="collection-shared-mod">items_base</code> <code>cooking</code></div>
+            </li>
+            <li>
+              <strong data-i18n="collection_card_combat">Пошаговый карточный бой</strong>
+              <div class="collection-mod-ids"><code>card_battle</code> <code class="collection-shared-mod">turn_battle_base</code></div>
+            </li>
+          </ul>
+        </article>
+        <article class="collection-branch collection-ognishchanin" aria-labelledby="collectionOgnishchanin">
+          <div class="collection-cover">
+            <img src="/img/collection-ognishchanin.webp" width="960" height="400" alt="" loading="lazy" decoding="async">
+            <div class="collection-heading">
+              <p data-i18n="collection_3d_genre">3D-игра в разработке</p>
+              <h3 id="collectionOgnishchanin" data-i18n="collection_3d_name">Огнищанин</h3>
+            </div>
+          </div>
+          <ul class="collection-nodes">
+            <li class="collection-engine">
+              <strong data-i18n="collection_engine_3d">3D-движок</strong>
+              <dl class="collection-engine-mods">
+                <div>
+                  <dt><code>scene3d_base</code></dt>
+                  <dd data-i18n="collection_scene_role">3D-локации, входы и состояние объектов</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code>world3d_base</code> <code class="collection-shared-mod">shell2d_base</code> <code class="collection-shared-mod">ui_base</code></dd>
+                </div>
+                <div>
+                  <dt><code>actor3d_base</code></dt>
+                  <dd data-i18n="collection_actor_role">Движение, коллизии и камера персонажа</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code>scene3d_base</code> <code>characters3d_base</code></dd>
+                </div>
+                <div>
+                  <dt><code>characters3d_base</code></dt>
+                  <dd data-i18n="collection_characters_role">Модели персонажей и анимация</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code>anim3d_base</code> <code>world3d_base</code></dd>
+                </div>
+                <div>
+                  <dt><code>world3d_base</code></dt>
+                  <dd data-i18n="collection_world_role">Профили моделей и экземпляры объектов мира</dd>
+                  <dd class="collection-dependencies"><span data-i18n="collection_depends">Зависимости</span> <code>asset3d_base</code></dd>
+                </div>
+              </dl>
+            </li>
+            <li>
+              <strong data-i18n="collection_world">Открытый мир</strong>
+              <div class="collection-mod-ids"><code>ognishchanin_game</code> <code>terrain_base</code></div>
+              <span data-i18n="collection_world_detail">Лагерь у озера, лес, луга и побережье</span>
+            </li>
+            <li>
+              <strong data-i18n="collection_inventory">Инвентарь</strong>
+              <code class="collection-shared-mod">items_base</code>
+              <span data-i18n="collection_inventory_detail">Предметы и ячейки</span>
+            </li>
+            <li>
+              <strong data-i18n="collection_combat_3d">Бой в реальном времени</strong>
+              <div class="collection-mod-ids"><code>combat3d_base</code> <code>battle_formulas</code></div>
+            </li>
+            <li>
+              <strong data-i18n="collection_gloom">Мрачность мира</strong>
+              <code>gloom</code>
+              <span data-i18n="collection_gloom_detail">Клятвы и ритуалы меняют состояние природы и урожай</span>
+            </li>
+            <li class="collection-node-wide">
+              <strong data-i18n="collection_tools">Инструменты разработки</strong>
+              <div class="collection-mod-ids"><code>dev_tools</code> <code>scene3d_editor</code></div>
+              <span data-i18n="collection_tools_detail">3D-редакторы и средства отладки</span>
+            </li>
+          </ul>
+        </article>
+      </div>
+      <div class="collection-kernel">
+        <strong data-i18n="collection_kernel">Общее ядро C#</strong>
+        <span data-i18n="collection_kernel_detail">Загружает моды и запускает выбранную коллекцию</span>
+      </div>
+      <section class="collection-reuse" aria-labelledby="collectionReuse">
+        <h3 id="collectionReuse" data-i18n="collection_reuse_title">Как модули Cthangover работают в 3D</h3>
+        <p data-i18n="collection_reuse_legend">Золотым выделены модули, которые есть в обеих коллекциях. Стрелка ведёт от мода к его зависимости.</p>
+        <ul class="collection-routes">
+          <li>
+            <div class="collection-route"><code>scene3d_base</code><span aria-hidden="true">→</span><code class="collection-shared-mod">shell2d_base</code><span aria-hidden="true">→</span><code class="collection-shared-mod">time_base</code></div>
+            <p data-i18n-tpl="collection_reuse_shell"><code>scene3d_base</code> ставит ту же верхнюю панель с часами поверх 3D-мира.</p>
+          </li>
+          <li>
+            <div class="collection-route"><code>scene3d_base</code><span aria-hidden="true">→</span><code class="collection-shared-mod">ui_base</code></div>
+            <p data-i18n-tpl="collection_reuse_ui"><code>scene3d_base</code> использует общие уведомления и управление вводом поверх трёхмерной сцены.</p>
+          </li>
+          <li>
+            <div class="collection-route"><code>scenario_editor</code><span aria-hidden="true">→</span><code class="collection-shared-mod">dialog_base</code></div>
+            <p data-i18n-tpl="collection_reuse_dialog">Редактор из <code>dev_tools</code> подключает <code>dialog_base</code>. Когда он загружен вместе с <code>scene3d_base</code>, интеграция <code>scene3d_base__dialogs</code> проигрывает 3D-пролог с репликами и сменой планов камеры.</p>
+          </li>
+          <li>
+            <div class="collection-route"><code>ognishchanin_game</code><span aria-hidden="true">→</span><code>barks3d_base</code><span aria-hidden="true">→</span><code class="collection-shared-mod">audio_base</code></div>
+            <p data-i18n-tpl="collection_reuse_audio"><code>barks3d_base</code> берёт звуки реплик NPC через <code>audio_base</code> и проигрывает их в точке, где стоит персонаж.</p>
+          </li>
+          <li>
+            <div class="collection-route"><code>cooking</code><span aria-hidden="true">→</span><code class="collection-shared-mod">items_base</code><span aria-hidden="true">←</span><code>scene3d_base__instance_pickups</code></div>
+            <p data-i18n-tpl="collection_reuse_items">Cthangover берёт из инвентаря ингредиенты для рецептов. В «Огнищанине» интеграция с <code>items_base</code> позволяет подбирать предметы в 3D-мире и выкладывать их обратно.</p>
+          </li>
+          <li>
+            <div class="collection-route"><code>card_battle</code><span aria-hidden="true">→</span><code class="collection-shared-mod">turn_battle_base</code><span aria-hidden="true">←</span><code>battle_formulas</code><span aria-hidden="true">←</span><code>combat3d_base</code></div>
+            <div class="collection-route"><code>battle_formulas</code><span aria-hidden="true">→</span><code class="collection-shared-mod">characters_base</code></div>
+            <p data-i18n-tpl="collection_reuse_combat">Карточный бой использует пошаговый движок. При попадании в 3D <code>combat3d_base</code> считает урон через <code>battle_formulas</code>, используя структуры боевых действий из <code>turn_battle_base</code> и данные персонажей из <code>characters_base</code>.</p>
+          </li>
+        </ul>
+      </section>
     </div>
     <div class="games">
       <article class="game reveal">
@@ -140,6 +338,15 @@
           <code>--game=novel_template</code>
         </div>
       </article>
+      <article class="game reveal">
+        <div class="gimg"><img src="/img/collection-ognishchanin.webp" alt="" loading="lazy" decoding="async"></div>
+        <div class="gbody">
+          <div class="gtags"><span>3D</span></div>
+          <h3 data-i18n="collection_3d_name">Огнищанин</h3>
+          <p data-i18n="g_ogn_d">3D-игра в разработке. Исследуйте лес, луга и побережье, где клятвы и ритуалы влияют на природу.</p>
+          <code>--game=ognishchanin</code>
+        </div>
+      </article>
     </div>
   </div>
 </section>
@@ -164,18 +371,88 @@
   </div>
 </section>
 
-<section>
+<section id="host-debug" aria-labelledby="hostDebugTitle">
   <div class="wrap">
     <div class="sechead reveal">
-      <div class="cap" data-i18n="battle_cap">Battle rules</div>
-      <h2 class="sec" data-i18n="battle_title">Combat is a pluggable module too</h2>
-      <p class="sub" data-i18n="battle_desc">turn_battle_base defines the ruleset contracts…</p>
+      <div class="cap" data-i18n="hd_cap">Горячее обновление</div>
+      <h2 class="sec" id="hostDebugTitle" data-i18n="hd_title">Host Debug в работающей игре</h2>
+      <p class="sub" data-i18n="hd_intro">Хост отладки встроен в игру. Запустите готовую сборку cthangover и подключитесь к её процессу из терминала. Редактор Godot запускать не нужно.</p>
     </div>
-    <div class="battleshots reveal">
-      <figure><img src="/img/shots/card_played__battle_round4.thumb.jpg?v=marao_retake_20261104T065313Z" alt="card_battle" loading="lazy"><figcaption>card_battle · Cthangover</figcaption></figure>
-      <figure><img src="/img/shots/ff_played__battle_round4.thumb.jpg?v=20261104" alt="ff_battle" loading="lazy"><figcaption>ff_battle · RPG Plus</figcaption></figure>
+    <div class="debug-grid">
+      <div class="debug-copy reveal">
+        <h3 data-i18n="hd_attach_title">Подключайте новые возможности на ходу</h3>
+        <p data-i18n-tpl="hd_attach">Добавьте папку мода с C#-кодом и подключите её командой <code>mod.attach</code>. Игра скомпилирует код через Roslyn прямо в запущенном процессе. Например, так можно добавить панель интерфейса или отладочную команду.</p>
+        <h3 data-i18n="hd_reload_title">Обновляйте код и ресурсы</h3>
+        <p data-i18n-tpl="hd_reload"><code>mod.reload</code> применяет изменения в коде мода, <code>assets.refresh</code> обновляет поддерживаемые ресурсы. Если активная сцена использует узлы заменяемой сборки, игра может восстановить сцену из контрольного сохранения в том же процессе.</p>
+        <h3 data-i18n="hd_editor_title">Сохраняйте черновик редактора</h3>
+        <p data-i18n="hd_editor">Встроенный редактор, который поддерживает сохранение черновика, можно обновить в работающей игре. Хост сохраняет несохранённую работу, открывает новую версию окна и восстанавливает черновик.</p>
+        <a class="btn btn-ghost" href="/docs.html#/docs/core/debug-host" data-i18n="hd_docs">Руководство по Host Debug</a>
+      </div>
+      <div class="debug-demos">
+        <figure id="hostDebugDemo" class="debug-demo reveal">
+          <img id="hostDebugFrame" src="/img/demos/host-debug.png?v=20261126b" width="1600" height="900" loading="lazy" alt="Ромашки на поляне до увеличения">
+          <figcaption>
+            <p id="hostDebugDaisiesCaption" data-i18n="hd_caption">Ромашки до и после двукратного увеличения в запущенной игре.</p>
+            <button class="btn btn-ghost" type="button" id="hostDebugPlayback" aria-controls="hostDebugFrame" aria-describedby="hostDebugDaisiesCaption" data-animated-src="/img/demos/host-debug.gif?v=20261126b" hidden data-i18n="hd_play">Смотреть GIF</button>
+            <noscript><a href="/img/demos/host-debug.gif?v=20261126b">Смотреть GIF</a></noscript>
+          </figcaption>
+        </figure>
+        <figure class="debug-demo reveal">
+          <img id="hostDebugPoppiesFrame" src="/img/demos/host-debug-poppies.png" width="1600" height="900" loading="lazy" alt="Поляна с цветами до добавления мака">
+          <figcaption>
+            <p id="hostDebugPoppiesCaption" data-i18n="hd_poppies_caption">Поляна до и после добавления полевого мака в той же сцене.</p>
+            <button class="btn btn-ghost" type="button" aria-controls="hostDebugPoppiesFrame" aria-describedby="hostDebugPoppiesCaption" data-animated-src="/img/demos/host-debug-poppies.gif" hidden data-i18n="hd_play">Смотреть GIF</button>
+            <noscript><a href="/img/demos/host-debug-poppies.gif">Смотреть GIF</a></noscript>
+          </figcaption>
+        </figure>
+      </div>
     </div>
-    <div class="bgrid" id="battleGrid"></div>
+  </div>
+</section>
+
+<section id="ai-agent" class="debug-agent" aria-labelledby="aiAgentTitle">
+  <div class="wrap">
+    <div class="sechead reveal">
+      <div class="cap" data-i18n="ha_cap">Интеграция через MCP</div>
+      <h2 class="sec" id="aiAgentTitle" data-i18n="ha_title">ИИ-агент подключается к живой игре</h2>
+      <p class="sub" data-i18n-tpl="ha_intro">Мод <code>debug_client</code> даёт ИИ-агенту с поддержкой MCP доступ к Host Debug. Агент работает с исходниками в своей рабочей папке и проверяет изменения в запущенной сборке.</p>
+    </div>
+    <ol class="debug-steps">
+      <li class="reveal">
+        <h3 data-i18n="ha_inspect_title">Смотрит, что происходит</h3>
+        <p data-i18n-tpl="ha_inspect">Через <code>inspect</code>, <code>diagnose</code> и <code>describe</code> агент читает дерево сцены, состояние модов, ошибки и список доступных команд.</p>
+      </li>
+      <li class="reveal">
+        <h3 data-i18n="ha_fix_title">Находит причину и правит код</h3>
+        <p data-i18n="ha_fix">Сопоставляет состояние игры с исходниками, вносит правку в C# или данные мода и запрашивает горячее обновление.</p>
+      </li>
+      <li class="reveal">
+        <h3 data-i18n="ha_verify_title">Проверяет результат в той же сессии</h3>
+        <p data-i18n="ha_verify">Повторно считывает состояние, проверяет ошибки и сравнивает поведение до и после. Так можно проверить исправление без повторного запуска игры.</p>
+      </li>
+    </ol>
+    <article class="debug-example reveal">
+      <h3 data-i18n="ha_example_title">Игрок просит доработку прямо во время боя</h3>
+      <blockquote data-i18n="ha_example_request">«Покажи, сколько ходов осталось до окончания эффектов героя».</blockquote>
+      <p data-i18n-tpl="ha_example">Пока игрок продолжает играть, агент через Host Debug смотрит, какие эффекты действуют на героя, пишет мод с индикатором и подключает его командой <code>mod.attach</code>. Счётчик появляется прямо в текущем бою. Игрок видит обновление и может сделать следующий ход.</p>
+      <div class="debug-example-shots">
+        <figure>
+          <img src="/img/demos/ai-battle-before.jpg" width="1098" height="586" loading="lazy" alt="Карточный бой до подключения счётчика">
+          <figcaption data-i18n="ha_example_before">Бой до подключения мода</figcaption>
+        </figure>
+        <figure>
+          <img src="/img/demos/ai-battle-after.jpg" width="1098" height="586" loading="lazy" alt="В том же бою сверху появилась панель с длительностью оглушения">
+          <figcaption data-i18n="ha_example_after">Тот же бой · счётчик показывает 3 хода оглушения</figcaption>
+        </figure>
+      </div>
+    </article>
+    <a class="debug-video-link reveal" href="https://www.youtube.com/watch?v=Htn-QuwK0TA" target="_blank" rel="noopener noreferrer">
+      <span class="debug-video-preview">
+        <img src="/img/demos/ai-agent-video.webp" width="1280" height="720" loading="lazy" decoding="async" alt="">
+        <span class="debug-video-play" aria-hidden="true"></span>
+      </span>
+      <span class="debug-video-caption" data-i18n="ha_watch_video">Смотреть видео на YouTube</span>
+    </a>
   </div>
 </section>
 
@@ -187,9 +464,8 @@
     </div>
     <div class="dslgrid">
       <div class="reveal">
-        <p data-i18n="dsl_p1">A scene is plain text…</p>
+        <p data-i18n="dsl_p1">A scenario is a text file with a scene, priority and launch condition, followed by commands with labels and jumps. Write dialogue in any language and add localization keys later if you want to load translations from .properties files.</p>
         <p data-i18n="dsl_p2">No editor required…</p>
-        <p class="dsl-note" data-i18n="dsl_p3">Shown with the English translation…</p>
       </div>
       <div class="codebox reveal">
         <div class="cbar"><span class="dots"><i></i><i></i><i></i></span><span class="fn" id="dslFile">mods/cthangover_murakami/scenarios/…</span></div>
@@ -203,11 +479,26 @@
   <div class="wrap">
     <div class="sechead reveal">
       <div class="cap" data-i18n="mods_cap">Catalog</div>
-      <h2 class="sec" id="modsTitle">76 mods already in the repository</h2>
+      <h2 class="sec" id="modsTitle">Mods in public repositories · 74</h2>
+      <a class="catalog-link" href="#private-mods" data-i18n="private_mods_jump">Browse private mods ↓</a>
     </div>
     <div class="gtabs small" id="modTabs"></div>
     <div class="modgrid" id="modGrid"></div>
     <div class="mods-note" data-i18n="mods_note">Names and descriptions exactly as in manifest.json (english). Test mods are tagged.</div>
+  </div>
+</section>
+
+<section id="private-mods" aria-labelledby="privateModsTitle">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="cap" data-i18n="private_mods_cap">Доступ по подписке</div>
+      <h2 class="sec" id="privateModsTitle"><span data-i18n="private_mods_title">Private mod catalog preview</span> · <span id="privatePreviewModCount">41</span></h2>
+      <p class="sub" data-i18n="private_mods_intro">Browse a selection of mods released in the private catalog. See which releases and collections you can install in the in-game Mod Manager after adding your access key.</p>
+      <a class="catalog-link" href="/private.html#pricing" data-i18n="private_mods_access">Subscription and access key →</a>
+    </div>
+    <div class="gtabs small" id="privateModTabs"></div>
+    <div class="modgrid private-modgrid" id="privateModGrid"></div>
+    <p id="privateModsUnavailable" class="mods-note" data-i18n="private_mods_unavailable" hidden>The preview is temporarily unavailable.</p>
   </div>
 </section>
 
@@ -228,6 +519,7 @@
 <footer>
   <div class="wrap fgrid">
     <span>© 2026 Isaev Ilya · <span data-i18n="license">MIT License</span> · Godot 4.6.3 / C# / .NET 10</span>
+    <span><a href="https://godotengine.org/press/">Godot Engine logo</a> © Andrea Calabró · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span data-i18n="why_logo_credit">Адаптирован для эмблемы Cthangover</span></span>
 	<a rel="me" href="https://mastodon.gamedev.place/@cthangover">Mastodon</a>
   </div>
 </footer>
@@ -240,7 +532,7 @@
 </div>
 
 <script src="/js/seller.js?v=20261110"></script>
-<script src="/js/i18n.js?v=20261110"></script>
-<script src="/js/main.js?v=bdb0cd11714f"></script>
+<script src="/js/i18n.js?v=4652c628846b"></script>
+<script src="/js/main.js?v=8a8378f07815"></script>
 </body>
 </html>

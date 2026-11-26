@@ -10,7 +10,7 @@ Detailed schema for music playlist configuration JSON files.
   "Musics": [
     {
       "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track filenames without .ogg extension
+      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
     }
   ]
 }
@@ -26,7 +26,7 @@ engine (~1s delay, then a volume ramp) and cannot be configured per playlist.
 |---|---|---|
 | `Scene` | string | Scene name this playlist applies to (`"default"` is used when no playlist matches the loaded scene) |
 | `MusicType` | string | Category: `Ambient` (exploration), `Combat` (battle), `Force` (transient, normalised to `Ambient`). The registered scene route chooses the music type (`turn_battle_base` supplies the battle route); ordinary scenes use `Ambient` |
-| `MusicNames` | string[] | Track filenames without extension. Must match `.ogg` files in `music/` |
+| `MusicNames` | string[] | Track IDs relative to `music/`, without an extension. The audio loader supports `.ogg` and `.wav` |
 
 ## Real example — default playlist
 
@@ -94,7 +94,7 @@ single track by id.
 1. Scene loads → `PlaylistFactory.CreatePlaylist(sceneName)` picks the playlist whose `Scene` matches (fallback `"default"`) → starts playing `Ambient` tracks
 2. The music type comes from the scene-route registry (`SceneRouteRegistry`): `turn_battle_base` registers the `Battle` route with `MusicType` `Combat` → tracks come from that playlist's `Combat` bucket; scenes without a route (and the return to them) play `Ambient`
 3. Scene changes → the new scene's playlist takes over, with the hard-coded fade
-4. Multi-mod note: if several mods define playlists for the same scene, the last loaded mod replaces each `MusicType` bucket entirely (last one wins)
+4. For the same scene and `MusicType`, the last nonempty track list read by `PlaylistFactory` replaces the previous list.
 
 Playback always picks a random track from the active category bucket — there is
 no ordered or shuffle-flagged mode.

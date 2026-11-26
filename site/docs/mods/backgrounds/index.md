@@ -1,6 +1,6 @@
 # Backgrounds
 
-Scene background images with optional depth maps for parallax effects and dynamic lighting.
+Scene background images with optional depth maps for parallax and dynamic lighting. The scene loader and the `background` command also look for an optional image with the `_albedo` suffix.
 
 ## Directory structure
 
@@ -57,11 +57,11 @@ Each scene definition can specify a default background that loads when entering 
 {
   "name": "home_kitchen",                                  // Scene identifier
   "defaultBackground": "home/kitchen",                     // Background image loaded when entering the scene
-  "defaultScenario": "scenarios/home/home_kitchen_default.scenario" // Default scenario to run on scene enter
+  "defaultScenario": "scenarios/home/home_kitchen_default.scenario" // Fallback when the scene has no candidates
 }
 ```
 
-Mods override backgrounds by setting a higher `priority` in their `.scenario` file.
+Scenario `priority` orders eligible scene events. To change a background, set `defaultBackground` or use the `background` command. Duplicate image IDs follow the [mod load order](../load-order/).
 
 ## Adding a new background
 

@@ -1,0 +1,81 @@
+# DebugHost
+
+`DebugHost` 将 JSON 命令交给运行中的游戏。命令在 Godot 线程上依次执行，即使场景树处于暂停状态。终端客户端和可选 MCP 适配器共用这个调度器。
+
+## 连接终端或 MCP 客户端
+
+启动时在 `--` 后传入 `--development-control`，或启用 `config/mod_config.json` 中的 `development_control`。每个进程有同一用户可访问的本地管道。`--no-development-control` 阻止外部连接。要发布发现文件，请给 `development_discovery` 指定如 `user://dev_host.json` 的路径。把示例 PID 换成 Godot 进程号。
+
+```shell
+godot --path . -- --development-control
+python3 -B DebugClient/dev_control.py --pid 12345 status
+```
+
+使用 MCP 时，将 `debug_client` 加入当前合集，或在 `--` 后加 `--with-mods=debug_client`。在客户端用 Python 3 配置 `DebugClient/mcp_stdio.py` 的绝对路径。适配器与游戏需在同一系统和用户下运行。Linux 上共用 `TMPDIR`。多进程时加 `--pid`。
+
+## 发现命令与跟踪请求
+
+| 命令 | 用途 |
+|---|---|
+| `status`, `commands`, `describe` | 查看进程或列出命令契约。模组可增加命令。 |
+| `diagnose`, `errors.pull` | 读取启动诊断和分页错误。将返回的 `next` 用作下次 `since`。 |
+| `inspect`, `node.inspect` | 检查节点、资源及已注册状态。`node.inspect` 使用 `list_properties=true` 列出属性名和类型。 |
+| `args.read`, `args.catalog`, `args.set` | 读取或更改生效的启动参数。 |
+| `memory.stats`, `memory.inspect` | 读取已注册的内存指标和预览。 |
+| `settings.read`, `settings.apply`, `settings.restore` | 读取、应用或恢复显示设置。 |
+| `scene.switch`, `assets.refresh`, `mod.attach`, `mod.reload` | 切换场景、刷新资源、挂载或重载模组。 |
+| `operation.status` | 用 `operation_id` 查询命令状态。 |
+
+更改状态时传入 `operation_id` UUID。连接中断后，重试前用相同 UUID 查询 `operation.status`。`--connect-timeout` 只控制打开管道的时间。确认可能仅表示任务已进队列。通过结果或测试产物核实完成情况。`--pid PID raw -` 从标准输入读 JSON。另一种位置参数形式是 `PID -`。
+
+## 检查运行中的场景
+
+用 `inspect` 的 `area=node` 搭配 `query` 或 `type` 过滤查找节点路径。`node.set`、`node.tween`、`node.sine`、`node.motion.stop` 接收 `path` 和 `property`。3D 向量是 `[x, y, z]`。新动作覆盖同一属性的旧动作。正弦以当前值为中心，停止会固定当前值。用 `node.inspect` 检查结果。
+
+| 命令 | 用途 |
+|---|---|
+| `node.set` | `property="scale"`, `value=[1.5,1.5,1.5]` |
+| `node.tween` | `property="rotation_degrees"`, `value=[-15,40,0]`, `duration_s=6` |
+| `node.sine` | `property="position"`, `amplitude=[0,0.2,0]`, `period_s=4` |
+| `node.motion.stop` | `property="position"` |
+
+在支持的 3D 场景中，F7 打开开发用自由相机。鼠标控制视角，WASD 飞行，空格/Ctrl 升降，Shift 加速，Alt 释放光标。F7 或 Esc 恢复原视角。
+
+## 在一个进程内测量多个配置
+
+加载 `perf_overlay` 后，用 `perf.configure` 重置采样，再用 `perf.read` 读取。临时修改显示时，关闭 `persist` 调用 `settings.apply` 并记录 `restore_id`，测量完调用 `settings.restore`。保持种子、路线、图形基线、预热和测量时段相同。冷启动需独立进程。在开发工作区完整运行 Windows 测试时，请遵循 hostserver 说明。
+
+```powershell
+$gamePid = 12345
+py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
+@{ provider = 'perf_overlay'; command = 'perf.configure'; enabled = $true; overlay = $false; reset = $true; operation_id = [guid]::NewGuid().ToString() } |
+    ConvertTo-Json -Compress | py -3 -B DebugClient/dev_control.py --pid $gamePid raw -
+'{"provider":"perf_overlay","command":"perf.read"}' |
+    py -3 -B DebugClient/dev_control.py --pid $gamePid raw -
+```
+
+例如，Ognishchanin 战斗测试通过 `ognishchanin_game__battle_profile` 提供 `battle.status` 和 `battle.profile`，可在一个 Godot 进程安排多个配置。比较报告中的 `process_id` 与 `scene_host_id`，确认复用进程及预期的场景重建。`result.scheduled` 是入队数量。首次实验出现起手攻击失败，所以结果无法用于比较碰撞表现。
+
+## 刷新资源和替换工具
+
+保存纹理时，自动模组观察器可能重新加载场景。对比 `MODS_RELOAD`、场景实例和帧计数。DebugHost 就绪且没有错误时，场景仍可能在准备。`terrain.species.refresh` 接收 `world` 和 `species` ID，重读已保存资源并仅替换该物种。检查 `updated_sessions`，并确认场景和地形 ID 保持一致。还可独立核实实际呈现帧与窗口可见性。
+
+替换实现 `IToolDraftState` 的工具时保持 `ui_base` 活跃。调用 `tool.draft.suspend`，重载工具模组，再用返回的 `capture_id` 调用 `tool.draft.reopen`。每次请求使用新 UUID。临时 `cthangover-tool-drafts` 保存 JSON 与附件。`tool.draft.capture` 捕获打开的窗口，`tool.draft.inspect` 读草稿，`tool.draft.restore` 按路径恢复到现有窗口。
+
+```jsonl
+{"provider":"ui_base","command":"tool.draft.suspend","path":"<window path>","tool":"vegetation3d_editor","operation_id":"<UUID>"}
+{"command":"mod.reload","mod":"vegetation3d_editor","checkpoint":false,"operation_id":"<UUID>"}
+{"provider":"ui_base","command":"tool.draft.reopen","capture_id":"<capture_id>","operation_id":"<UUID>"}
+```
+
+检查 `mapping_complete`、`unmapped` 和 `preview_succeeded`。已完成请求仍可能列出未映射字段、原值和原因。重开会刷新本地化再创建窗口。开花编辑器检查中，编辑器和生成器程序集已更换，PID 和场景标识保持一致。临时快照保留草稿。要写入模组，请另行保存文档。
+
+## 一次性运行可信 C#
+
+`script.run` 要求初始和生效参数中都有 `--allow-debug-scripts`。`--no-development-control` 会阻止它。`source` 提供最多 32 KiB 的公开 `IDebugRuntimeScript` 类，`mods` 可添加引用，`timeout_ms` 为 100 至 30000，默认 5000。响应返回独立 JSON、编译诊断和程序集卸载状态。代码拥有游戏进程权限，请使用检查协作取消的可信源码。
+
+- [启动参数](launch-arguments.md)
+- [内存指标](memory.md)
+- [显示设置](display-settings.md)
+- [模组配置](../mods/configs/mod_config.md)
+- [开发者工具](../mods/editor_tools/)

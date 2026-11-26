@@ -1,184 +1,53 @@
-# Patches
+# Entity patches
 
-Patches let one mod add or override properties of entities defined in another mod — without rewriting their JSON files entirely.
+A patch changes selected fields of entities loaded through the kind-based resolver. Depend on the mod that supplies your target. For a different domain, such as inherited `.tscn` nodes, see [Scene patches](scenes.md).
 
-- **`"Id": "EntityName"`** — apply only to the entity with this ID.
-- **`"Id": "*"`** — wildcard: applies to **all** entities of this type. Its values overwrite the entity's own JSON values; a targeted patch (`"Id": "EntityName"`) is applied after the wildcard and wins over it.
+## Location and format
 
-Works for every entity kind the game defines — `character`, `item`, `action`, `skill`, `quest`, `recipe`, `status_effect` — keyed by kind, not by directory.
+Use `patches/<kind>.json` or `.json` files directly inside `patches/<kind>/`. The kind is the target's `Kind` in its entity file, such as `character`, `item`, `action`, `quest` or `recipe`. The directory files are read in ordinal filename order before the flat file for the same mod. The file contains `Items`, with an `Id` and properties for each edit.
 
-## Overview
+`Id` matches without regard to case. `Id: "*"` applies to every entity of that kind. The example is from the `test_defaults_and_patches` fixture's `patches/character.json`.
 
-Each mod can contain an optional `patches/` directory. Patch sources are
-collected by `PatchResolver` (`Core/Mods/Resolvers/Impls/PatchResolver.cs`),
-which scans **both** layouts per entity kind:
-
-```filestree
-mods/
-└── my_mod/
-    └── patches/
-        ├── character.json          ← flat file: patches for characters
-        ├── item.json               ← flat file: patches for items
-        └── character/              ← directory form: any *.json inside is scanned too
-            ├── player.json
-            └── enemies.json
-```
-
-- Flat files: `patches/{kind}.json` (e.g. `patches/character.json`)
-- Directory form: every `.json` inside `patches/{kind}/`
-
-Both forms use the same format below; results from all mods are grouped by
-target entity id. From C#, patches are collected via the static facade
-`Patches.Collect(kind)`, which proxies through
-`ModManager.Instance.GetResolver<PatchResolver>()` (results are cached per
-kind until `ClearCache()`). The kind is the entity kind declared in the target
-file's envelope (`"Kind": "character"`), so a character patch is never applied
-to skills or actions.
-
-## Format
-
-Standard `{"Items": [...]}` wrapper. Each entry contains an `Id` and arbitrary properties to add:
-
-```jsonc
+```json
 {
   "Items": [
-    {
-      "Id": "Marao",                    // Id matching: applies only to entity with this exact Id
-      "TestPatched": 42,                // Arbitrary property added via patch
-      "TestDefault": 100                // Will be layered over wildcard values
-    },
-    {
-      "Id": "*",                        // Wildcard: applies to ALL entities of the kind
-      "TestDefault": -20,               // Overridden by specific patches (overwrites the entity's own value)
-      "TestGlobalPatch": 1              // Global property applied to all entities
-    }
+    { "Id": "Marao", "TestPatched": 42, "TestDefault": 100 },
+    { "Id": "*", "TestDefault": -20, "TestGlobalPatch": 1 }
   ]
 }
 ```
 
-## Property Resolution Order
+## Order of changes
 
-When creating an entity, its properties are assembled in layers. Each subsequent layer overwrites keys from the previous ones:
+The resolver starts from the entity data. For an entity using `Extends`, it resolves and patches the parent first, then merges the fields declared by the child. After that it applies wildcard patches, then patches for the specific ID. Within each group the [mod load order](../load-order/) applies, and within a file entries run in their written order.
 
-| Layer | Source | Priority |
-|---|---|---|
-| 1 | Entity's own properties (from its JSON) | Base |
-| 2 | Wildcard patches `"*"` (in mod load order) | Higher |
-| 3 | Targeted patches by `Id` (in mod load order) | Highest |
+In the example, other characters get `TestDefault: -20` and `TestGlobalPatch: 1`. `Marao` keeps `TestGlobalPatch: 1` and gets `TestDefault: 100` and `TestPatched: 42`. A targeted patch takes precedence over a wildcard for the same field.
 
-Property names match in any letter case (`"health"` patches `Health`), the same way entity JSON is read.
+## Patching items
 
-## Patches from Different Mods
+Item metadata accepts extension properties through `ItemInfo`. Custom fields can be read from `IItem.Properties`. The fixture also contains item cases like these.
 
-Patches **accumulate**: each mod adds its entries to the list for the target ID. When applied, they are iterated in load order, and a later mod overwrites keys of an earlier one.
-
-Mod A:
-```jsonc
-// Wildcard patch adds Test and Strength to all characters
-{ "Items": [{ "Id": "*", "Test": -20, "Strength": 10 }] }
-```
-
-Mod B (loaded after A):
-```jsonc
-// Mod B (loaded after A): overwrites Test but preserves Strength
-{ "Items": [{ "Id": "*", "Test": 0 }] }
-```
-
-Result for all characters: `{ "Test": 0, "Strength": 10 }` — `Test` overridden, `Strength` preserved.
-
-## Full Example
-
-### Mod A — defines a character
-
-```jsonc
-// mods/mod_a/characters/player/hero.json
-{
-  "Id": "Hero",           // Unique entity identifier for patch targeting
-  "Health": 100,          // Base properties defined by the entity itself
-  "Attack": 20,
-  "Strength": 15
-}
-```
-
-### Mod B — adds patches
-
-```jsonc
-// mods/mod_b/patches/character.json
+```json
 {
   "Items": [
-    { "Id": "Hero", "Test": 50, "CritChance": 15 },                    // Specific patch: applies only to Hero
-    { "Id": "*", "Test": -20, "CritChance": 5, "GlobalBuff": 10 }      // Wildcard: applies to every character; Hero gets its own values above
+    { "Id": "food/ration", "Durability": 99, "SpecialProp": true },
+    { "Id": "*", "Durability": 50, "GlobalItemProp": "patched" }
   ]
 }
 ```
 
-### Result for character `Hero`
+## Replacing, adding and removing
 
-| Property | Value | Source |
-|---|---|---|
-| `Strength` | 15 | Entity properties |
-| `Test` | **50** | Specific patch `Hero` overrode wildcard `-20` |
-| `CritChance` | **15** | Specific patch `Hero` overrode wildcard `5` |
-| `GlobalBuff` | **10** | Wildcard patch `*` |
+Objects merge recursively. A scalar or a plain array replaces the value. Plain `null` removes a property. `$set` replaces the entire value, `$add` appends or merges by a declared identity, and `$remove` removes matching elements. `"$delete": true` removes a specifically addressed entity. See [Array operations and identity keys](arrays-and-identity.md).
 
-### Result for `Wolf` (no specific patch)
+`PatchResolver` applies each edit to a copy and checks that it deserializes. On failure the log identifies the mod, file, entity and JSON path. Other valid patches still apply.
 
-| Property | Value | Source |
-|---|---|---|
-| `Test` | **-20** | Wildcard `*` |
-| `CritChance` | **5** | Wildcard `*` |
-| `GlobalBuff` | **10** | Wildcard `*` |
+## API and test fixture
 
-## Items
+`Patches.Collect(kind)` returns patches grouped by target ID. `JsonPatchMerger.Apply(JsonObject, JsonObject, Type)` edits a supplied object. `JsonPatchMerger.Merge(..., Type targetType = null)` applies wildcard and targeted edits. Use `MergeTypeMap` for the metadata of typed list identities.
 
-Everything works identically for items. `ItemInfo` accepts arbitrary JSON keys via `[JsonExtensionData]`, which end up in `Item.Properties` (mirroring characters via `CharacterAttributes.Properties`).
+The fixture is in `tests/fixtures/mods/test_defaults_and_patches/`. The runner test `property_patches` selects it and checks real merged items and characters. To select the fixture by hand, pass `--test-fixtures` and `--with-mods=test_defaults_and_patches`.
 
-```jsonc
-// patches/item.json
-{
-  "Items": [
-    { "Id": "food/ration", "Durability": 99, "SpecialProp": true },  // Specific item patch by Id
-    { "Id": "*", "Durability": 50, "GlobalItemProp": "patched" }      // Wildcard: fallback for all items
-  ]
-}
+```text
+dotnet run --project tests/Cthangover.TestRunner -- --test property_patches
 ```
-
-## Test fixture
-
-`mods/test_defaults_and_patches/` is a test fixture (`"fixture": true` in its manifest): `--all-mods` and games
-never load it, so its wildcard patches cannot leak into other tests. The `property_patches` integration test
-loads it explicitly and checks the merged entities:
-
-```bash
-godot --path . --headless -- --with-mods=test_defaults_and_patches --itest=property_patches
-```
-
-```filestree
-mods/test_defaults_and_patches/
-├── manifest.json
-├── src/PropertyPatchesTest.cs   ← itest driver
-└── patches/
-    ├── character.json    ← Maraо: TestPatched=42, TestDefault=100; *: TestDefault=-20, TestGlobalPatch=1
-    └── item.json         ← food/ration: Durability=99; *: Durability=50, GlobalItemProp=patched
-```
-
-## Array Operations & Public Helpers
-
-Besides scalar last-wins overwrites, patch keys can carry array operation
-suffixes — `$add`, `$remove`, and `$set` (parsed by
-`JsonPatchMerger`). These enable appending, removing, and
-explicitly replacing array elements, including per-field merging of object
-arrays matched by identity keys. See
-[Array Operations & Identity Keys](arrays-and-identity.md) for the full
-reference.
-
-Mechanically, `JsonPatchMerger.Merge` applies all patches whose entry id is
-`"*"` (the wildcard targeting every entity of the type) first, then the
-patches matching the concrete entity id.
-
-Public APIs are `JsonPatchMerger.Apply(JsonObject, JsonObject, Type)` and `Merge(..., Type targetType = null)`. `MergeTypeMap` walks DTO types for declared list identities. There is no identity-name guessing: extra arrays use explicit `$key` / `$items` operation values. Null removes a property, `$set` replaces an object wholesale, and `"$delete": true` removes an entity. See the array reference for nested layers and failure isolation.
-
-## Pages
-
-- [Array Operations & Identity Keys](arrays-and-identity.md) — $add/$remove/$set, per-field merge, declared identities and explicit keys
-- [Scene Patches](scenes.md) — patching `.tscn` scenes with inherited scenes and `metadata/_patch_*` operations

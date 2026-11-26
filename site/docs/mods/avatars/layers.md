@@ -65,7 +65,7 @@ AvatarState state = avatar.CaptureState();
 renderer.Dispose();
 ```
 
-Use `Cthangover.Mods.Avatars` for the base APIs. The owning subsystem stores `AvatarState` in its own save blob and restores it with `AvatarCatalog.Create(state.AvatarId, state)`. Missing groups use defaults; mismatched avatar IDs and unknown selections are rejected. Migrate removed presets explicitly.
+Use `Cthangover.Mods.Avatars` for the base APIs. `AvatarRenderers.Create(avatar)` applies the initial frame. The owning subsystem stores `AvatarState` in its own save blob and restores it with `AvatarCatalog.Create(state.AvatarId, state)`. Missing groups use defaults. Mismatched avatar IDs and unknown selections are rejected. Migrate removed presets explicitly.
 
 Run visual operations on the Godot main thread. The renderer owns its nodes and loaded textures and must be disposed before its host. Failed visual validation leaves the previous rendered target intact; the owner must still handle any logical selection change it already made. Factories implementing `IAvatarRendererFactory` are discovered through the mod type-consumer pipeline and removed on unload.
 

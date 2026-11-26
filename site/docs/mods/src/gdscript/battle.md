@@ -2,11 +2,11 @@
 
 A GDScript that has both `get_action_id()` and `execute(action, user, target)` is registered as a **battle action executor**. The `action_id` must match an `ActionCharacter.ID` in the character's JSON data.
 
-Recognition and registration happen in the turn-battle mod: `TurnBattleGDScriptHook` is installed into the core's `GDScriptHookRegistry`, which `ModGDScriptLoader` offers every compiled `.gd` file. A script that returns a dictionary from `execute` is wrapped in `GDBattleActionExecutor` and added to the global `ActionExecutorHub` pool.
+`TurnBattleGDScriptHook` in the turn-battle mod inspects objects passed by `ModGDScriptLoader` through `GDScriptHookRegistry`. A script with both methods and a nonempty action ID is wrapped in `GDBattleActionExecutor` and registered with the global `ActionExecutorHub`. The adapter checks the return value when the action executes.
 
 ## Executor contract
 
-Arguments are plain Godot dictionaries — mod-authored C# classes get no Godot source generation, so custom RefCounted DTOs would be invisible to GDScript.
+All three arguments are plain Godot dictionaries. The bridge provides snapshots of the action and both characters through these dictionaries.
 
 ```gdscript
 extends RefCounted
@@ -65,7 +65,7 @@ func execute(action, user, target):
 
 | Key | Type | Description |
 |---|---|---|
-| `source_damage` | `int` | Damage dealt by the source |
+| `source_damage` | `int` | Damage value for the source character |
 | `source_defence` | `int` | Source defence delta |
 | `target_damage` | `int` | Damage dealt to the target |
 | `target_defence` | `int` | Target defence delta |

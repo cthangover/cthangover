@@ -27,7 +27,7 @@ end
 
 ## Condition with arguments
 
-Arguments passed in parentheses become integer-keyed entries in the `args` dictionary:
+Arguments in parentheses are stored in `args` under string indexes such as `"0"` and `"1"`.
 
 ```gdscript
 extends RefCounted

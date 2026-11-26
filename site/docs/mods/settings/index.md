@@ -1,126 +1,16 @@
-# Mod Settings
+# Mod settings
 
-Mods can expose user-configurable settings that appear in the in-game settings menu under a dedicated "Mod Settings" tab. The UI shows a vertical list of mods (only those that have settings) on the left; clicking a mod name displays its settings controls on the right.
+Mods can add controls to the in-game Mod Settings tab. The left column lists mods that expose settings. Select a mod to see its controls on the right.
 
-## Architecture
+## Implementing settings
 
-The system mirrors the save system (`IModSaveable`) using a similar dispatch pattern:
+Put one `IModSettings` implementation in your mod and include its C# file in the manifest’s `sources`. The engine discovers it when the assembly loads.
 
-```
-Mod assembly loaded
-  → ModSettingsRegistry.RegisterAssembly(assembly, modId)
-    → Finds IModSettings implementation via reflection
-    → Stores (modId, instance) pair
+- `GetDefinitions()` supplies the rows in display order.
+- `WriteValues(DataBlob blob)` writes the current values so the menu can populate the controls.
+- `ReadValues(DataBlob blob)` applies values from disk or from an edited control. Initialise the mod’s fields with defaults for a first launch.
 
-Boot time:
-  → ModSettingsRegistry.LoadAll()
-    → For each registered mod: load user://mod_settings/{modId}.json
-    → Call mod.ReadValues(blob)
-
-Settings menu opened:
-  → ModSettingsRegistry.GetModsWithSettings()
-    → Returns sorted list of mod IDs (only mods with IModSettings)
-  → BuildModList() — creates buttons in left panel
-  → On click: BuildModSettingsPanel(modId)
-    → mod.GetDefinitions() → list of ModSettingDefinition
-    → Creates UI controls (CheckButton, SpinBox, OptionButton, etc.)
-    → mod.WriteValues(blob) → populates controls with current values
-
-Setting changed:
-  → Read all control values into DataBlob
-  → ModSettingsRegistry.SaveModSettings(modId, blob)
-  → ModSettingsRegistry.ApplyValues(modId, blob)
-    → mod.ReadValues(blob) — immediate apply
-
-Reset:
-  → ModSettingsRegistry.DeleteModSettings(modId)
-  → Rebuild panel with DefaultValues from definitions
-```
-
-## Core concepts
-
-### IModSettings interface
-
-Mods implement one class implementing `IModSettings`. It is auto-discovered when the mod assembly loads.
-
-```csharp
-public interface IModSettings
-{
-    IReadOnlyList<ModSettingDefinition> GetDefinitions();
-    void WriteValues(DataBlob blob);
-    void ReadValues(DataBlob blob);
-}
-```
-
-- **GetDefinitions()** — Declares which settings the mod has. Called every time the settings panel opens.
-- **WriteValues(blob)** — The mod writes its current values into the blob. Called to populate UI controls and to persist.
-- **ReadValues(blob)** — The mod reads values from the blob and applies them. Called on boot (from persisted data) and on every UI change.
-
-### ModSettingDefinition
-
-| Field | Type | Description |
-|---|---|---|
-| `Key` | `string` | Unique key within this mod (e.g. `"atb_speed"`) |
-| `Name` | `string` | Localisation key shown as label (e.g. `"mod_ffbattle/atb_speed"`) |
-| `Type` | `SettingType` | Widget type: `Bool`, `Integer`, `Float`, `String`, `Enum`, `Slider` |
-| `DefaultValue` | `string` | String representation of the default. Used when no persisted value exists and on Reset |
-| `Options` | `Dict<string,string>` | For `Enum` only: maps internal values to localisation keys |
-| `Min` / `Max` / `Step`| `float` | For `Slider` only |
-
-### Setting types and UI controls
-
-| Type | Godot control | Description |
-|---|---|---|
-| `Bool` | `CheckButton` | On/off toggle |
-| `Integer` | `SpinBox` (step=1) | Whole-number input |
-| `Float` | `SpinBox` (step=0.1) | Decimal input |
-| `String` | `LineEdit` | Free-form text input |
-| `Enum` | `OptionButton` | Dropdown, populated from `Options` dictionary |
-| `Slider` | `HSlider` + value label | Range slider with configurable min/max/step |
-
-### Persistence
-
-Each mod's settings are stored as a JSON-serialised `DataBlob` at `user://mod_settings/{modId}.json`. The file contains key-value pairs matching the mod's definitions.
-
-The core handles all file I/O; the mod never touches the filesystem.
-
-### Lifecycle
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│ Boot                                                         │
-│   ModRegistry.Initialize()                                   │
-│     → ModAssemblyLoader.RegisterAssembly()                   │
-│       → ModSettingsRegistry.RegisterAssembly(asm, modId)     │
-│         → Finds IModSettings, instantiates, stores           │
-│   SceneManager.Initialize()                                  │
-│     → ModInitializerRegistry.NotifyResourcesReady()          │
-│     → ModSettingsRegistry.LoadAll()                          │
-│       → For each mod: loads JSON, calls ReadValues()         │
-└──────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────▼────────────────────────────────┐
-│ Settings menu opened                                         │
-│   BuildModList()                                             │
-│     → GetModsWithSettings() → buttons in list                │
-│   Select first mod                                           │
-│   BuildModSettingsPanel(modId)                               │
-│     → GetDefinitions() → controls in right panel             │
-│     → WriteValues(blob) → populate controls                  │
-└──────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────▼────────────────────────────────┐
-│ User changes a setting                                       │
-│   OnModSettingChanged()                                      │
-│     → Read all controls → DataBlob                           │
-│     → SaveModSettings(modId, blob) → disk                    │
-│     → ApplyValues(modId, blob) → mod.ReadValues()            │
-└──────────────────────────────────────────────────────────────┘
-```
-
-## Implementing IModSettings in a mod
-
-### Minimal example — simple toggles and sliders
+This example provides a slider and a toggle.
 
 ```csharp
 using System.Collections.Generic;
@@ -170,9 +60,21 @@ public class MyModSettings : IModSettings
 }
 ```
 
-![Mod Settings example view](mod_example.png)
+![Example of a slider and toggle](/docs/mods/settings/mod_example.png)
 
-### Example with enum
+## Controls and translation
+
+| Type | Godot control | Options |
+|---|---|---|
+| `Bool` | `CheckButton` | Toggle. |
+| `Integer` | `SpinBox` | Whole numbers. |
+| `Float` | `SpinBox` | Decimals. |
+| `String` | `LineEdit` | Text. |
+| `Enum` | `OptionButton` | `Options` maps the stored value to a locale key. |
+| `Slider` | `HSlider` | `Min`, `Max`, and `Step` set the range and increment. |
+| `Action` | `Button` | `ActionText` supplies the button caption. `ConfirmText` adds an optional confirmation. |
+
+Every definition has a stable `Key` and a `Name` locale key. Use `DefaultValue` for the UI fallback. Translate `Name`, enum labels, and action strings in the mod’s `locale/` files. For example, the following enum uses the internal value `normal` as its default.
 
 ```csharp
 new ModSettingDefinition
@@ -190,51 +92,15 @@ new ModSettingDefinition
 }
 ```
 
-![Mod Settings example view](mod_example_enum.png)
+![Example of a drop-down list](/docs/mods/settings/mod_example_enum.png)
 
-The `Options` dictionary maps internal values (stored in the blob) to localisation keys (shown in the dropdown). The mod provides translations in its `locale/` files.
+For an `Action` row, also implement `IModSettingsActions.RunAction(string key)` and return the result message. This button runs code and has no saved value.
 
-### Localisation
+## Saving and reset
 
-Every `Name` field and every value in `Options` is a localisation key resolved via `TranslationServer.Translate()`. Add entries to your mod's `locale/` files:
+- At startup and on a collection switch, the registry loads persisted settings. An edit saves the current controls and calls `ReadValues` immediately.
+- Values are saved as JSON under `user://mod_settings/{modId}.json`. Mod settings persist the key-value payload. A loaded `DataBlob` starts with `Version = 1`. Keep existing keys stable and read new keys with fallback values.
+- Reset removes the settings file and rebuilds the panel from the mod’s current values. The running instance keeps its values until they are changed or the mod is loaded again with its initial defaults.
 
-```
-# locale/en.properties
-mymod/explosion_radius = Explosion Radius
-mymod/debug_mode = Debug Mode
-mymod/difficulty = Difficulty
-mymod/diff_easy = Easy
-mymod/diff_normal = Normal
-mymod/diff_hard = Hard
-```
-
-### Schema changes
-
-**`DataBlob.Version` is NOT persisted for mod settings.** `ModSettingsRegistry.SaveModSettings` writes only the key-value payload (`blob.GetBytes()`), and on load the registry constructs a fresh `DataBlob(payload)`, which resets `Version` to its default of 1. (`Version` *is* persisted through the main save system's `SavePackage` — just not here.)
-
-Detect schema changes by reading keys with defaults instead — missing keys resolve to your fallback values, so added fields need no migration logic:
-
-```csharp
-public void WriteValues(DataBlob blob)
-{
-    blob.SetFloat("explosion_radius", _explosionRadius);
-    blob.SetFloat("knockback_force", _knockbackForce); // added later
-}
-
-public void ReadValues(DataBlob blob)
-{
-    _explosionRadius = blob.GetFloat("explosion_radius", 1.5f);
-    _knockbackForce = blob.GetFloat("knockback_force", 3.0f); // default for old saves
-}
-```
-
-## Important rules
-
-- **One `IModSettings` per mod** — create a single implementation in your assembly.
-- **Always provide `DefaultValue`** — used when no persisted value exists and on Reset.
-- **Use `DataBlob` key-value API** — `GetInt/SetInt`, `GetFloat/SetFloat`, `GetString/SetString`, `GetBool/SetBool`.
-- **Always call with defaults** — `blob.GetInt("key", defaultVal)` so missing keys don't break.
-- **Key names are persistent** — changing a `Key` creates a new setting; the old value is lost.
-- **Provide localisation** — add translations for all `Name` and `Options` values in `locale/`.
-- **The `version` field in `manifest.json`** is used by the save system for validation; mod settings have no persisted schema version (`DataBlob.Version` is reset to 1 on load) — handle schema changes via read-with-defaults.
-- **Declare `"sources"` in manifest.json** — your `.cs` files must be listed in the `sources` field of `manifest.json` for the compiler to pick them up. See [Manifest — sources](../configs/index.md#manifestjson) for details.
+- [Mod manifest and source files](../configs/)
+- [Localisation](../locale/)

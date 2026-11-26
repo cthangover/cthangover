@@ -1,231 +1,68 @@
-# Event Bus
+# Event bus
 
-The **ModEventBus** is a global publish-subscribe event bus that allows mods to react
-to game events and communicate with each other without direct dependencies.
+`ModEventBus` lets loaded mods publish events and subscribe to game state changes. C# uses typed `ModEvent` subclasses. Scripts use string keys and dictionaries. The Godot autoload provides the string layer.
 
-It is registered as a Godot autoload, accessible from both C# and GDScript.
+## C# subscriptions
 
-## Built-in engine events
+```csharp
+using Cthangover.Core.Events;
+using Cthangover.Core.Utils;
 
-The engine publishes these events automatically. Each event has a string key
-(GDScript layer) and a typed C# class.
+ModEventBus.Subscribe<SceneEnteredEvent>(e =>
+{
+    GameLogger.Log("MY_MOD", $"Entered {e.SceneName}");
+}, priority: 0, modId: "my_mod");
+```
 
-### Lifecycle events (ordered by priority)
+Call `ModEventBus.Subscribe<T>(handler, priority, modId)` and keep the delegate if you need to unsubscribe later. A `[LifecycleEvent]` is delivered to smaller priorities first. Equal priorities and ordinary typed events keep subscription order. Each handler runs synchronously on the publishing thread. Exceptions are logged under `EVENT_BUS` and remaining handlers continue.
 
-| Event | Key | Priority | Fires when |
-|-------|-----|----------|------------|
-| `SceneExitedEvent` | `"scene_exited"` | lifecycle | Leaving the current scene |
-| `SceneEnteredEvent` | `"scene_entered"` | lifecycle | New scene loaded, root in tree |
-| `BattleStartedEvent` | `"battle_started"` | lifecycle | Battle core initializes *(declared by `turn_battle_base`)* |
-| `BattleEndedEvent` | `"battle_ended"` | lifecycle | Battle ends (victory/defeat) *(declared by `turn_battle_base`)* |
+Pass your mod ID to make subscriptions removable by `ClearForMod(modId)` on unload. Assembly unload also removes typed subscriptions owned by the unloaded code. Use `Unsubscribe<T>(handler)` to remove a handler explicitly.
 
-Lifecycle events support subscriber **priorities**: lower numbers fire first.
-Engine subscribers use these priorities:
+## GDScript and custom events
 
-| Subscriber | Priority | Purpose |
-|------------|----------|---------|
-| `SceneManager` internals | 0 | Scene background (`ApplySceneDefaults`) |
-| `SceneManager` internals | 5 | Audio (`PlaySceneAmbient`) |
-| `SceneManager` internals | 10 | Music (`UpdateMusicType`) |
-| `UiHost` | 30 | Shows/hides scene-scoped manifest `ui` elements on enter/exit |
-| `SceneContextNode` | 0 (default) | Clears cached node lookups and interactive objects on `scene_exited` |
-
-Note that scenario event composition (`ComposeEvents`) is **not** a bus subscriber — it runs synchronously inside `SceneManager.SwitchScene`.
-
-### Game state events
-
-| Event | Key | Payload |
-|-------|-----|---------|
-| `CharacterDiedEvent` | `"character_died"` | `character_id`, `character_name`, `source` ("battle"/"world") *(declared by `turn_battle_base`)* |
-| `CharactersDefeatedEvent` | `"characters_defeated"` | `source`, `character_ids` — a group defeat (battle won, trap); subscribers like the recruiting mod resolve ids through `CharacterFactory` |
-| `QuestStatusChangedEvent` | `"quest_status_changed"` | `quest_id`, `old_status`, `new_status` |
-| `QuestTagChangedEvent` | `"quest_tag_changed"` | `quest_id`, `tag`, `added` (bool) |
-| `QuestDataStatusChangedEvent` | `"quest_data_status_changed"` | `old`, `new` — numeric quest progress counter; carries no quest id (a change marker for condition caches) |
-| `QuestStateRestoredEvent` | `"quest_state_restored"` | (empty) — published once after a save's quest state is fully restored |
-| `FlagChangedEvent` | `"flag_changed"` | `key`, `value` — a scenario condition flag changed (`ScenarioCondition.SetFlag`) |
-| `InteractiveStateChangedEvent` | `"interactive_state_changed"` | `id` — an interactive object was removed (not published on add, so `interactive_add` re-runs stay idempotent) |
-| `MapZoneChangedEvent` | `"map_zone_changed"` | `zone_id` (empty for bulk changes), `change` — a map zone's open/visible state changed |
-| `ConditionStateChangedEvent` | `"condition_state_changed"` | `version` — something scenario conditions read changed (any of the quest/flag/interactive/map events above, or `ConditionStateMonitor.MarkStateChanged`); event chains start the next scenario from it. May arrive mid-change: read state in a deferred call, not in the handler |
-| `InventoryChangedEvent` | `"inventory_changed"` | `item_id`, `delta`, `new_count` |
-| `TimeTickEvent` | `"time_tick"` | `time_tick`, `normalized_time` |
-| `NewGameStartedEvent` | `"new_game_started"` | (empty) — published by `GameData.StartNewGame` after runtime state is wiped; mods re-seed per-session data here |
-| `RecruitJoinedEvent` | `"recruit_joined"` | `recruit_id`, `recruit_name` *(declared by the `recruiting` mod, not yet published)* |
-| `RecruitLeftEvent` | `"recruit_left"` | `recruit_id`, `recruit_name` *(declared by the `recruiting` mod, not yet published)* |
-
-### UI events
-
-| Event | Key | Payload |
-|-------|-----|---------|
-| `DialogStartedEvent` | `"dialog_started"` | `dialog_id`, `speaker` *(declared, not yet published by the engine)* |
-| `DialogEndedEvent` | `"dialog_ended"` | `locker_id` — id of the event (scenario) that ran the dialog, empty for an interactive's click dialog; published exactly once per finished dialog (not on a studio restart). `dialog_id` is declared but not filled yet |
-| `NotificationRequestedEvent` | `"notification_requested"` | `text`, `category` |
-| `ShellReadyEvent` | `"shell_ready"` | `root` — the UI shell finished building; `UiHost` attaches mod panels on this event |
-
-### Mod lifecycle events
-
-| Event | Key | Payload |
-|-------|-----|---------|
-| `ModLoadedEvent` | `"mod_loaded"` | `mod_id` |
-| `ModResourcesReadyEvent` | `"mod_resources_ready"` | (empty) |
-
-## C# API
-
-### Subscribe to a typed event
+A typed `Publish` calls C# subscribers first. On the main thread, with the autoload available, `[EventKey]` also sends a dictionary to the string layer. Non-null public properties, including inherited ones, are converted to `snake_case`. For example `SceneName` becomes `scene_name`; Godot objects pass through by reference. `SenderModId` and `Tick` are supplied by the publisher, with defaults `null` and `0`.
 
 ```csharp
 using Cthangover.Core.Events;
 
-ModEventBus.Subscribe<SceneEnteredEvent>(e =>
+[EventKey("my_mod_ready")]
+public sealed class MyReadyEvent : ModEvent
 {
-    GameLogger.Log("MY_MOD", $"Scene entered: {e.SceneName}");
-}, priority: 0, modId: "my_mod");
-```
+    public string Message { get; init; }
 
-- `handler` — callback receiving the typed event.
-- `priority` — only meaningful for `[LifecycleEvent]` classes (lower = earlier). Default 0.
-- `modId` — optional, used for cleanup via `ClearForMod(modId)` on unload.
-
-### Publish a custom event
-
-```csharp
-[EventKey("my_mod:custom_event")]
-public class MyCustomEvent : ModEvent
-{
-    public string Data { get; init; }
+    public static void Send(string message)
+    {
+        ModEventBus.Publish(new MyReadyEvent { SenderModId = "my_mod", Message = message });
+    }
 }
-
-// Publish:
-ModEventBus.Publish(new MyCustomEvent
-{
-    SenderModId = "my_mod",
-    Data = "hello"
-});
 ```
-
-Other mods subscribe by:
-
-```csharp
-ModEventBus.Subscribe<MyCustomEvent>(e =>
-{
-    GameLogger.Log("OTHER_MOD", $"Received: {e.Data}");
-});
-```
-
-GDScript mods subscribe via the string key `"my_mod:custom_event"`.
-
-### Unsubscribe
-
-```csharp
-Action<MyCustomEvent> handler = e => { /* ... */ };
-ModEventBus.Subscribe(handler);
-// later:
-ModEventBus.Unsubscribe(handler);
-```
-
-## GDScript API
-
-### Auto-registration (convention-based)
-
-GDScript objects loaded by `ModGDScriptLoader` are automatically scanned for
-methods starting with `on_mod_event_`. Each such method is subscribed to the
-string event bus under the key after the prefix.
 
 ```gdscript
-# scripts/my_handler.gd
-func on_mod_event_scene_entered(data: Dictionary) -> void:
-    print("Entered scene: " + data.scene_name)
-
-func on_mod_event_battle_ended(data: Dictionary) -> void:
-    print("Battle ended: " + data.result)
-
-func on_mod_event_cooking_meal_ready(data: Dictionary) -> void:
-    if data.dish == "wolf_stew":
-        boost_morale()
+func on_mod_event_my_mod_ready(data: Dictionary) -> void:
+    print(data.get("message", ""))
 ```
 
-The method receives a `Dictionary` with snake_case keys (e.g. `scene_name`,
-`item_id`, `old_status`) matching the typed event properties.
+A GDScript method `on_mod_event_<key>(data)` registers automatically for that key. The string layer delivers handlers in registration order. `ctx.PublishEvent(key, data)` sends directly to string subscribers, so it does not create a typed event. C# can subscribe to a string event with `ModEventBus.Instance.Subscribe(key, callable, modId: ...)`. See [GDScript lifecycle](../src/gdscript/lifecycle.md).
 
-### Manual subscription
+## Events used by game systems
 
-```gdscript
-ModEventBus.subscribe("scene_entered", _on_scene, 0, "my_mod")
+| Typed event and key | When it fires |
+| --- | --- |
+| `SceneExitedEvent`, `SceneEnteredEvent`<br>`scene_exited`, `scene_entered` | Leaving or entering a logical scene. Entry includes `scene_name` and `root`. |
+| `ShellReadyEvent`<br>`shell_ready` | UI shell is ready, with its `root`. |
+| `BattleStartedEvent`, `BattleEndedEvent`<br>`battle_started`, `battle_ended` | Battle start and end from `turn_battle_base`. The end reports `result`, such as `victory` or `defeat`. |
+| `CharacterDiedEvent`, `CharactersDefeatedEvent`<br>`character_died`, `characters_defeated` | A battle character dies, or a group is defeated. Recruitment listens to the group event. |
+| `QuestStatusChangedEvent`, `QuestTagChangedEvent`, `QuestDataStatusChangedEvent`, `QuestStateRestoredEvent`<br>`quest_status_changed`, `quest_tag_changed`, `quest_data_status_changed`, `quest_state_restored` | Quest state, tags or numeric progress change. The numeric event carries `old` and `new`. Restoring quest state from a save publishes `QuestStateRestoredEvent`. |
+| `FlagChangedEvent`, `InteractiveStateChangedEvent`, `MapZoneChangedEvent`<br>`flag_changed`, `interactive_state_changed`, `map_zone_changed` | Story flag changes, interactive is removed, or a map zone changes. |
+| `ConditionStateChangedEvent`<br>`condition_state_changed` | A state dependency of shared conditions changes. The callback can arrive before the data update is complete, so defer a re-read. |
+| `InventoryChangedEvent`, `TimeTickEvent`<br>`inventory_changed`, `time_tick` | Inventory contents or in-game time changes. |
+| `NewGameStartedEvent`<br>`new_game_started` | Runtime state has been reset for a new game. |
+| `DialogEndedEvent`<br>`dialog_ended` | A dialogue finishes. `locker_id` identifies the owning event when present. `dialog_id` is currently unset. |
+| `NotificationRequestedEvent`<br>`notification_requested` | A notification is requested. |
+| `ModLoadedEvent`, `ModResourcesReadyEvent`<br>`mod_loaded`, `mod_resources_ready` | Mod load or resource initialization notification. |
+| `ScenarioContentChangedEvent`, `ModSetReloadedEvent`<br>`scenario_content_changed`, `mod_set_reloaded` | Definitions have changed or a mod-set reload finished. Check `applied` before rebuilding from a reload. |
+| `BarkSpeechEvent`<br>`npc_speech` | Speech starts, finishes or is interrupted. See [Background NPC scenarios](../scenes/scenarios/background.md). |
 
-func _on_scene(data: Dictionary) -> void:
-    print(data.scene_name)
-```
+On `scene_entered`, background and ambient subscribers use priorities 0 and 5, `audio_base` selects music at 10, and `UiHost` at 30 shows or hides scene-bound UI. `SceneManager` builds the scenario event queue as part of switching scenes. `SceneComposedEvent` reports the candidate outcomes.
 
-### Publishing from scenario actions
-
-GDScript scenario actions can publish events via `ctx.PublishEvent()`:
-
-```gdscript
-func get_name() -> String:
-    return "cooking.meal_cooked"
-
-func run(ctx) -> void:
-    ctx.PublishEvent("cooking_meal_ready", {
-        "dish": ctx.GetParam("dish"),
-        "quality": ctx.GetParam("quality")
-    })
-```
-
-### Publishing directly
-
-```gdscript
-ModEventBus.publish("cooking_meal_ready", { "dish": "wolf_stew", "quality": 0.8 })
-```
-
-## Error isolation
-
-Each handler is executed in a try/catch. An error in one handler does **not**
-prevent other handlers from executing. Errors are logged to the `EVENT_BUS` category.
-
-## Cleanup
-
-When a mod is reloaded or unloaded, its subscriptions are removed:
-
-```csharp
-ModEventBus.Instance.ClearForMod("my_mod");
-```
-
-This covers both typed (C#) and string (GDScript) subscriptions for that mod.
-GDScript mods automatically get `ClearForMod` called on reload via `ModGDScriptLoader`.
-
-## Typed layer reference
-
-The typed C# layer lives in `Core/Events/ModEventBus.cs`. All three methods are static and constrained to `T : ModEvent`:
-
-| Method | Signature | Notes |
-|---|---|---|
-| `Subscribe<T>` | `Subscribe<T>(Action<T> handler, int priority = 0, string modId = null)` | `priority` is only meaningful for `[LifecycleEvent]` classes (lower = earlier); ignored otherwise |
-| `Unsubscribe<T>` | `Unsubscribe<T>(Action<T> handler)` | Removes a single typed handler |
-| `Publish<T>` | `Publish<T>(T evt)` | Calls all typed handlers first, then auto-bridges to the string layer |
-
-### Auto-bridge via `[EventKey]`
-
-On `Publish<T>`, the bus reads the event class's `[EventKey("snake_case_key")]` attribute (`Core/Events/EventKeyAttribute.cs`) and broadcasts a `Dictionary` on that key so GDScript subscribers receive the same event. Public instance properties **declared on the event class itself** become snake_case keys (`SceneName` → `scene_name`); inherited `ModEvent` members are not included, and `Node` references pass through unwrapped. An event class without `[EventKey]` does not bridge — only typed C# subscribers receive it.
-
-### `[LifecycleEvent]` and delivery order
-
-Marking an event class with `[LifecycleEvent]` (`Core/Events/LifecycleEventAttribute.cs`) enables priority-ordered delivery: every `Subscribe<T>` call re-sorts that event's subscriber list by `priority`, so lower numbers fire first. Without the attribute, handlers run in subscription order.
-
-### Base class `ModEvent`
-
-All typed events derive from `ModEvent` (`Core/Events/ModEvent.cs`), which carries two members available to every handler:
-
-| Member | Type | Meaning |
-|---|---|---|
-| `SenderModId` | `string` | Sending mod (`null` = engine) |
-| `Tick` | `long` | Game-time tick at publish time (from `GameData.Instance.Runtime.Time`); `0` if `GameData` is not yet initialized |
-
-### Cleanup API
-
-- `ClearForMod(string modId)` — removes all subscriptions registered with that `modId`, across both the typed and string layers. Called on mod unload/reload.
-- `ClearAll()` — wipes every subscription on both layers.
-
-## Reload and background speech events
-
-`ScenarioContentChangedEvent` tells consumers to re-read changed scenario content. `ModSetReloadedEvent` reports an applied/rejected mod-set change; consumers must inspect `Applied` before rebuilding live state. Their contracts live in `Core/Events/Events/`.
-
-`npc_barks_base` declares `BarkSpeechEvent`, bridged under `npc_speech`. It carries `EventId`, `SessionId`, simulation time `At`, `RunId`, `UtteranceId`, placement `Speaker`, `Map`, `Cue`, `Phase` and `Depth`. Phases are `speech.started`, `speech.finished`, `speech.interrupted`. The director defers cue reactions until the next simulation update and filters stale or duplicate events; interruption is not reported as completion. Events are transient and are not replayed from saves. See [Background NPC scenarios](../scenes/scenarios/background.md).
+`DialogStartedEvent`, `RecruitJoinedEvent` and `RecruitLeftEvent` are declared in the source. The current engine does not publish them.

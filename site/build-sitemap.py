@@ -17,6 +17,8 @@ Output:
 import os
 from datetime import datetime, timezone
 
+from docs_locales import split_doc_name
+
 SITE_URL = "https://cthangover.ru"
 DOCS_DIR = "docs"
 QUICKSTART_DIR = "quickstart"
@@ -30,12 +32,12 @@ def lastmod(path):
 
 
 def collect_docs():
-    """Walk docs/ recursively and return (url, lastmod) for every .md file."""
+    """Return one canonical URL per documentation article."""
     urls = []
     for root, dirs, files in os.walk(DOCS_DIR):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
         for name in sorted(files):
-            if not name.endswith(".md") or name.endswith(".ru.md"):
+            if not name.endswith(".md") or split_doc_name(name)[1] != "en":
                 continue
             full = os.path.join(root, name)
             slug = os.path.relpath(full, DOCS_DIR).replace("\\", "/")[:-3]

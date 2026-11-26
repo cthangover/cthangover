@@ -17,13 +17,13 @@ The final action additionally requires `items_base` and content defining the ite
 | `set name value` | Literal string |
 | `set name=expression` | Calculated number |
 | `cset name expression` or `cset name=expression` | Calculated number |
-| `set name = value` | Invalid intended assignment: space-separated literal form stores `=` |
+| `set name = value` | Use `set name=value` to assign a calculated value |
 
 Quote expressions containing spaces. Names are case-sensitive. Variables belong to the current runtime; for persistent state read by conditions, use `flag`. Each concurrent background execution has its own variable dictionary.
 
 ## Grammar and errors
 
-Numbers use a decimal point. Arithmetic: `+ - * / % ^`, parentheses and unary signs. Comparisons: `< <= > >= == !=`. Boolean results are 0/1; `! && ||` combine them. Both `condition ? yes : no` and `if(condition, yes, no)` select lazily. Multiplication precedes addition, powers associate right, and `-2^2` is -4.
+Numbers use a decimal point. Arithmetic supports `+ - * / % ^`, parentheses and unary signs. Comparisons use `< <= > >= == !=`. Boolean results are 0 or 1, combined with `! && ||`. In strict dialog assignments, both `condition ? yes : no` and `if(condition, yes, no)` evaluate only the selected branch. Multiplication precedes addition, powers associate right, and `-2^2` is -4.
 
 Functions: `min`, `max`, `abs`, `floor`, `ceil`, `round`, `sqrt`, `clamp`, `rnd`, `rand`, `chance`. `rnd(a,b)` requires ordered Int32 integer bounds and includes both endpoints. `rand` keeps the legacy formula behaviour of reordering and rounding bounds inward. `chance(p)` uses percentages from 0 to 100. Round fractional results before passing them to integer-only item actions.
 

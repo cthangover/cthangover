@@ -19,6 +19,8 @@ public interface IModScanner : IModDiscoveryProvider
 | `UserDataModScanner` | The absolute path for `user://mods/` | 0 |
 | `GameDirModScanner` | `mods/` and, when present, `mods_private/` under the project or next to the exported game | 1 |
 
+In the runtime, `GameDirModScanner` also includes `tests/fixtures/mods/` at priority 1 if that directory exists and the process has a test execution context or was started with `--test-fixtures`.
+
 Outside Godot, the game-directory scanner emits relative locations with priority 0. The user scanner emits `user://mods/` literally in that context. Its availability check requires an actual directory.
 
 ## When scanners run

@@ -1,12 +1,12 @@
 # Background NPC scenarios
 
-`npc_barks_base` hosts concurrent `.scenario` programs on RPG maps. Speech appears above NPCs while the player can keep walking. Each execution uses the shared `dialog_base` parser and its own `DialogRuntime`, variables, waits, roles and debugger. It does not occupy the modal dialog box. The mod is a prototype; its supported command subset is deliberately limited.
+`npc_barks_base` runs several `.scenario` programs at once on an RPG map. NPCs speak in bubbles while the player keeps walking. Each run has its own `DialogRuntime`, variables, waits and debugger and uses the parser from `dialog_base`.
 
-![Two concurrent NPC speech bubbles at the city gates in Junior Reaper & Paper Grief.](../../../../img/docs/npc-concurrent.png)
+![Two NPC conversations at the city gates in Junior Reaper & Paper Grief](/img/docs/npc-concurrent.png)
 
-## Defining a conversation
+## Creating a conversation
 
-The game must include `npc_barks_base` and supply the actor placements named below. Put the file in `scenarios/ambient/greeting.scenario`:
+Add `npc_barks_base` to the collection, supply the named actor placements, and save this file at `scenarios/ambient/greeting.scenario`. Its ID is `ambient/greeting`. Use `key=` to translate speech through the mod’s locale files.
 
 ```scenario
 scene: my_meadow
@@ -24,40 +24,30 @@ text "Good evening." who=guard duration=3 cue=guard_greeting
 end
 ```
 
-The definition ID is its path relative to `scenarios/` without the extension: `ambient/greeting`. This is distinct from the modal scene-chain scenario identity. Translate speech with ordinary `key=` entries.
-
 | Header | Meaning |
 |---|---|
-| `channel: ambient` | Selects the background host; omitted channel means ordinary modal dialog |
-| `scene` | Required RPG map ID |
-| `actor.<role>` | Required owned participant; full placement ID must start with `<scene>/` |
-| `anchor` | An owned role, defaulting to the first role; supplies the default speaker and `self.` scope |
-| `condition` | Admission condition in this execution's spatial context |
-| `cooldown` | Nonnegative finite seconds after completion, default 30 |
-| `once` | Save completion history and stop admitting the definition after success, default false |
-| `priority` | Lower first; equal priority sorts by definition ID |
-| `on`, `cue`, `source_actor` | Optional reaction to a speech cue; see below |
+| `channel: ambient` | Selects the background host. Omitting it uses ordinary modal dialogue. |
+| `scene` | Logical scene ID. |
+| `actor.<role>` | Required participant. The full placement ID starts with `<scene>/`. |
+| `anchor` | Default speaker and `self.` scope. Defaults to the first declared role. |
+| `condition` | Condition checked before the run starts. |
+| `cooldown` | Seconds after completion, finite and nonnegative. Defaults to 30. |
+| `once` | Once `true`, successful completion prevents future runs. Defaults to `false`. |
+| `priority` | Lower values are considered first. Ties are sorted by ID. |
+| `variation` | Optional group of alternative conversations on the same scene. |
+| `on`, `cue`, `source_actor` | Speech reaction phase, its required cue, and optional exact source placement. |
 
-Actors must exist, be visible and be stationary. Owned participants are reserved together: two conversations cannot own the same actor at once. Disjoint conversations can run concurrently (up to 32). Their actors' routes are held until completion or interruption. E/F interaction with a participant interrupts its bark and releases it for the player's dialog.
+Actors must be visible, stationary and available. A run reserves all its participants together and pauses their routes. Up to 32 runs can own different actors at the same time. Using E/F on a participant interrupts its background speech for the player’s interaction.
 
-## Commands and spatial conditions
+With `variation`, give multiple files the same group name. The director shuffles their IDs and removes an entry from the current round when it actually starts. The group shares a cooldown, including a short pause after an interruption. See the `market_prices` group in `junior_reaper_paper_grief`.
 
-Supported commands are `text`, `ptext`, `when`, `goto`, `delay`, `flag`, `set`, `cset`, `end`, and **only** `action npc.look`. Modal choices, scene switches, battles, inventory actions and arbitrary `action` names are rejected during ambient compilation. `wait=false` on speech is rejected.
+## Commands and conditions
 
-`who=` selects an owned speaker role; `duration=` is a positive finite reading time in seconds. Without a duration, the host estimates 2–8 seconds from text length. `cue=` emits speech events. `npc.look who=<owned_role> target=<role|player|source>` keeps that actor facing the target while the run owns it.
+Allowed commands are `text`, `ptext`, `when`, `goto`, `delay`, `flag`, `set`, `cset`, `end` and `action npc.look`. Speech waits for reading and rejects `wait=false`. `who=` names an owned role. `duration=` is a positive number of seconds, with a 2–8 second estimate when omitted. `npc.look` keeps the owned role facing its target.
 
-Conditions share the story condition grammar and add:
+`near("guard", "player", 4)` checks distance within four cells on RPG maps. The radius must be an integer from 0 to 1000. `visible("guard")` checks logical visibility, `moving("player")` checks movement, and `can_hear("guard", "source")` checks the RPG hearing range of eight cells. `player` and `source` are reserved roles. `source` refers to the speaker that triggered a reaction. Other spatial hosts can supply their own geometry and hearing via `BarkSpatialWorld`.
 
-| Condition | Prototype meaning |
-|---|---|
-| `near("guard", "player", 4)` | Euclidean distance within an integer radius of 0–1000 logical cells |
-| `visible("guard")` | Participant exists and is logically visible; not a camera or wall visibility test |
-| `moving("player")` | Whether that resolved actor is currently moving |
-| `can_hear("guard", "source")` | Distance within 8 cells; no wall or door acoustics |
-
-`player` and `source` are reserved roles, not names for `actor.*` declarations. `source` resolves to the actor whose speech triggered a reaction.
-
-`when` can wait for a live condition instead of branching once:
+`when` also supports `wait=true` with a positive finite `timeout`. It waits for the condition, jumps to the arrow target on success, or takes `else=` on timeout. An omitted target continues to the next line. The same form works in modal dialogue.
 
 ```scenario
 when "!near(\"guard\", \"player\", 5)" wait=true timeout=8 else=still_here -> :left
@@ -69,11 +59,9 @@ text "There they go." who=guard
 end
 ```
 
-`timeout` must be positive and finite. The success arrow and `else` target are optional; a missing target continues to the next line. The modal host also supports this wait form.
+## Reacting to speech
 
-## Responding to speech
-
-A second definition can declare:
+`cue=` on a speech line publishes events. A second scenario can listen to `speech.started` or `speech.finished` and optionally filter by `source_actor`.
 
 ```scenario
 scene: my_meadow
@@ -91,11 +79,11 @@ text "Evening!" who=vendor duration=2
 end
 ```
 
-`on` accepts `speech.started` or `speech.finished` and requires `cue`. `source_actor` optionally filters by exact placement ID. Reactions are deferred to the next world update; old-session events, duplicate events, events older than two simulation seconds and reaction depth beyond eight are discarded. An interruption emits `speech.interrupted`, not a false finish; this phase is not an accepted reaction trigger.
+Reactions run on a subsequent world update. The director discards duplicates, events from another session or older than two simulation seconds, and reaction depth beyond eight. `speech.interrupted` is a separate published phase. Reactions use the two phases listed above.
 
 ## Patching a labeled block
 
-Place a patch under `patches/scenarios/` and depend on the definition's owner:
+Put the patch in `patches/scenarios/` and declare a dependency on the mod that owns the scenario. `replace` keeps the named label and replaces its body up to the next label. `remove: greet` removes the block. `append_blocks: true` adds labeled blocks after a body ending with `end`. The compiler rejects duplicate labels and jumps to absent labels.
 
 ```scenario
 patch_of: ambient/greeting
@@ -105,16 +93,10 @@ text "The market closes soon." who=guard duration=3
 end
 ```
 
-`replace` preserves the label and replaces its body up to the next label; it cannot introduce labels. `remove: greet` removes the labeled block. `append_blocks: true` appends explicitly labeled blocks, provided the original body ends with `end`. Patches address stable labels, never line numbers. Compilation rejects duplicate labels and missing jump targets. This patch mechanism belongs to the ambient host.
+## Editing and save data
 
-## Editing, debugging and persistence
+Scenario Editor validates and previews background runs. Saving publishes source changes for subsequent runs. Scenario Studio’s Background tab shows definitions and live runs. Select a run to pause, step, continue, advance its clock, stop or restart it. A breakpoint uses the source ID and an execution is selected by run ID.
 
-Scenario Editor validates background buffers and can preview one scenario or its company of nearby scenarios. Save publishes source changes; existing runs keep their compiled program until restarted. Scenario Studio's **Background** tab lists definitions and their admission status separately from running executions. Select a run to pause, step, continue, advance its clock by a second, stop or restart it. Source IDs select breakpoints; run IDs select one execution.
+![Scenario Studio showing an active background run](/img/docs/npc-studio.png)
 
-![Scenario Studio's Background tab showing the catalog and a live NPC execution at the city gates.](../../../../img/docs/npc-studio.png)
-
-Menus and ordinary blocking tools pause the simulation and reading timers. The background authoring tools use observation mode; Studio also has an explicit whole-world pause. Scene exit, world replacement and applied mod reload abort transient runs and release their participants.
-
-The `npc_barks_base` save slot stores a `History` blob: completed definition IDs and remaining cooldowns. Bubbles, execution pointers and queued speech events are not saved or replayed; active runs receive a small cooldown on save. An aborted run is not marked completed. Flags remain ordinary saved game flags.
-
-Implementation: `mods/npc_barks_base/src/` and `mods/dialog_base/src/IScenarioExecutionHost.cs`. The authoring seam is `BackgroundScenarios.Provider` / `IBackgroundScenarioTools`. Tests: `npc_barks` and `npc_barks_tools` in the test manifest.
+Blocking menus pause simulation and reading clocks. The authoring tools can observe without pausing and Studio also offers a world pause. Leaving the scene or reloading the world or mods releases the actors. `History` in the `npc_barks_base` save slot stores completed IDs, cooldowns and variation state. Active runs and speech events are transient. Aborted runs leave no completion record. Story flags persist as usual.

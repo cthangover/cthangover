@@ -22,7 +22,7 @@ sounds/
 
 ## File format
 
-- `.ogg` (Vorbis) and `.wav` are accepted. Although `audio_extensions` exists in the config DTO, the current runtime loader retains this default list; changing that JSON field alone does not enable another format.
+- The loader decodes `.ogg` (Vorbis) and `.wav` and tries them in that order. The current `ModConfig.Load` keeps those code defaults when reading `config/mod_config.json`.
 - Short duration (0.1–5 seconds) recommended for one-shot effects
 - The sound id is the path relative to the mod's `sounds/` folder, minus extension: `sounds/ui/click.ogg` → `ui/click`, `battle/hit`
 
@@ -33,18 +33,14 @@ From `mods/cthangover_game/sounds/`:
 ```filestree
 sounds/
 ├── record_scratch.ogg         # comedic timing effect
-├── battle/
-│   ├── physics_damage.ogg
-│   ├── physics_defence.ogg
-│   ├── death.ogg
-│   └── stun_apply.ogg
 ├── locations/
-│   ├── door_creak.ogg
-│   └── wind_ambient.ogg
+│   └── prolog/
+│       ├── police.ogg
+│       └── police_go_on.ogg
 └── ui/
-    ├── button_click.ogg
-    ├── notification_chime.ogg
-    └── quest_update.ogg
+    ├── button.ogg
+    ├── click.ogg
+    └── new_character.ogg
 ```
 
 ## Real example — `card_battle/sounds/`
@@ -53,13 +49,14 @@ From `mods/card_battle/sounds/`:
 
 ```filestree
 sounds/
-├── card_pick.ogg              # picking up a card
-├── card_drop.ogg              # placing a card on target
-├── card_damage.ogg            # damage number appears
-├── card_stun.ogg              # stun effect applied
-├── card_death.ogg             # card death dissolve
-├── turn_start.ogg             # new turn
-└── turn_end.ogg               # end turn button
+└── battle/
+    ├── card_pick_1.ogg
+    ├── card_pick_2.ogg
+    ├── card_pick_3.ogg
+    ├── card_pick_4.ogg
+    ├── card_drop_1.ogg
+    ├── card_physics_damage.ogg
+    └── card_stun_electro.ogg
 ```
 
 ## Usage in scenarios
@@ -67,14 +64,14 @@ sounds/
 ```scenario
 sound ui/click
 text "- ..." key=dialogue_line
-sound battle/hit
+sound locations/prolog/police
 delay 0.5
-sound ui/notification_chime
+sound ui/new_character
 ```
 
 - `sound` plays immediately and does not block script execution
 - Multiple sounds can play simultaneously
-- The engine manages audio channels and prevents clipping
+- Each sound type has its own player. A new sound of the same type replaces the current one
 
 ## Usage from C#
 
@@ -86,8 +83,8 @@ var audio = GetNodeOrNull<AudioService>("/root/AudioService");
 // Exact id
 audio.PlaySound("ui/click", SoundType.UI);
 
-// With random variations: picks "battle/hit_1" .. "battle/hit_3"
-audio.PlaySound("battle/hit", 3, SoundType.Timed);
+// With random variations: picks "battle/card_pick_1" .. "battle/card_pick_4"
+audio.PlaySound("battle/card_pick", 4, SoundType.CardAction);
 ```
 
 `SoundType` selects the playback pool — each type gets its own player, so a new

@@ -1,116 +1,72 @@
-# Interactive Objects
+# Interactive objects
 
-Interactive objects are clickable scene elements with hover effects and custom actions. They are added to scenes from scenario scripts via `interactive_add` and defined as JSON files.
+`interactive_base` loads clickable objects from `.json` files under `interactives/`, including subdirectories. Each file has an `Items` array. A later mod can replace a definition with the same ID. `dialog_base` provides the scenario commands and click-dialog runner.
 
-## JSON structure
+## Example from the project
 
-```jsonc
+This definition is from `interactive_base`'s `interactives` test suite. Place your own textures and scenario files in the owning mod. For RPG maps and placements, see [RPG events](../rpg/events.md).
+
+```json
 {
-  "Items": [{                                              // Array of interactive object definitions
-    "id": "kitchen_door",                                  // Unique identifier for interactive_add / interactive_remove commands
-    "texture": "interactives/kitchen_door",                // Texture key resolved via ModManager.ResolveTexture
-    "layer": "foreground",                                 // Visual layer: background, foreground, or ui
-    "zIndex": 10,                                          // Z-ordering within the layer (higher = on top)
-    "enabled": true,                                       // Whether the object responds to input
-    "visible": true,                                       // Whether the object is rendered
-    "cursor": "PointingHand",                              // Mouse cursor override (Godot CursorShape enum name)
-    "hitArea": {                                           // Collider shape and position in normalised 0..1 coordinates
-      "type": "rect",                                      // Shape type: rect, circle, or polygon
-      "x": 0.7,                                            // X position (top-left for rect, centre for circle)
-      "y": 0.3,                                            // Y position
-      "width": 0.15,                                       // Width (rect type only)
-      "height": 0.5                                        // Height (rect type only)
+  "Items": [{
+    "id": "kitchen_lamp",
+    "texture": "lamp",
+    "layer": "foreground",
+    "zIndex": 10,
+    "hitArea": {
+      "type": "rect",
+      "x": 0.68,
+      "y": 0.40,
+      "width": 0.08,
+      "height": 0.08
     },
-    "highlight": {                                         // Visual highlight settings on hover
-      "color": "#FFFF0033",                                // Modulate colour as hex string
-      "scale": 1.02,                                       // Pulse scale multiplier on hover (1.02 = 2% bigger)
-      "duration": 0.15                                     // Animation duration in seconds for hover/unhover
+    "highlight": {
+      "color": "#FFFF0033",
+      "scale": 1.1,
+      "duration": 0.12
     },
-    "actions": {                                           // Actions triggered by pointer events
-      "onClick": {                                         // Action on mouse click
-        "scenario": "scenarios/home/kitchen_door.scenario" // Path to scenario file to run on click
+    "cursor": "PointingHand",
+    "actions": {
+      "onClick": {
+        "scenario": "scenarios/kitchen_clicked.scenario"
       },
-      "onHoverEnter": "",                                     // Inline DSL commands executed on mouse enter
-      "onHoverLeave": ""                                   // Inline DSL commands executed on mouse leave
+      "onHoverEnter": "set cursor_hint Кликни_лампу",
+      "onHoverLeave": "set cursor_hint \"\""
     }
   }]
 }
 ```
 
-## Field reference
+## Definition fields
 
-### Top-level fields
+| Field | Meaning |
+| --- | --- |
+| `id` | ID used by scenario commands. |
+| `texture` | Texture key without an extension. The visual fills the content area, so use transparency outside the object. |
+| `layer`, `zIndex` | `background`, `foreground` (default) or `ui`, with integer `zIndex` inside the layer. |
+| `enabled`, `visible` | Initial input and visibility flags. Both default to `true`. |
+| `cursor` | Optional Godot cursor name such as `PointingHand`. |
+| `hitArea` | Collider geometry described below. Omit it to make the whole content area clickable. |
+| `highlight` | Optional hover settings. Defaults within this object are color `#FFFF0033`, scale `1.02`, duration `0.15` seconds. |
+| `actions` | Pointer actions. `onClick.scenario` runs a `.scenario` from the owning mod. `onClick.commands` is an array of inline DSL lines. With both, the runner appends commands after reading the scenario. `onHoverEnter` and `onHoverLeave` are inline DSL strings. |
 
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `id` | string | *(required)* | Unique identifier used in `interactive_add` / `interactive_remove` commands |
-| `texture` | string | *(required)* | Texture key resolved via `ModManager.ResolveTexture`. Full-screen with alpha |
-| `layer` | string | `"foreground"` | Visual layer: `"background"`, `"foreground"`, or `"ui"` |
-| `zIndex` | int | 0 | Z-ordering within the layer (higher = on top) |
-| `enabled` | bool | `true` | Whether the object responds to input |
-| `visible` | bool | `true` | Whether the object is rendered |
-| `cursor` | string | — | Mouse cursor override (Godot `CursorShape` enum name, e.g. `"PointingHand"`) |
-| `hitArea` | object | `{ type: "rect" }` | Collider shape and position |
-| `highlight` | object | — | Visual highlight settings on hover |
-| `actions` | object | — | Actions triggered by pointer events |
+## Hit area
 
-### `hitArea` fields
+Coordinates are normalized to the content area. `(0,0)` is top left and `(1,1)` is bottom right.
 
-Coordinates are in **normalised viewport coordinates (0..1)**, where `(0,0)` = top-left, `(1,1)` = bottom-right.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `type` | string | `"rect"` | Shape type: `"rect"`, `"circle"`, or `"polygon"` |
-| `x` | float | 0 | X position (top-left for rect, centre for circle) |
-| `y` | float | 0 | Y position |
-| `width` | float | 0.1 | Width for rect type |
-| `height` | float | 0.1 | Height for rect type |
-| `radius` | float | 0.05 | Radius for circle type |
-| `vertices` | array | — | `[{x, y}, ...]` polygon vertices (normalised) |
-
-### `highlight` fields
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `color` | string | `"#FFFF0033"` | Modulate colour as a hex string (e.g. `"#FF000044"`) |
-| `scale` | float | 1.02 | Pulse scale multiplier on hover (e.g. 1.02 = 2% bigger) |
-| `duration` | float | 0.15 | Animation duration in seconds for hover/unhover |
-
-### `actions` fields
-
-| Field | Description |
-|---|---|
-| `onClick` | `ClickAction` — path to `.scenario` and/or inline DSL commands |
-| `onHoverEnter` | Inline DSL commands executed on mouse enter |
-| `onHoverLeave` | Inline DSL commands executed on mouse leave |
-
-### `onClick` sub-fields
-
-| Field | Description |
-|---|---|
-| `scenario` | Path to a `.scenario` file to run on click |
-| `commands` | Array of inline DSL command strings to execute on click |
+| Shape | Parameters |
+| --- | --- |
+| `rect` | `x`, `y` mark the top left. `width` and `height` each default to `0.1`. This is the default type. |
+| `circle` | `x`, `y` mark the center. `radius` defaults to `0.05` of the smaller content dimension. |
+| `polygon` | At least three `vertices`, each an object with `x` and `y`. |
 
 ## Scenario commands
 
-| Command | Description |
-|---|---|
-| `interactive_add object_id` | Instantiate an interactive object by its definition ID |
-| `interactive_remove object_id` | Remove an interactive object |
-| `interactive_set object_id enabled=true\|false` | Enable/disable or show/hide an object. Named params: `enabled`, `visible` |
-| `interactive_clear` | Remove all interactive objects from the scene |
+| Command | Effect |
+| --- | --- |
+| `interactive_add kitchen_lamp` | Create a clickable object by definition ID. |
+| `interactive_set kitchen_lamp enabled=false visible=true` | Set `enabled` and/or `visible`. |
+| `interactive_remove kitchen_lamp` | Remove one object by ID. |
+| `interactive_clear` | Remove every current interactive object. |
 
-## Directory structure
-
-```filestree
-interactives/
-├── kitchen_door.json
-└── treasure_chest.json
-```
-
-There is no index file. `InteractiveResolver.CollectInteractiveDefsRecursive` scans every `*.json` file under the mod's `interactives/` folder recursively (including subfolders) and reads each one as a `{"Items": [...]}` envelope.
-
-## Adding a new interactive object
-
-1. Create `interactives/{id}.json` with the full definition — it will be picked up automatically
-2. In a scenario, activate it: `interactive_add my_object`
+Choose the layer in the JSON definition. The current `interactive_add` parser accepts `layer` as a named argument but its executor uses the definition.

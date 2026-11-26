@@ -1,33 +1,44 @@
-# Wrappers — UI Templates
+# UI panels, overlays and templates
 
-A mod can attach its own UI (panels, overlays, widgets) to the game shell in two ways:
+Declare UI in the `ui` array in `manifest.json`. `UiHost` builds a `.tscn` whose root is a `Control`. A `panel` has a toolbar button. An `overlay` can appear on scene entry or be shown by code or an action.
 
-- **Manifest `ui[]` entries** — the supported, declarative way. A mod declares panels and overlays in `manifest.json`; the kernel instantiates the corresponding `.tscn` scenes, anchors them to named slots, and (for panels) wires a toolbar toggle button.
-- **Wrapper template files (`.wrappertmpl`)** — plain-text UI tree templates collected from mods. The collection pipeline still exists, but **nothing instantiates these templates automatically**; see [Wrapper template files](#wrapper-template-files-wrappertmpl).
+## Panel and overlay examples
 
-The old `manifest.json → subscriptions` array (template + code fragment + trigger) is **no longer part of the manifest schema** and has been removed from the engine.
+The panel below is from `mods/map_base/manifest.json`. The button uses a UI icon and a localized tooltip. See [Map and travel zones](../map/).
 
-## Attaching mod UI — the `ui` manifest entries
-
-Each entry of the manifest's `ui` array declares one GUI element. Two kinds exist:
-
-- `"kind": "panel"` — button-toggled panel. The UI registry owns a toolbar button for it (declared in `button`) and is the only one allowed to change its visibility. Panels always live for the whole session.
-- `"kind": "overlay"` — no button; the element's own code decides when it is visible (optionally auto-shown with `show_on_start`).
-
-Real example — `mods/cooking/manifest.json`:
-
-```jsonc
+```json
 {
   "ui": [
     {
-      "id": "cooking_workbench",               // Unique within the mod; doubles as the toggle target
-      "kind": "overlay",                       // No toolbar button
-      "scene": "home_kitchen",                 // Only available in this logical scene
-      "slot": "ModLastPanel",                  // Anchor slot node in the shell
-      "scene_path": "scenes/cooking_panel.tscn", // Mod-relative .tscn, loaded at runtime
-      "once": true,                            // Lives for the whole application
-      "show_on_start": false,                  // Waits for a toggle or its own code
-      "priority": 10                           // Layer/order inside the slot
+      "id": "map",
+      "kind": "panel",
+      "slot": "ModBeforeUIPanel",
+      "scene_path": "scenes/ui/map_widget.tscn",
+      "button": {
+        "icon": "map",
+        "locale": "ui/map/title",
+        "index": 10
+      },
+      "priority": 10
+    }
+  ]
+}
+```
+
+These overlays are from `mods/cooking/manifest.json`. The workbench is cached on first use and starts hidden. The rations display opens on entering the kitchen and is destroyed when leaving.
+
+```json
+{
+  "ui": [
+    {
+      "id": "cooking_workbench",
+      "kind": "overlay",
+      "scene": "home_kitchen",
+      "slot": "ModLastPanel",
+      "scene_path": "scenes/cooking_panel.tscn",
+      "once": true,
+      "show_on_start": false,
+      "priority": 10
     },
     {
       "id": "ration_stats",
@@ -35,84 +46,56 @@ Real example — `mods/cooking/manifest.json`:
       "scene": "home_kitchen",
       "slot": "Lastground",
       "scene_path": "scenes/ration_statistics_panel.tscn",
-      "once": false,                           // Created on scene enter, freed on scene exit
-      "show_on_start": true,                   // Shown as soon as the scene is entered
+      "once": false,
+      "show_on_start": true,
       "priority": 20
     }
   ]
 }
 ```
 
-A `panel` entry additionally declares its toolbar button — from `mods/cthangover_game/manifest.json`:
+## Entry fields
 
-```jsonc
-{
-  "id": "map",
-  "kind": "panel",
-  "slot": "ModBeforeUIPanel",
-  "scene_path": "scenes/ui/map_widget.tscn",
-  "button": {
-    "icon": "map",              // Icon name resolved through the UI icon factory
-    "locale": "ui/map/title",   // Tooltip/title key from locale files
-    "index": 10                 // Button position on the toolbar
-  },
-  "priority": 10
-}
+| Field | Meaning |
+| --- | --- |
+| `id` | Use a unique ID across the active collection. The host uses it for lookup and caching. |
+| `kind` | `panel` for a toolbar button or `overlay` for an element without one. |
+| `scene` | Optional logical scene ID. A bound element is available in that scene and hidden or freed on exit. |
+| `slot` | Anchor name, required in the manifest. Transient overlays are parented to this node. Panels and `once` overlays use a persistent host layer. |
+| `scene_path` | Mod-relative path to a `.tscn` with a `Control` root. See [Runtime TSCN scenes](../scenes/tscn-runtime/). |
+| `once` | Keep an overlay instance in the current host. With `false`, a scene-bound overlay is freed on exit. Panels always have `once` behavior. |
+| `show_on_start` | Show an overlay on scene entry, or when the shell is ready if it has no scene binding. |
+| `priority` | Registry order within the mod. The default is 10, with ID as the tie breaker. |
+| `button` | Required for panels and forbidden for overlays. Provide `icon`, `locale` and optionally `index`. Toolbar items sort by index, mod order, then ID. |
+
+`UiRegistry` logs and skips invalid declarations. To toggle `cooking_workbench` from a scenario, set the `name` dialog variable first. See [Scenario actions](../scenes/scenarios/actions/).
+
+```scenario
+set name cooking_workbench
+action ui.toggle_panel
 ```
 
-### Entry fields
+## Scene hooks
 
-| Field | Applies to | Description |
-|---|---|---|
-| `id` | both | Unique within the owning mod; doubles as the runtime cache key and the toggle target (e.g. for `ui.toggle_panel`) |
-| `kind` | both | `"panel"` (button-toggled) or `"overlay"` (code-controlled visibility) |
-| `scene` | both, optional | Logical scene this GUI belongs to; the GUI is hidden when leaving it. Absent = scene-independent, lives for the whole session |
-| `slot` | both | Name of the anchor slot node in the shell (e.g. `ModBeforeUIPanel`, `ModLastPanel`, `Lastground`) |
-| `scene_path` | both | Mod-relative path to a `.tscn` scene, resolved through the runtime TSCN loader — see [Runtime TSCN Scenes](../scenes/tscn-runtime/) |
-| `once` | overlay | `true`: the instance lives for the whole application; `false` (default): created on scene entry, freed on scene exit. Panels are always treated as `true` |
-| `show_on_start` | overlay | `true`: shown as soon as its scene is entered; `false` (default): waits for a registry toggle or the element's own code. Ignored for panels |
-| `priority` | both | Layer/order inside the anchor slot. Defaults to `10`; ordering ties between mods are broken by mod load order |
-| `button` | panel only | Toolbar button declaration: `icon`, `locale`, `index`. Forbidden for overlays |
+Add a `.scenario` or a `[SceneEvent]` C# class for the scene's event queue. Subscribe to the [event bus](../events/) for scene lifecycle notifications. See [Scenes](../scenes/) and [Scene event metadata](../metadata/).
 
-Entries are validated at startup by `UiRegistry.Initialize`; invalid entries are logged and skipped. Panels get their toolbar buttons from the toolbox (`ToolBox.ApplyPanelButtons`) and are toggled with `UiRegistry` toggles — the same mechanism the DSL action `ui.toggle_panel` drives (see [Scenario Actions](../scenes/scenarios/actions/)). The in-game map is itself a `panel` UI entry — see [Map & Travel Zones](../map/).
+## Legacy `.wrappertmpl` files
 
-## Scene lifecycle hooks
+`WrapperTemplateResolver` recursively reads `wrappers/` in loaded mods. `WrapperTemplates.Collect()` returns records with `ModId`, basename `Name`, and raw `Content`. A mod can consume the records explicitly. The engine no longer binds them to scenes through the old manifest `subscriptions` field.
 
-To run logic when a scene is entered or exited, use the event mechanisms instead of the removed `subscriptions` array:
+## Building a widget in C#
 
-- `.scenario` scene events — see [Scenes](../scenes/) and [Scenarios](../scenes/scenarios/);
-- the `[SceneEvent]` attribute for declarative C# hooks — see [Scene Event Metadata](../metadata/).
-
-Both are composed into one synchronous chain by `SceneManager.ComposeEvents` on scene enter; subscribers run in priority order (0/5/10/30). For the event bus used inside those hooks, see [Event Bus](../events/).
-
-## Wrapper template files (`.wrappertmpl`)
-
-The engine still collects wrapper template files from mods:
-
-```filestree
-wrappers/
-├── default.wrappertmpl
-└── custom_layout.wrappertmpl
-```
-
-- `WrapperTemplateResolver` scans every loaded mod recursively for `.wrappertmpl` files and caches the result.
-- The static `WrapperTemplates.Collect()` facade returns them as `WrapperDefinition` records (`ModId`, `Name` = filename minus extension, `Content` = raw text).
-
-**Currently nothing consumes them.** There is no automatic instantiation on scene enter, no `{{USER_CODE}}` substitution, and no manifest field that would bind a template to a scene — that pipeline was removed together with the manifest `subscriptions` array. A mod (or a future engine feature) can still call `WrapperTemplates.Collect()` and instantiate the raw template text itself; the content is kept as a raw string because it is parsed at instantiation time, not JSON.
-
-## Building mod UI from code — ModWidget
-
-When creating UI components from mod C# code, inherit from `ModWidget` (`mods/ui_base/src/Base/Lists/ModWidget.cs`). It provides an idempotent `Construct()`/`Destruct()` lifecycle for UI built from code inside mods: `EnsureConstructed()` calls the abstract `Construct()` exactly once, and the virtual `Destruct()` is called automatically on `_ExitTree`. Usage = override `Construct()` and build your children there:
+Inherit from `Cthangover.Mods.Interface.Base.Lists.ModWidget` in `ui_base` and override `Construct()`. `UiHost` calls `EnsureConstructed()` for an `IUiLazyConstruct`. When creating the control yourself, call it once before showing it. Its construction is guarded against repeat calls, and `Destruct()` runs on tree exit if constructed.
 
 ```csharp
-public class MyUIPanel : ModWidget
+using Cthangover.Mods.Interface.Base.Lists;
+using Godot;
+
+public partial class MyPanel : ModWidget
 {
     protected override void Construct()
     {
-        var label = new Label { Text = "Hello from mod!" };
-        AddChild(label);
+        AddChild(new Label { Text = "Hello from mod!" });
     }
 }
 ```
-
-Call `EnsureConstructed()` before adding the widget to the tree (as `CardBattleCore` does), so its children are constructed exactly once regardless of how many times construction is requested.

@@ -1,59 +1,37 @@
 # Scenes
 
-Scene definitions map scene IDs to default backgrounds, ambient music, and entry-point scenarios. Scenes are the navigation graph of the game — the player moves between them.
+A logical scene ties a location ID to its loading defaults and its events. The `switch_scene` command navigates to the selected ID. Godot scenes and registered scene routes use the same command but load through `GodotSceneService`.
 
-## JSON structure
+## Scene definition
 
-```jsonc
+The following is `mods/cthangover_game/scenes/home_kitchen.json`.
+
+```json
 {
-  "name": "scene_id",                                       // Unique scene identifier (referenced by switch_scene)
-  "defaultBackground": "path/to/background",                // Path to background image loaded on scene enter (or array of paths)
-  "defaultAmbient": "locations/wind",                       // Looping ambient sound ID; empty stops ambient
-  "defaultScenario": "scenarios/path/to/default.scenario"   // Fallback when no scene events are registered
+  "name": "home_kitchen",
+  "defaultBackground": "home/kitchen",
+  "defaultAmbient": "",
+  "defaultScenario": "scenarios/home/home_kitchen_default.scenario"
 }
 ```
 
-## Field reference
+| Field | Meaning |
+| --- | --- |
+| `name` | Unique scene ID, used by `switch_scene`. |
+| `defaultBackground` | One ID or an array of IDs relative to `backgrounds/`, without an extension. If there are several, one is selected at random on entry. |
+| `defaultAmbient` | Looping sound ID relative to `sounds/`. An empty or null value stops ambient sound. Music is selected separately. See [Playlists](../musics/playlists/). |
+| `defaultScenario` | Path to a `.scenario` from a mod root, used only when the scene has no event candidates. The loader searches mod providers for this path. |
+| `shell` | Optional shell kind registered by a mod. The default is `2d`. |
+| `saveAllowed` | Set to `true` to permit saving in a location even if it has no scenario granting save permission. |
 
-| Field | Description |
-|---|---|
-| `name` | Unique scene identifier (e.g. `home_kitchen`, `town_entry`). Referenced by `switch_scene` in DSL |
-| `defaultBackground` | Path to the background image loaded on scene enter (relative to `backgrounds/`). Can be a single string or an array; entering the scene chooses one array entry randomly |
-| `defaultAmbient` | Ambient sound ID relative to `sounds/`; empty/null stops the ambient channel. Music playlists are selected separately by scene and route state |
-| `defaultScenario` | Fallback scenario path relative to the mod root, used when no scene events are registered |
+## Navigation
 
-## Real examples
-
-From `mods/cthangover_game/scenes/`:
-
-```jsonc
-{
-  "name": "home_kitchen",                                 // Scene ID — used with switch_scene and ui[] entries
-  "defaultBackground": "home/kitchen",                    // Background image path (relative to backgrounds/)
-  "defaultAmbient": "",                                   // Stop ambient sounds for this scene
-  "defaultScenario": "scenarios/home/home_kitchen_default.scenario"  // Entry-point scenario
-}
-```
-
-```jsonc
-{
-  "name": "home_vestibule",                                   // Scene ID — vestibule/entrance of the player's home
-  "defaultBackground": "home/vestibule",                      // Background image path (relative to backgrounds/)
-  "defaultAmbient": "",                                       // Stop ambient sounds for this scene
-  "defaultScenario": "scenarios/home/home_vestibule_default.scenario"  // Entry-point scenario
-}
-```
-
-## Scene navigation
-
-Scenes are connected through the `switch_scene` DSL command:
+Use `switch_scene` directly or jump to it from an `option` branch.
 
 ```scenario
 switch_scene home_vestibule
 end
 ```
-
-And through `option` jumps that lead to `switch_scene`:
 
 ```scenario
 select "[Where to?]" key=home_outside/prompt
@@ -69,40 +47,20 @@ switch_scene town_entry
 end
 ```
 
-## Scene lifecycle
+## What happens on entry
 
-When the player enters a scene, the engine:
+For a logical scene, the engine publishes `scene_exited` for the previous scene, clears its event queue and collects the new candidates. It publishes `scene_entered` on the [event bus](../events/). Subscribers apply the default background (priority 0), ambient sound (5), and music if `audio_base` is loaded (10).
 
-1. Collects the scene's events — `.scenario` files targeting the scene plus `[SceneEvent]` C# classes (see [Scene Event Metadata](../metadata/)) — and sorts them by `priority` with `after:` dependencies resolved
-2. Publishes the `scene_entered` lifecycle event on the [Event Bus](../events/); engine subscribers apply `defaultBackground` (subscriber priority 0), start `defaultAmbient` (5), and update the music type (10)
-3. Evaluates every event's `condition:` and enqueues the passing scenarios into the scene's event chain, where they run one after another in enqueue order
-4. If no events are registered at all, falls back to the scene's `defaultScenario`
-5. When leaving, publishes `scene_exited`
+The engine combines `.scenario` files for the `dialog` channel with C# classes marked `[SceneEvent]`. It orders events by ascending `priority` and then ID. A named `after:` dependency is inserted before the event that refers to it.
 
-## Hooking into scenes from mods
+Completed one-time scenarios and candidates whose `condition:` fails are skipped. Eligible events are queued in order. If the first event switches scenes, the new switch clears this queue. `defaultScenario` is used if there were no candidates before filtering. To supply a fallback when a condition fails, create a later event with a matching condition.
 
-There is no manifest subscription list; mods extend a scene in one of three ways:
+For example, `cooking` adds a kitchen menu at priority 5, before the `cthangover_game` kitchen scenario at priority 10. Choosing Exit leaves for `home_vestibule` and clears remaining kitchen events.
 
-- **A `.scenario` file targeting the scene** — the most common hook. The Cooking mod adds a "Cook" option to the kitchen with a `home_kitchen` scenario at a lower `priority` than the core's default one.
-- **A `[SceneEvent]` C# class** — declarative code hook compiled into the mod assembly; runs in the same event chain as scenarios (see [Scene Event Metadata](../metadata/)).
-- **A manifest `ui` entry bound to the scene** — panels and overlays declared in `manifest.json` accept a `"scene": "home_kitchen"` field; the element is then only available in that scene and is hidden when the player leaves it.
+## Adding a location
 
-## Scenario priority system
-
-Multiple `.scenario` files can target the same `scene:`. The one with the **lowest** `priority` number runs first. If that scenario's `condition:` is unmet, the next-highest priority scenario is tried.
-
-```mermaid
-flowchart LR
-    A["home_kitchen_cooking.scenario<br/>priority: 5"] -->|runs first| S{{"Scene:<br/>home_kitchen"}}
-    B["home_kitchen_default.scenario<br/>priority: 10"] -->|fallback| S
-```
-
-This allows mods to extend scenes non-destructively by writing additional scenario files with lower priority numbers.
-
-## Adding a new scene
-
-1. Create `scenes/{name}.json` with background, playlist, and default scenario
-2. Create the background image(s) in `backgrounds/{name}/`
-3. Write the default scenario in `scenarios/{path}.scenario`
-4. Add `switch_scene {name}` commands to an existing scene to create a navigation path
-5. Register a `[SceneEvent]` class, add extra `.scenario` files targeting the scene, or declare a `ui` entry with `"scene": "{name}"` in your manifest if needed
+1. Create `scenes/{name}.json` and add the referenced background and sound resources.
+2. Provide a `.scenario` with `scene: {name}` or use `defaultScenario` for a location without registered events. A location with only interactive objects can omit both.
+3. Add a `switch_scene {name}` command to an existing scenario so the player can reach the new scene.
+4. For code hooks, use a C# class with `[SceneEvent]`. See [Scene event metadata](../metadata/).
+5. To restrict a panel or overlay to this location, set `"scene": "{name}"` in its `ui` entry in `manifest.json`.

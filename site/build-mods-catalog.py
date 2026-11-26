@@ -2,27 +2,32 @@
 
 Sources (read-only, live next to the site folder):
     ../mods/*/manifest.json          - mod catalog
+    ../mods/*/locale/*.properties    - localized mod names and descriptions
     ../Core/**/*.cs                  - kernel size stats
     ../mods/dialog_base/src/Scenarios/Impls/*.cs - DSL command strategies (count)
     ../mods/**/ *.scenario           - a real DSL sample, its literals shown in English
                                        (locale/scenarios_en.properties of the same mod)
+    data/private-mods.json           - curated public preview of released private mods (display text only)
+    data/mods-translations.json      - missing public catalog texts, keyed by mod ID and language
 
 Output:
     index.html — static statistics and catalogue title, also used without JSON/JavaScript
     data/mods.json
     {
       "generated": "YYYY-MM-DD",
-      "stats": {"mods": N, "dslCommands": N,
+      "stats": {"mods": N, "privateMods": N, "dslCommands": N,
                 "coreFiles": N, "coreLoc": N,
                 "modFiles": N, "modLoc": N},
       "battle": [{"id": "...", "version": "...", "depends": [...]}],
-      "mods": [{"id", "name", "version", "desc", "cat": [...], "deps": [...], "test": bool}],
+      "mods": [{"id", "name", "version", "desc", "cat": [...], "deps": [...], "test": bool,
+                "en": {"name", "desc"}, ...}],
       "dslSample": {"file": "mods/<id>/scenarios/...", "text": "..."}
     }
 """
 
 import json
 import os
+from pathlib import Path
 import re
 
 from build_html import update_html
@@ -33,7 +38,10 @@ CORE_DIR = os.path.join(ROOT, "Core")
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 OUT_FILE = os.path.join(OUT_DIR, "mods.json")
 
+# Published aggregate from the private repository inventory. This build only reads public sources.
+PRIVATE_REPOSITORY_MOD_COUNT = 46
 BATTLE_IDS = ["turn_battle_base", "card_battle", "ff_battle"]
+CATALOG_LANGS = ("en", "ru", "es", "zh", "ja", "ko", "vi")
 TEST_RE = re.compile(r"^(gdscript_test|live2d_test|test_)")
 SKIP_DIRS = {"obj", "bin", ".godot"}
 DSL_MAX_LINES = 30
@@ -43,6 +51,8 @@ DSL_LITERAL_RE = re.compile(r'"((?:[^"\\]|\\.)*)"(\s+key=(\S+))')
 
 
 def load_mods():
+    with open(os.path.join(OUT_DIR, "mods-translations.json"), encoding="utf-8") as f:
+        supplements = json.load(f)
     mods = []
     for name in sorted(os.listdir(MODS_DIR)):
         manifest = os.path.join(MODS_DIR, name, "manifest.json")
@@ -69,14 +79,18 @@ def load_mods():
         deps = [d.split(">")[0].split("<")[0].split("=")[0].strip()
                 for d in (m.get("depends") or [])]
         deps = [d for d in deps if d]
+        mod_id = m.get("id", name)
+        default_text = {"name": m.get("name") or mod_id, "desc": m.get("description") or ""}
+        translations = mod_catalog_text(os.path.dirname(manifest), mod_id, default_text,
+                                        supplements.get(mod_id, {}))
         mods.append({
-            "id": m.get("id", name),
-            "name": m.get("name", name),
+            "id": mod_id,
             "version": m.get("version", "?"),
-            "desc": m.get("description", ""),
+            **default_text,
             "cat": cats,
             "deps": deps,
-            "test": bool(TEST_RE.match(m.get("id", name))),
+            "test": bool(TEST_RE.match(mod_id)),
+            **translations,
         })
     return mods
 
@@ -119,6 +133,34 @@ def read_properties(path):
     return out
 
 
+def mod_catalog_text(mod_dir, mod_id, default_text, supplements):
+    """Prefer the owning mod's translated text. Fill gaps and English placeholders for the site."""
+    localized = {}
+    for path in sorted(Path(mod_dir, "locale").glob("*.properties")):
+        lang = path.stem.rsplit("_", 1)[-1]
+        if lang not in CATALOG_LANGS:
+            continue
+        props = read_properties(path)
+        for field in default_text:
+            value = props.get(f"mod_{mod_id}_{field}")
+            if value:
+                localized.setdefault(lang, {})[field] = value
+
+    english = {**default_text, **localized.get("en", {})}
+    translations = {"en": english}
+    for lang in CATALOG_LANGS[1:]:
+        own = localized.get(lang, {})
+        extra = supplements.get(lang, {})
+        if not own and not extra:
+            continue
+        text = {}
+        for field, fallback in english.items():
+            value = own.get(field)
+            text[field] = value if value and value != fallback else extra.get(field) or fallback
+        translations[lang] = text
+    return translations
+
+
 def english_line(line, english):
     """Swaps the literal of a `"..." key=K` line for the English text of K."""
     def repl(m):
@@ -158,6 +200,8 @@ def dsl_sample():
 
 
 def main():
+    with open(os.path.join(OUT_DIR, "private-mods.json"), encoding="utf-8") as f:
+        private_preview_count = len(json.load(f))
     mods = load_mods()
     core_files, core_loc = cs_stats(CORE_DIR)
     mod_files, mod_loc = cs_stats(MODS_DIR)
@@ -175,6 +219,7 @@ def main():
         "generated": __import__("datetime").date.today().isoformat(),
         "stats": {
             "mods": len(mods),
+            "privateMods": PRIVATE_REPOSITORY_MOD_COUNT,
             "dslCommands": dsl_commands(),
             "coreFiles": core_files,
             "coreLoc": core_loc,
@@ -191,11 +236,13 @@ def main():
         json.dump(out, f, ensure_ascii=False, indent=1)
     update_html(os.path.join(os.path.dirname(OUT_DIR), "index.html"), {
         "statMods": len(mods),
+        "statPrivateMods": PRIVATE_REPOSITORY_MOD_COUNT,
+        "privatePreviewModCount": private_preview_count,
         "statDsl": out["stats"]["dslCommands"],
         "statLoc": f"{int((core_loc + mod_loc) / 1000 + 0.5)}K",
         "statBattle": len(battle),
-        "modsTitle": f"{len(mods)} mods already in the repository",
-    }, scripts=("js/main.js",))
+        "modsTitle": f"Mods in public repositories · {len(mods)}",
+    }, scripts=("js/i18n.js", "js/main.js"))
     print(f"OK  {os.path.relpath(OUT_FILE, ROOT)}  "
           f"({len(mods)} mods, dsl={out['stats']['dslCommands']}, "
           f"core={core_loc} loc, mods={mod_loc} loc)")

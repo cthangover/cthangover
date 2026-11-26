@@ -27,9 +27,11 @@ Dormant data is written forward unchanged and can revive when the compatible mod
 
 ## State ownership
 
-The core currently keeps time, lamp, skills/action pool, completed scenarios, world-map overrides and story flags. Characters, inventory, recipes, quests, RPG position, stats, equipment, recruits and NPC background history each have their own mod slots. There is no active-battle snapshot or automatic saving of concurrent speech execution pointers.
+The core currently keeps time, lamp, skills/action pool, completed scenarios, world-map overrides and story flags. Characters, inventory, recipes, quests, RPG position, stats, equipment, recruits and NPC background history each have their own mod slots. `map_battle` saves its encounter state between commands. `turn_battle_base` does not save an in-progress encounter. Concurrent speech execution pointers are transient.
 
 Removing a mechanic from a game's collection therefore preserves its save slot for a later return. This does not convert old saves from before a subsystem moved out of `__core__`: see [Versioning](versioning.md).
+
+A renamed mod can declare `legacy_save_id` in `manifest.json` to claim one earlier slot ID. The earlier ID must be absent from the current mod set, and only one active mod may claim it.
 
 ## Mod contract
 

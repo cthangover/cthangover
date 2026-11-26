@@ -48,7 +48,7 @@ Use the editors' field patches or preserve the stored layer structure; a fully r
 
 ## Deletion, isolation and API
 
-An entity patch with `"$delete": true` removes the entity. A null property removes that property; it does not delete the entity. Wildcard patches run first, then targeted patches, in mod order within each group. The resolver applies each patch to a copy and verifies deserialization. A failing patch is logged with its mod, file, entity and JSON path and is skipped without discarding other valid patches.
+An entity patch with `"$delete": true` removes the entity when the patch targets a specific ID. The wildcard `*` cannot remove entities. A plain null removes the property. Wildcard patches run first, then targeted patches, in mod order within each group. The resolver applies each patch to a copy and verifies deserialization. A failing patch is logged with its mod, file, entity and JSON path and is skipped without discarding other valid patches.
 
 `JsonPatchMerger.Apply(JsonObject target, JsonObject patch, Type targetType)` mutates a JSON object; callers applying it directly must handle rollback themselves. `JsonPatchMerger.Merge(...)` applies grouped patches and accepts an optional target DTO type. `MergeTypeMap` supplies nested type/key metadata. The former `DetectIdentityKey` and `BuildMergeKeys<T>` helpers are not current APIs.
 

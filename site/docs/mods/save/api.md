@@ -1,6 +1,6 @@
 # Mod save API
 
-Implement a public `IModSaveable` class in normal mod sources. The assembly consumer discovers it and registers the handler under its mod ID. Use one handler per mod and version each logical `DataBlob` independently.
+Implement one public `IModSaveable` class per mod in its normal sources. `ModAssemblyLoader.RegisterAssembly(assembly, modId)` invokes `ModSaveableConsumer`, which registers the handler in `ModSaveableRegistry`.
 
 ## Handler contract
 
@@ -42,56 +42,43 @@ namespace ExampleMod
 }
 ```
 
-Reset new-game state through the normal reset lifecycle as well; loading is not the only way a game starts. `OnJoinedExistingGame` is called for new, dormant or rejected mechanics with no restored slot. Do not use it to overwrite a successfully restored value.
+`CollectSaveData()` fills `ModId`, `ModName` and `ModVersion` before calling `OnSave`. The handler can set `MinCoreVersion` and optional `CustomData`, and writes its payload to `Data`. For ordinary saves, a throwing `OnSave` is logged and that new slot is skipped. A reload checkpoint requiring complete state fails if a handler throws.
 
-The preferred load method is `bool OnLoad(ModSlot, out string)`. The legacy `void OnLoadVoid(ModSlot)` may throw; the default implementation delegates to it. Override at least one or the default throws `NotSupportedException`. `OnJoinedExistingGame()` has a no-op default. There is no `IsRequired` metadata property.
+`DispatchLoad(modData, failedModIds)` passes compatible slots to `OnLoad`. Returning `false` or throwing preserves the original as `LoadFailed`. Other compatible slots still load. The default `OnLoad` delegates to the legacy `OnLoadVoid`, so implement at least one. Handle migrations inside the mod and keep your state independent of the handler call order.
+
+After restoring slots, `NotifyJoined(restoredModIds)` calls `OnJoinedExistingGame()` for mods without restored data, including dormant or rejected slots. Implement the new-game reset lifecycle separately. `OnJoinedExistingGame()` does nothing by default.
 
 ## Blobs and migrations
 
-Use `slot.Data.TryGetValue` for missing keys and inspect `blob.Version` before reading a payload. For a schema upgrade, keep branches reading old DTOs and convert them to the current DTO; write only the current version. Return false with a descriptive error if conversion is impossible.
+Use `TryGetValue` for absent keys and check `blob.Version` before reading. Version each logical block independently, convert older DTOs on load and write only the current version. Return `false` with an explanation if conversion fails. Choose one access mode per blob. Assigning a complete JSON object and writing individual keys can replace each other's content.
 
-- `new DataBlob(2, data)` stores a versioned JSON payload, read with `ReadJson<T>()`.
-- Key-value fields use `SetInt`/`GetInt`, `SetFloat`/`GetFloat`, `SetString`/`GetString`, `SetBool`/`GetBool`.
-- Raw bytes use `new DataBlob(bytes)` or `SetBytes`/`GetBytes`.
-
-Choose one access mode per blob. Key-value writes and whole JSON writes replace one another. The core fills `ModId`, `ModName`, `ModVersion`; a handler may set `MinCoreVersion`, `CustomData` and its own data. A mod slot requiring a newer core is kept dormant instead of handed to the old implementation.
-
-## Discovery and error handling
-
-`ModAssemblyLoader.RegisterAssembly(assembly, modId)` fans out through `ModSaveableConsumer` and `ModSaveableRegistry`.
-
-| Registry operation | Behaviour |
-|---|---|
-| `RegisterAssembly(assembly, modId)` | Discover save handlers |
-| `CollectSaveData()` | Create metadata and call each handler's `OnSave` |
-| `DispatchLoad(modData, failedModIds)` | Restore compatible live slots; collect failures |
-| `NotifyJoined(restoredModIds)` | Notify handlers without a restored slot |
-
-An `OnSave` exception is logged and that handler's new slot is skipped. A false/throwing `OnLoad` is reported and its original slot is retained as dormant (`LoadFailed`). Other compatible mod slots continue loading. The core does not inspect the payload or migrate it on the handler's behalf. Do not depend on the order of unrelated save handlers.
+- JSON: `new DataBlob(2, data)` and `ReadJson<T>()`.
+- Key-value: `SetInt`/`GetInt`, `SetFloat`/`GetFloat`, `SetString`/`GetString`, `SetBool`/`GetBool`. After using key-value setters, call `GetBytes()` to flush the data before storing the blob in the slot.
+- Binary: `new DataBlob(bytes)` or `SetBytes`/`GetBytes`.
 
 ## Save browser API
 
-| `SaveService` member | Purpose |
-|---|---|
-| `SaveDirectory`, `Path` | Active game's Godot directory and globalized path |
-| `Save(fileName)`, `Load(fileName)` | Save/load the active game's logical slot |
-| `ApplyPackage(package, sourceName)` | Restore an already read package |
-| `GameDirectory(gameId)` | Directory for a specific game |
-| `ListSaves(gameId)` | Unlimited saved-slot list with previews |
-| `GetSaveSlots(slotCount)` | Compatibility grid with empty slot placeholders |
-| `ListGamesWithSaves()` | Games represented in the save browser |
-| `NextSlotName(gameId)` | Next available logical name |
-| `ReadPackage(gameId, fileName)` | Read without applying |
-| `BackupSave(gameId, fileName)` | Create a backup |
-| `CopyGameSaves(fromGameId, toGameId)` | Copy saves for a duplicated game and rewrite the game ID |
-| `LastLoadDormancy` | Classification from the last applied save |
-| `PurgeDormantData()` | Explicitly remove dormant slots from saves and current session |
-| `DeleteSave(fileName)` | Delete active-game JSON and PNG |
+| Member of SaveService | Purpose |
+| --- | --- |
+| `SaveDirectory`, `Path` | Active game's Godot save directory and filesystem path. |
+| `Save(fileName)`, `Load(fileName)` | Write or load a logical slot in the active game. |
+| `BuildPackage(saveId)`, `ApplyPackage(package, sourceName)` | Build or restore a save package in memory. |
+| `GameDirectory(gameId)` | Get a game's save directory. |
+| `ListSaves(gameId)` | List all saves for a game with previews. |
+| `GetSaveSlots(slotCount)` | Fill the legacy grid, including placeholders. |
+| `ListGamesWithSaves()` | List games with saves. |
+| `NextSlotName(gameId)` | Get the next available logical slot name. |
+| `ReadPackage(gameId, fileName)` | Read a package without applying it. |
+| `BackupSave(gameId, fileName)` | Make a backup of a save. |
+| `CopyGameSaves(fromGameId, toGameId)` | Copy saves to another game and update the saved game identity. |
+| `LastLoadDormancy` | Read the last load's slot classification. |
+| `PurgeDormantData()` | Purge dormant slots from stored saves and the session. |
+| `DeleteSave(fileName)` | Delete the active game's slot JSON and PNG. |
 
-Named-game saves live at `user://saves/<game_id>/`; unscoped development saves use `user://saves/`. Slot names are sanitized for filesystem use.
+Game saves use `user://saves/<game_id>/`. Runs without a game use `user://saves/`. Game IDs and slot names are sanitized for the filesystem.
 
 ## Preview and screenshots
 
-`RuntimeSerializer.ReadSlotPreview(metadata)` reads `CurrentSceneName`, `GameTime`, `CharacterCount` from the reserved slot's `CustomData` without reading gameplay blobs. `SaveSlotInfo` also exposes game identity and the saved mod composition; see [Data model](data-model.md).
+`RuntimeSerializer.ReadSlotPreview(metadata)` reads `CurrentSceneName`, `GameTime` and `CharacterCount` from the core slot's `CustomData`. `SaveSlotInfo` also exposes game identity and the saved mod composition. See [Data model](data-model.md).
 
-`SaveScreenshotService.CaptureAndSave(fileName)` captures the background view and writes a 320×180 PNG beside the JSON. If no background is available it uses a solid fallback image before scaling. `LoadScreenshot(fileName)` uses the active game's directory; `LoadScreenshotFromPath(path)` can load a preview from another game's directory. Both return null if the PNG is absent or cannot be decoded. Screenshots are separate files, not package blobs.
+`SaveScreenshotService.CaptureAndSave(fileName)` scales the current background texture to a 320×180 PNG next to the JSON. Without a background it uses a solid color. `LoadScreenshot(fileName)` loads from the active game, while `LoadScreenshotFromPath(path)` loads a PNG by path. Both return `null` for a missing or unreadable file.

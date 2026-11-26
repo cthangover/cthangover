@@ -14,8 +14,8 @@ func on_mod_resources_ready():
 
 | Hook | Called when |
 |---|---|
-| `on_mod_loaded(modId)` | Another mod finishes loading. Called for every mod (including itself). |
-| `on_mod_resources_ready()` | All mods and their JSON resources are fully loaded. Called once. |
+| `on_mod_loaded(modId)` | On registration, receives IDs already known to the initializer registry. Later C# assembly registrations also call this hook on registered initializers. |
+| `on_mod_resources_ready()` | Called after resources are loaded, including after a reload. A selective reload notifies the affected initializers. |
 
 ## Event bus auto-registration (`on_mod_event_*`)
 
@@ -25,7 +25,7 @@ Each method is subscribed to the string event bus under the key after the prefix
 ```gdscript
 # scripts/quest_watcher.gd
 func on_mod_event_quest_status_changed(data: Dictionary) -> void:
-    if data.quest_id == "main_quest" and data.new_status == "completed":
+    if data.quest_id == "main_quest" and str(data.get("new_status", "")).to_lower() == "end":
         print("Quest completed!")
 
 func on_mod_event_battle_ended(data: Dictionary) -> void:

@@ -1,6 +1,6 @@
 /* ============================================================
-   cthangover — главная страница: сборка данных из data/mods.json
-   (каталог модов, статистика, DSL-сэмпл) + перевод интерфейса.
+   cthangover — главная страница: каталоги модов, статистика,
+   DSL-сэмпл и перевод интерфейса.
    ============================================================ */
 (function () {
   "use strict";
@@ -12,7 +12,7 @@
     var mQs = p.match(/^\/quickstart(?:\/(.*))?$/i);
     try {
       if (mDocs) {
-        location.replace("/docs.html#/docs/" + mDocs[1]);
+        location.replace("/docs.html" + location.search + "#/docs/" + (mDocs[1] || "index") + location.hash);
         return;
       }
       if (mQs) {
@@ -27,6 +27,7 @@
   /* build-mods-catalog.py обновляет числа в HTML; они же служат запасными значениями. */
   var FALLBACK_STATS = {
     mods: Number(document.getElementById("statMods").textContent),
+    privateMods: Number(document.getElementById("statPrivateMods").textContent),
     dslCommands: Number(document.getElementById("statDsl").textContent)
   };
 
@@ -90,15 +91,13 @@
   var galCat = "all";
   var galVisible = [];
   var lbIndex = 0;
-  var modCat = null;
-  var modTabNames = [];
+  var publicCatalog = { tabsId: "modTabs", gridId: "modGrid", category: null };
+  var privateCatalog = { tabsId: "privateModTabs", gridId: "privateModGrid", category: null, preview: true };
 
   var CAT_KEYS = { story:"cat_story", characters:"cat_characters", gameplay:"cat_gameplay",
     visual:"cat_visual", audio:"cat_audio", ui:"cat_ui", locale:"cat_locale", library:"cat_library",
-    engine:"cat_engine", overhaul:"cat_overhaul", tools:"cat_tools", editor:"cat_editor", debug:"cat_debug", other:"cat_other" };
-  var BATTLE_DESC = { turn_battle_base:"turn_d", card_battle:"card_d", ff_battle:"ff_d" };
-  var BATTLE_TITLE = { turn_battle_base:"turn_t", card_battle:"card_t", ff_battle:"ff_t" };
-  var BATTLE_ENGINE = "turn_battle_base";
+    engine:"cat_engine", overhaul:"cat_overhaul", tools:"cat_tools", editor:"cat_editor", debug:"cat_debug",
+    content:"cat_content", other:"cat_other" };
 
   /* ---------- рендер ---------- */
   function renderLayers() {
@@ -121,30 +120,6 @@
     for (var i = 0; i < TILES.length; i++) {
       html += '<div class="tile"><span class="no">' + RN2[i] + '</span><h3>' +
               esc(t(TILES[i][0])) + '</h3><p>' + esc(t(TILES[i][1], { n: stat("dslCommands") })) + '</p></div>';
-    }
-    el.innerHTML = html;
-  }
-
-  function renderBattle() {
-    var el = document.getElementById("battleGrid");
-    if (!el) return;
-    var battles = (DATA && DATA.battle) || [
-      { id: "turn_battle_base", version: "2.0.0", deps: [] },
-      { id: "card_battle", version: "1.0.0", deps: [] },
-      { id: "ff_battle", version: "1.0.0", deps: [] }
-    ];
-    var html = "";
-    for (var i = 0; i < battles.length; i++) {
-      var b = battles[i];
-      var titleKey = BATTLE_TITLE[b.id] || null;
-      var descKey = BATTLE_DESC[b.id] || null;
-      var deps = (b.deps || []).join(" · ");
-      html += '<div class="bcard' + (b.id === BATTLE_ENGINE ? " engine" : "") + '">' +
-              '<span class="id">' + (titleKey ? esc(t(titleKey)) : esc(b.id)) + '</span>' +
-              '<span class="v">v' + esc(b.version) + '</span>' +
-              '<p>' + (descKey ? esc(t(descKey)) : esc(b.desc || "")) + '</p>' +
-              (deps ? '<div class="base">' + esc(t("depends")) + ': ' + esc(deps) + '</div>' : '') +
-              '</div>';
     }
     el.innerHTML = html;
   }
@@ -182,17 +157,19 @@
     return translated === key ? category : translated;
   }
 
-  function renderModTabs() {
-    var el = document.getElementById("modTabs");
-    if (!el || !DATA || !DATA.mods) return;
+  function renderModTabs(catalog) {
+    var el = document.getElementById(catalog.tabsId);
+    if (!el) return;
+    var mods = catalog.mods;
+    var selected = catalog.category;
     // Category text may also be "all", "constructor" or "__proto__".
     var counts = Object.create(null);
     var names = Object.create(null);
     var order = [];
-    for (var i = 0; i < DATA.mods.length; i++) {
+    for (var i = 0; i < mods.length; i++) {
       var seen = Object.create(null);
-      for (var c = 0; c < DATA.mods[i].cat.length; c++) {
-        var name = DATA.mods[i].cat[c];
+      for (var c = 0; c < mods[i].cat.length; c++) {
+        var name = mods[i].cat[c];
         var identity = name.toLowerCase();
         if (!(identity in counts)) { counts[identity] = 0; names[identity] = name; order.push(identity); }
         if (!seen[identity]) { counts[identity]++; seen[identity] = true; }
@@ -204,40 +181,61 @@
       var left = catLabel(names[a]).toLowerCase(), right = catLabel(names[b]).toLowerCase();
       return left < right ? -1 : left > right ? 1 : 0;
     });
-    modTabNames = order.map(function (identity) { return names[identity]; });
-    var html = '<button data-all="1" class="' + (modCat === null ? "on" : "") + '">' +
-      esc(t("gal_all")) + '<span class="c">' + DATA.mods.length + '</span></button>';
+    catalog.tabCategories = order;
+    var html = '<button data-all="1" class="' + (selected === null ? "on" : "") +
+      '" aria-pressed="' + (selected === null) + '">' +
+      esc(t("gal_all")) + '<span class="c">' + mods.length + '</span></button>';
     for (var o = 0; o < order.length; o++) {
       var identity = order[o];
+      var active = selected === identity;
       html += '<button data-category-index="' + o + '" class="' +
-        (modCat !== null && modCat.toLowerCase() === identity ? "on" : "") + '">' +
+        (active ? "on" : "") + '" aria-pressed="' + active + '">' +
         esc(catLabel(names[identity])) + '<span class="c">' + counts[identity] + '</span></button>';
     }
     el.innerHTML = html;
   }
 
-  function renderMods() {
-    var el = document.getElementById("modGrid");
-    if (!el) return;
-    if (!DATA || !DATA.mods) return;
-    renderModTabs();
+  function renderMods(catalog) {
+    var el = document.getElementById(catalog.gridId);
+    if (!el || !catalog.mods) return;
+    renderModTabs(catalog);
+    var selected = catalog.category;
     var html = "";
-    for (var i = 0; i < DATA.mods.length; i++) {
-      var m = DATA.mods[i];
-      if (modCat !== null && !m.cat.some(function (category) { return category.toLowerCase() === modCat.toLowerCase(); })) continue;
+    for (var i = 0; i < catalog.mods.length; i++) {
+      var m = catalog.mods[i];
+      if (selected !== null && !m.cat.some(function (category) { return category.toLowerCase() === selected; })) continue;
       var chips = "";
       for (var c = 0; c < m.cat.length; c++) {
         chips += '<span class="chip">' + esc(catLabel(m.cat[c])) + '</span>';
       }
+      var display = m[lang] || m.en || m;
+      if (catalog.preview) {
+        html += '<article class="mod"><div class="row1"><h3 class="id">' + esc(display.name) +
+                '</h3><span class="chips">' + chips + '</span></div><p>' + esc(display.desc) + '</p></article>';
+        continue;
+      }
       if (m.test) chips += '<span class="chip test">' + esc(t("cat_test")) + '</span>';
       var deps = (m.deps || []).join(" · ");
-      html += '<div class="mod"><div class="row1"><span class="id">' + esc(m.id) +
-              '</span><span class="v">v' + esc(m.version) + '</span><span class="chips">' + chips +
-              '</span></div><p>' + esc(m.desc) + '</p>' +
-              (deps ? '<div class="deps">← ' + esc(deps) + '</div>' : '') +
-              '</div>';
+      html += '<article class="mod"><div class="row1"><h3 class="id">' + esc(display.name || m.id) +
+              '</h3><span class="v">v' + esc(m.version) + '</span><span class="chips">' + chips +
+              '</span></div><p>' + esc(display.desc) + '</p><div class="deps">' + esc(m.id) +
+              (deps ? ' ← ' + esc(deps) : '') + '</div></article>';
     }
     el.innerHTML = html;
+  }
+
+  function initModTabs(catalog) {
+    var tabs = document.getElementById(catalog.tabsId);
+    if (!tabs) return;
+    tabs.addEventListener("click", function (e) {
+      var button = e.target.closest("button");
+      if (!button) return;
+      var focused = document.activeElement === button;
+      catalog.category = button.hasAttribute("data-all") ? null :
+        catalog.tabCategories[Number(button.getAttribute("data-category-index"))];
+      renderMods(catalog);
+      if (focused) tabs.querySelector('[aria-pressed="true"]').focus();
+    });
   }
 
   /* ---------- галерея и лайтбокс ---------- */
@@ -302,18 +300,11 @@
   function initGallery() {
     var tabs = document.getElementById("galTabs");
     var grid = document.getElementById("gallery-grid");
-    var mtabs = document.getElementById("modTabs");
     if (tabs) tabs.addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
       galCat = b.getAttribute("data-c");
       renderGallery();
-    });
-    if (mtabs) mtabs.addEventListener("click", function (e) {
-      var b = e.target.closest("button");
-      if (!b) return;
-      modCat = b.hasAttribute("data-all") ? null : modTabNames[Number(b.getAttribute("data-category-index"))];
-      renderMods();
     });
     if (grid) grid.addEventListener("click", function (e) {
       var f = e.target.closest(".shot");
@@ -356,25 +347,56 @@
     if (e) e.textContent = v;
   }
 
+  function russianModNoun(count) {
+    var last = count % 10;
+    var lastTwo = count % 100;
+    if (last === 1 && lastTwo !== 11) return "мод";
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return "мода";
+    return "модов";
+  }
+
   /* числа в разметке — статичный фолбэк; заголовок каталога переводится
      здесь, а не через data-i18n, потому что в нём число модов */
   function renderStats() {
-    setText("modsTitle", t("mods_title", { n: stat("mods") }));
+    var publicMods = stat("mods");
+    var privateMods = stat("privateMods");
+    setText("modsTitle", t("mods_title", { n: publicMods }));
+    setText("statMods", publicMods);
+    setText("statPrivateMods", privateMods);
+    setText("statModsLabel", t("st_mods_l", { mods: russianModNoun(publicMods) }));
+    setText("statPrivateModsLabel", t("st_private_mods_l", { mods: russianModNoun(privateMods) }));
     if (!DATA || !DATA.stats) return;
     var s = DATA.stats;
     setText("statDsl", s.dslCommands);
-    setText("statMods", s.mods);
     setText("statLoc", Math.round((s.coreLoc + s.modLoc) / 1000) + "K");
     if (DATA.battle) setText("statBattle", DATA.battle.length);
+  }
+
+  function initDebugDemos() {
+    document.querySelectorAll("#host-debug [data-animated-src]").forEach(function (button) {
+      var frame = document.getElementById(button.getAttribute("aria-controls"));
+      var poster = frame.getAttribute("src");
+      var animation = button.getAttribute("data-animated-src");
+      var playing = false;
+
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        playing = !playing;
+        frame.src = playing ? animation : poster;
+        var label = playing ? "hd_stop" : "hd_play";
+        button.setAttribute("data-i18n", label);
+        button.textContent = t(label);
+      });
+    });
   }
 
   function renderDynamic() {
     renderGallery();
     renderLayers();
     renderTiles();
-    renderBattle();
     renderDsl();
-    renderMods();
+    renderMods(publicCatalog);
+    renderMods(privateCatalog);
     renderStats();
   }
 
@@ -383,6 +405,9 @@
     initHeaderChrome("home");
     renderDynamic();
     initGallery();
+    initModTabs(publicCatalog);
+    initModTabs(privateCatalog);
+    initDebugDemos();
     initReveal();
     document.addEventListener("langchange", renderDynamic);
 
@@ -390,10 +415,21 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (data) {
         DATA = data;
+        publicCatalog.mods = data.mods;
         renderDynamic();
       })
       .catch(function () {
         /* file:// или нет data/mods.json — остаётся статический fallback */
+      });
+    fetch("/data/private-mods.json", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (mods) {
+        privateCatalog.mods = mods;
+        setText("privatePreviewModCount", mods.length);
+        renderMods(privateCatalog);
+      })
+      .catch(function () {
+        document.getElementById("privateModsUnavailable").hidden = false;
       });
   });
 })();

@@ -24,7 +24,7 @@ The namespace is `Cthangover.Core.Mods.Consumers`; source is `Core/Mods/Consumer
 
 When run from the Godot editor, file watching is enabled by default except for automated tests/atlas runs. Exported builds do not watch by default. `--hot-reload` opts in explicitly and `--no-hot-reload` wins over it. These are Godot user arguments after `--`.
 
-The watcher considers source, manifests, data, scenes, locale and asset changes, while ignoring build folders, editor bookkeeping and temporary files. It prepares and compiles a candidate set before applying it. A rejected compile leaves the previous running version in place and reports the error. Applied changes go through normal unload and registration, and publish a mod-set reload event. Data changes invalidate the relevant resolvers.
+The watcher considers source, manifests, data, scenes, locale and asset changes, while ignoring build folders, editor bookkeeping and temporary files. A file change marks the set dirty and offers a reload button. Click the button or press `Ctrl+Shift+R` to start. The engine prepares and compiles a candidate set before applying it. A rejected compile leaves the previous running version in place and reports the error. Applied changes go through normal unload and registration, and publish a mod-set reload event. Data changes invalidate the relevant resolvers.
 
 Reloadable mods must unsubscribe events, free owned UI/native resources, release callbacks and discard old plugin instances on unload. Godot nodes, live avatar adapters and atmosphere emitters belong to their hosts; merely swapping an assembly does not transfer ownership. In-process game selection uses this same mod-set lifecycle, so test repeated game switches as well as initial boot.
 

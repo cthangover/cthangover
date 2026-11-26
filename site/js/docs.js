@@ -1,8 +1,8 @@
 /* ============================================================
    cthangover — страница документации.
    Контент: docs/docs-index.json (собирается build-docs-index.py
-   из docs/** (md). Маршруты: #/docs/<slug>, ?p=<slug>,
-   поддерживаются старые адреса /docs/<slug> (через редирект
+   из docs/** (md). Маршрут: ?lang=<lang>#/docs/<slug>, также ?p=<slug>.
+   Поддерживаются старые адреса /docs/<slug> (через редирект
    на главной). Поиск — полнотекстовый по JSON-индексу.
    ============================================================ */
 (function () {
@@ -22,6 +22,7 @@
   var gitEl = document.getElementById("gitLink");
   var sideEl = document.getElementById("docsSide");
   var sideToggle = document.getElementById("sideToggle");
+  var fallbackEl = document.getElementById("docsFallback");
   var metaEl = document.getElementById("docMeta");
   var pagerPrev = document.getElementById("pagerPrev");
   var pagerNext = document.getElementById("pagerNext");
@@ -29,10 +30,8 @@
   var pagerNextT = document.getElementById("pagerNextT");
 
   var canonicalLink = document.querySelector('link[rel="canonical"]');
-  var defaultTitle = document.title;
 
   var docsIndex = null;     /* slug -> markdown; null, пока индекс не загружен */
-  var russianDocs = {};     /* slug -> {title, markdown} для страниц с переводом */
   var docsTree = [];
   var flat = [];            /* [{slug,title}] в порядке дерева — для prev/next */
   var currentPage = null;
@@ -51,7 +50,8 @@
   }
 
   function translationOf(slug) {
-    return lang === "ru" && russianDocs[slug];
+    var translations = docsIndex["_" + lang];
+    return translations && translations[slug];
   }
 
   function nodeTitle(node) {
@@ -141,10 +141,11 @@
   /* ---------------- маршруты ---------------- */
   function parseRoute() {
     var m;
-    var stripFrag = function (s) { return s.replace(/#.*$/, ""); };
-    if ((m = location.hash.match(/^#\/docs\/(.+)$/))) return stripFrag(m[1]).replace(/\/$/, "");
+    if ((m = location.hash.match(/^#\/docs\/(.+)$/))) return m[1];
     if (location.hash && location.hash.length > 1 && location.hash.indexOf("#/") !== 0) {
-      return stripFrag(location.hash.slice(1)).replace(/\/$/, "");
+      var target = document.getElementById(location.hash.slice(1));
+      if (currentPage && target && container.contains(target)) return currentPage + location.hash;
+      return location.hash.slice(1);
     }
     if ((m = location.search.match(/[?&]p=([^&]+)/))) {
       try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
@@ -162,6 +163,14 @@
     return slug;
   }
 
+  function writeRoute(slug, frag) {
+    var url = new URL(location.href);
+    url.searchParams.set("lang", lang);
+    url.searchParams.delete("p");
+    url.hash = "#/docs/" + slug + (frag ? "#" + frag : "");
+    if (url.href !== location.href) history.replaceState(null, "", url.href);
+  }
+
   /* ---------------- загрузка страницы ---------------- */
   function loadPage(slug) {
     if (!docsIndex) return; /* страницу откроет колбэк загрузки индекса */
@@ -172,13 +181,14 @@
 
     var md = pageMarkdown(slug);
     if (typeof md !== "string") {
+      fallbackEl.hidden = true;
       container.innerHTML =
         '<div class="docs-error">' + esc(t("not_found")) + ': <code>' + esc(slug) + "</code></div>";
       return;
     }
 
     currentPage = slug;
-    var contentLang = translationOf(slug) ? "ru" : "en";
+    var contentLang = translationOf(slug) ? lang : "en";
     container.lang = contentLang;
     container.innerHTML = marked.parse(md);
     var heads = CTRender.addHeadingIds(container);
@@ -187,22 +197,23 @@
     updateChrome(slug);
     bindInternalLinks();
 
-    var newHash = "#/docs/" + slug;
-    if (location.hash !== newHash) {
-      history.replaceState(null, "", newHash);
-    }
+    writeRoute(slug, frag);
     var title = titleOf(slug);
     document.title = title + " — cthangover";
     if (canonicalLink) {
       canonicalLink.setAttribute("href", "https://cthangover.ru/docs/" + slug);
     }
-    if (gitEl) gitEl.href = GIT_BASE + slug + (contentLang === "ru" ? ".ru.md" : ".md");
+    if (gitEl) gitEl.href = GIT_BASE + sourcePath(slug);
     setSideOpen(false);
     window.scrollTo(0, 0);
     if (frag) {
       var target = document.getElementById(frag);
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  }
+
+  function sourcePath(slug) {
+    return slug + (container.lang === "en" ? ".md" : "." + container.lang + ".md");
   }
 
   function bindInternalLinks() {
@@ -225,14 +236,11 @@
     for (var i = 0; i < parts.length; i++) crumbs += " / <b>" + esc(parts[i]) + "</b>";
     crumbsEl.innerHTML = crumbs;
 
-    var contentLang = container.lang;
-    var suffix = contentLang === "ru" ? ".ru.md" : ".md";
-    var note = contentLang === lang ? "" : t("not_translated");
+    fallbackEl.hidden = container.lang === lang;
     metaEl.innerHTML =
-      '<span class="f">▣ docs/' + slug + suffix + "</span>" +
+      '<span class="f">▣ docs/' + esc(sourcePath(slug)) + "</span>" +
       '<span class="g">' + esc(t("built_from")) + " build-docs-index.py</span>" +
-      "<span>" + contentLang.toUpperCase() + "</span>" +
-      (note ? '<span class="r">' + esc(note) + "</span>" : "");
+      "<span>" + container.lang.toUpperCase() + "</span>";
 
     var idx = -1;
     for (var j = 0; j < flat.length; j++) if (flat[j].slug === slug) idx = j;
@@ -257,7 +265,7 @@
     for (var i = 0; i < heads.length; i++) {
       if (heads[i].tagName === "H1") continue;
       var cls = heads[i].tagName === "H3" || heads[i].tagName === "H4" ? "l3" : "";
-      out += '<a href="#' + heads[i].id + '" class="' + cls + '" data-i="' + i + '">' + esc(heads[i].textContent) + "</a>";
+      out += '<a href="#/docs/' + currentPage + '#' + heads[i].id + '" class="' + cls + '" data-i="' + i + '">' + esc(heads[i].textContent) + "</a>";
       n++;
     }
     tocEl.innerHTML = out || '<span class="none">—</span>';
@@ -267,6 +275,7 @@
       (function (a, k) {
         a.addEventListener("click", function (e) {
           e.preventDefault();
+          writeRoute(currentPage, heads[k].id);
           heads[k].scrollIntoView({ behavior: "smooth", block: "start" });
         });
       })(links[j], +links[j].getAttribute("data-i"));
@@ -332,6 +341,13 @@
     CTRender.configureMarked({
       base: function () { return currentPage || "index"; },
       href: function (page) {
+        // Links to a specific translation keep their language on the website.
+        var suffix = page.match(/\.([a-z]{2})$/);
+        var explicitLang = suffix && suffix[1] !== "en" && LANGS.some(function (entry) {
+          return entry[0] === suffix[1];
+        }) ? suffix[1] : null;
+        if (explicitLang) page = page.slice(0, -suffix[0].length);
+        var route = (explicitLang ? "?lang=" + explicitLang : "") + "#/docs/";
         var variants = [];
         var dir = (currentPage || "index").split("/").slice(0, -1).join("/");
         if (dir && page.indexOf(dir + "/") === 0) {
@@ -349,16 +365,14 @@
           if (!/\/index$/.test(variants[v])) cands.push(variants[v] + "/index");
         }
         for (var i = 0; i < cands.length; i++) {
-          if (docsIndex[cands[i]]) return "#/docs/" + cands[i];
+          if (typeof docsIndex[cands[i]] === "string") return route + cands[i];
         }
-        return "#/docs/" + page;
+        return route + page;
       },
     });
     window.addEventListener("hashchange", function () { loadPage(parseRoute()); });
     document.addEventListener("langchange", function () {
-      if (!currentPage) return;
-      if (container.lang !== (translationOf(currentPage) ? "ru" : "en")) loadPage(currentPage);
-      else updateChrome(currentPage);
+      loadPage(parseRoute());
     });
     window.addEventListener("load", function () {
       if (currentPage) CTRender.renderMermaid();
@@ -366,7 +380,6 @@
     container.innerHTML = '<div class="docs-error">…</div>';
     CTRender.loadJson(INDEX_URL, function (data) {
       docsIndex = data;
-      russianDocs = data._ru || {};
       docsTree = data._tree || [];
       buildFlat(docsTree);
       renderTree(currentFilter());

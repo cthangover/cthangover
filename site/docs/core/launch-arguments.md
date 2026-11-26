@@ -9,12 +9,13 @@ godot --path . -- --game=my_game --new --log-file="logs/dev run.log"
 | Arguments | Purpose |
 |---|---|
 | `--game=<id>`, `--new`, `--load=<slot>` | Select a collection and start fresh or load a slot |
-| `--with-mods=<id,id>`, `--all-mods` | Add IDs to the selection or load the full discovered set |
+| `--with-mods=<id,id>`, `--all-mods` | Add IDs to the selection or load all ordinary installed mods |
 | `--scene=<name>`, `--frontend` | Request a logical scene or keep the launcher frontend |
 | `--hot-reload`, `--no-hot-reload` | Enable file watching or suppress it. The explicit disable wins |
 | `--development-control`, `--no-development-control`, `--allow-debug-scripts` | Control [DebugHost](debug-host.md) startup features |
 | `--run-tests`, `--mod=<id>`, `--test-filter=<pattern>`, `--itest=<id,id>` | Select automated test cases or integration suites. `--itest` also accepts repeated occurrences |
 | `--with-test-suites`, `--choices=<id,id>`, `--timeout=<seconds>` | Mount test suites, supply ordered automatic choices, or set a driver watchdog |
+| `--test-fixtures` | Include `tests/fixtures/mods/` as a source in a manual runtime run. Use `--with-mods=<id>` to select the fixture |
 | `--resource-atlas`, `--locale-atlas`, `--atlas-out=<path>` | Write resource or localization reports |
 | `--log-file=<path>`, `--wait-for-debugger` | Override the log path or offer debugger attachment before boot |
 

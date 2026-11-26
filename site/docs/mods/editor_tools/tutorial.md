@@ -28,7 +28,7 @@ namespace MyMod
     using Cthangover.Core.UI.Tool;
     using Cthangover.Mods.Interface.Tool;
     using Godot;
-    public class MyToolWindow : ToolWindow
+    public partial class MyToolWindow : ToolWindow
     {
         public MyToolWindow() : base("tools/my_tool/title")
         {

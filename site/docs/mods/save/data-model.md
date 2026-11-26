@@ -1,86 +1,70 @@
-# Save Data Model
+# Save data model
 
-## Save file structure (SavePackage)
+## Save package
 
-| Field | Type | Description |
-|---|---|---|
-| `SaveId` | `string` | User-facing save name (e.g. "slot_1") |
-| `Timestamp` | `DateTime` | UTC timestamp when the save was created |
-| `CoreVersion` | `string` | Version of the game core that created this save |
-| `ModData` | `Dict<string, ModSlot>` | Core and active mod data slots |
-| `Game` | `SaveGameInfo` | Game ID/name/version and ordered `Mods` (`Id`, `Version`) snapshot; null for unscoped development saves |
-| `Dormant` | `Dict<string, ModSlot>` | Inactive/incompatible slots preserved for a later return |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `SaveId` | `string` | Logical save name, for example `slot_1`. |
+| `Timestamp` | `DateTime` | Save time in UTC. |
+| `CoreVersion` | `string` | Version of the core that wrote the save. |
+| `ModData` | `Dictionary<string, ModSlot>` | Core and active mod slots, keyed by owner ID. |
+| `Game` | `SaveGameInfo` | Game ID, title, version and a load-ordered list of mod IDs and versions. `null` for saves without a game. Legacy IDs are read from current manifests. |
+| `Dormant` | `Dictionary<string, ModSlot>` | Preserved inactive or incompatible slots. `null` when there are no dormant slots. |
 
-## `"__core__"` slot structure
+## Core slot
 
-The core slot uses these blob keys:
-
-| Blob key | Content type | Description |
-|---|---|---|
-| `Time` | `long` | In-game clock tick (minutes elapsed) |
-| `Lamp` | key-value | `Radius` (float), `Influence` (float) |
-| `ActionPool` | `List<string>` | Persistent action card pool IDs |
-| `Skills` | `List<string>` | Owned skill IDs |
-| `CompletedScenarios` | `List<string>` | Completed scene-chain scenario IDs |
-| `MapZones` | `MapZoneStateData` | World-map open/visible overrides against authored defaults |
-| `Flags` | `Dictionary<string,string>` | Global flags and scoped `<map>/<event>:<name>` flags |
+| Blob key | Type | Meaning |
+| --- | --- | --- |
+| `Time` | `long` | In-game clock in minutes. |
+| `Lamp` | `Dictionary<string, float>` | `Radius` and `Influence` as floats. |
+| `ActionPool` | `List<string>` | Persistent action card IDs. |
+| `Skills` | `List<string>` | Unlocked skill IDs. |
+| `CompletedScenarios` | `List<string>` | Completed scenario IDs. |
+| `MapZones` | `MapZoneStateData` | World-map visibility and access overrides. |
+| `Flags` | `Dictionary<string, string>` | Global flags and scoped flags with keys such as `<map>/<event>:<name>`. |
 
 ## Mod-owned slots
 
-| Slot | Blob keys | Owner |
-|---|---|---|
-| `characters_base` | `Characters`, `BattleSet` | Party snapshots and active combat-party IDs |
-| `items_base` | `Inventory`, `Recipes` | Item id/count pairs (including unresolved entries) and learned recipes |
-| `quests_base` | `Quests` | Quest state, including unresolved records |
-| `rpg` | `Position` | RPG map and position state |
-| `stats_base` | `Stats` | Stats sheets and progression |
-| `equipment` | `Worn` | Equipped item state |
-| `recruiting` | `Recruits` | Recruit roster |
-| `npc_barks_base` | `History` | Completed ambient definitions and remaining cooldowns |
+| Mod ID | Blob keys | Meaning |
+| --- | --- | --- |
+| `characters_base` | `Characters`, `BattleSet` | Party snapshots and combat party IDs. |
+| `items_base` | `Inventory`, `Recipes`, `Storage`, `Instances` | Item counts, learned recipes, storage contents and unique item instances. Unresolved data is retained. |
+| `quests_base` | `Quests` | Quest state, including unresolved entries. |
+| `rpg` | `Position` | Current RPG map and position. |
+| `stats_base` | `Stats` | Stats and progression. |
+| `equipment` | `Worn` | Equipped items. |
+| `recruiting` | `Recruits` | Recruit roster. |
+| `npc_barks_base` | `History` | Ambient lines already played and remaining cooldowns. |
+| `map_battle` | `Encounter` | Accepted encounter state between commands and a ledger of completed battles. |
+| `fog2d_base` | `RememberedScenes` | Remembered scenery per scene. |
+| `exploration_base` | `Exploration` | Explored cells. |
 
-These slots are written by the owning mods' `IModSaveable` implementations; they are not part of `__core__`. Current loading does not migrate former core-owned character/item/quest blobs automatically. A currently running battle, dialog execution pointer, speech bubble or transient speech event is not a saved snapshot.
+Every owner writes its own slot through `IModSaveable`. Legacy `__core__` character, inventory and quest data requires an explicit migration. The active encounter of `turn_battle_base` and the execution positions of concurrent speech are transient.
 
-Slot preview metadata (`CurrentSceneName`, `GameTime`, `CharacterCount`) is stored in `ModMetadata.CustomData` as a JSON object, so the slot list UI can read it without deserialising game-state blobs.
+## Slot metadata
 
-Subsystems **not persisted** by `BuildCoreSlot` today: there are no blob keys for the active battle encounter (held by the turn-battle mod in `BattleRequest.Current`), so an encounter in progress resets between sessions. The recruit roster is not a core blob either: it is persisted by the `recruiting` mod in its own `ModSlot` through `IModSaveable`.
+A `ModSlot` has `Metadata` (`ModMetadata`) for validation and `Data` (`Dictionary<string, DataBlob>`) for named blocks. The core sets the identity fields and dormancy status. The mod sets `MinCoreVersion`, optional `CustomData`, and its own data blocks.
 
-The saved `CurrentSceneName` is used for the slot-list UI and scene navigation after loading; `RuntimeData.CurrentScene` itself is not stored — it is a read-only property resolved live from the `SceneManager`/current scene at runtime.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ModId` | `string` | Mod ID from `IModInfo.Id`. |
+| `ModName` | `string` | Display title from `IModInfo.DisplayTitle`. |
+| `ModVersion` | `string` | Version of the loaded mod, normally from `manifest.json`. |
+| `MinCoreVersion` | `string` | Minimum compatible core version. |
+| `Dormant` | `bool` | Whether the slot is dormant. |
+| `DormantReason` | `string` | `NotLoaded`, `Downgrade`, `CoreTooOld` or `LoadFailed`. |
+| `DormantSince` | `DateTime?` | First date the slot went dormant. |
+| `CustomData` | `string` | Optional JSON stored as a string. |
 
-## ModSlot
+## Versioned data blocks
 
-| Field | Type | Description |
-|---|---|---|
-| `Metadata` | `ModMetadata` | Structured metadata for core validation |
-| `Data` | `Dict<string, DataBlob>` | Named data blocks defined by the mod |
+`DataBlob` holds a `Version` and a byte payload. Version each logical block independently and use one access mode per block.
 
-## ModMetadata
-
-The core pre-fills `ModId`, `ModName`, and `ModVersion` from `IModInfo` before calling `OnSave`. The mod only needs to set `MinCoreVersion`, `CustomData`, and the data blobs.
-
-| Field | Type | Set by | Description |
-|---|---|---|---|
-| `ModId` | `string` | core | Mod ID (from `IModInfo.Id`) |
-| `ModName` | `string` | core | Human-readable name (from `IModInfo.DisplayTitle`) |
-| `ModVersion` | `string` | core | Version of the installed mod (from `IModInfo.Version`, read from `manifest.json`) |
-| `MinCoreVersion` | `string` | mod | Minimum core version required |
-| `Dormant` | `bool` | core | True while the slot is retained inactive |
-| `DormantReason` | `string` | core | `NotLoaded`, `Downgrade`, `CoreTooOld`, or `LoadFailed` |
-| `DormantSince` | `DateTime?` | core | First dormancy date |
-| `CustomData` | `string` | mod | Free-form JSON for extra metadata |
-
-## DataBlob
-
-A versioned byte container with three access modes:
-
-| Mode | Methods | Use case |
-|---|---|---|
-| **Key-value** | `GetInt/SetInt`, `GetFloat/SetFloat`, `GetString/SetString`, `GetBool/SetBool` | Simple fields like HP, mana, lamp radius |
-| **JSON** | `ReadJson<T>()`, `WriteJson<T>(data)` | Complex objects with versioned schemas |
-| **Binary** | `GetBytes()`, `SetBytes(byte[])` | Raw data (textures, compressed payloads) |
-
-Key-value and JSON modes conflict — calling `WriteJson` overwrites the internal dictionary, and calling `SetInt` after `WriteJson` replaces the JSON object with a dictionary. Choose one mode per blob.
-
-### DataBlob constructors
+| Access mode | API |
+| --- | --- |
+| Key-value | `GetInt`/`SetInt`, `GetFloat`/`SetFloat`, `GetString`/`SetString`, `GetBool`/`SetBool` |
+| JSON | `ReadJson<T>()`, `WriteJson<T>(data)` |
+| Binary | `GetBytes()`, `SetBytes(byte[])` |
 
 ```csharp
 new DataBlob();                          // version=1, empty
@@ -89,22 +73,22 @@ new DataBlob(version: 2, myObject);      // version=2, serialises myObject as JS
 new DataBlob(rawBytes);                  // version=1, stores raw bytes
 ```
 
-The raw payload is also exposed directly via the public `Payload` property (`byte[]`; assigning `null` is coerced to an empty array). Unlike `GetBytes()`, reading `Payload` does **not** flush pending key-value entries into the byte array first.
+`Payload` is a `byte[]`. Assigning `null` results in an empty array. Call `GetBytes()` to flush any pending key-value writes before serialization. Reading `Payload` directly skips this step.
 
-## SaveSlotInfo
+## Save browser preview
 
-Returned by `SaveService.GetSaveSlots(slotCount)` for the load-game UI. There is no numeric slot ID/index field — the logical slot identity is `FileName` (e.g. `slot_1`).
+`__core__` stores `CurrentSceneName`, `GameTime`, and `CharacterCount` as JSON in `CustomData`. The game uses the recorded scene to navigate after loading. `RuntimeData.CurrentScene` is resolved at runtime. `SaveService.ListSaves(gameId)` and the legacy `GetSaveSlots(slotCount)` expose the preview as `SaveSlotInfo`.
 
-| Field | Type | Description |
-|---|---|---|
-| `FileName` | `string` | Logical slot name (e.g. `slot_1`), used as the save-file identifier |
-| `SaveTime` | `DateTime` | UTC timestamp from `SavePackage.Timestamp` (`DateTime.MinValue` for empty slots) |
-| `SceneName` | `string` | Scene at save time (from the core slot preview; `"unknown"` fallback) |
-| `ScreenshotPath` | `string` | Godot path of the thumbnail PNG (e.g. `user://saves/<game_id>/slot_1.png`) |
-| `HasScreenshot` | `bool` | `true` if a thumbnail PNG exists on disk |
-| `IsEmpty` | `bool` | `true` when no JSON save file exists for this slot |
-| `GameTime` | `long` | In-game time tick at save moment |
-| `CharacterCount` | `int` | Number of characters at save moment |
-| `GameId`, `GameName` | `string` | Game identity and saved display name |
-| `Mods` | `List<SaveGameMod>` | Saved mod-composition snapshot |
-| `LampPercent` | `float` | **Known placeholder**: currently always written as `0f` by `GetSaveSlots` — no real lamp data is computed yet |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `FileName` | `string` | Logical slot name and file identifier, for example `slot_1`. |
+| `SaveTime` | `DateTime` | UTC timestamp, or `DateTime.MinValue` for an empty slot. |
+| `SceneName` | `string` | Scene from the preview, with `unknown` as a fallback. |
+| `ScreenshotPath` | `string` | Godot path to the optional PNG thumbnail. |
+| `HasScreenshot` | `bool` | Whether the thumbnail exists. |
+| `IsEmpty` | `bool` | Whether this is an empty placeholder. |
+| `GameTime` | `long` | In-game time in minutes. |
+| `CharacterCount` | `int` | Saved number of characters. |
+| `GameId, GameName` | `string` | Game ID and display name. |
+| `Mods` | `List<SaveGameMod>` | Mod composition snapshot. |
+| `LampPercent` | `float` | Currently `0f` as a placeholder. |

@@ -2,6 +2,8 @@
 
 A GDScript that has both `get_item_action_id()` and `use(item)` is registered as an **item action**. The ID must match an `ItemAction` field in the item's JSON definition.
 
+`use(item)` receives a `GDItem` snapshot. Return `true` when the action succeeds. Returning `false` leaves the item unconsumed.
+
 ```gdscript
 extends RefCounted
 

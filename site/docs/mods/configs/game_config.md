@@ -1,143 +1,73 @@
-# Game Config — game_config.json
+# Installation defaults — game_config.json
 
-Default game configuration loaded from `config/game_config.json` at startup. Defines audio, display, language, and logging settings.
+`GameConfig` reads `res://config/game_config.json`. It supplies the initial audio, language and display values for `SettingsData`. The settings menu writes per-user changes to `user://settings.json`. Logging reads the installation configuration directly.
 
-## File location
+## Example configuration
 
-```filestree
-config/
-└── game_config.json
-```
-
-## Full schema
-
-```jsonc
+```json
 {
-  // Audio defaults
   "audio": {
-    "sounds_enabled": true,       // Sound effects master toggle
-    "musics_enabled": true,       // Music master toggle
-    "ambient_enabled": true,      // Ambient sounds master toggle
-    "sounds_volume": 100,         // SFX volume (0–100)
-    "musics_volume": 15,          // Music volume (0–100)
-    "ambient_volume": 100         // Ambient volume (0–100)
+    "sounds_enabled": true,
+    "musics_enabled": true,
+    "ambient_enabled": true,
+    "sounds_volume": 100,
+    "musics_volume": 15,
+    "ambient_volume": 100
   },
-  // Locale code (UI language)
   "language": "en-en",
-  // Display settings
   "display": {
-    "window_mode": 3,             // 0=Windowed, 1=Min, 2=Max, 3=Fullscreen, 4=Exclusive
-    "resolution_width": 2560,     // Width in pixels
-    "resolution_height": 1440,    // Height in pixels
-    "current_screen": 0,          // Monitor index (0-based)
-    "vsync_enabled": false,       // Vertical sync
-    "max_fps": 0                  // Frame cap; 0 is unlimited
+    "window_mode": 3,
+    "resolution_width": 2560,
+    "resolution_height": 1440,
+    "current_screen": 0,
+    "vsync_enabled": false,
+    "max_fps": 0
   },
-  // Logging configuration
   "logging": {
-    "enabled": true,              // Master logging on/off
-    "console_enabled": true,      // Write logs to console
-    "minimum_level": "Debug",     // Min level: Debug, Message, Warning, Error
-    "enabled_categories": ["SAVE", "MODS", "..."]
+    "enabled": true,
+    "console_enabled": true,
+    "minimum_level": "Debug",
+    "max_file_size_mb": 10,
+    "max_files": 3
   }
 }
 ```
 
-## `audio` section
+## Audio
 
-| Field | Type | Description |
-|---|---|---|
-| `sounds_enabled` | bool | Master toggle for sound effects |
-| `musics_enabled` | bool | Master toggle for music |
-| `ambient_enabled` | bool | Master toggle for ambient sounds |
-| `sounds_volume` | int | Sound effects volume (0–100) |
-| `musics_volume` | int | Music volume (0–100) |
-| `ambient_volume` | int | Ambient volume (0–100) |
+| Fields | Meaning |
+| --- | --- |
+| `sounds_enabled`, `musics_enabled`, `ambient_enabled` | Switches for sound effects, music and looping ambient sounds. |
+| `sounds_volume`, `musics_volume`, `ambient_volume` | Integer volume for each corresponding channel, from 0 to 100. The shipped values are 100, 15 and 100. The code defaults are 100, 5 and 5. |
 
-## `display` section
+## Language
 
-| Field | Type | Values | Description |
-|---|---|---|---|
-| `window_mode` | int | 0=Windowed, 1=Min, 2=Max, 3=Fullscreen, 4=Exclusive | Window display mode (Godot `DisplayServer.WindowMode`) |
-| `resolution_width` | int | pixels | Window width; fullscreen uses the monitor resolution |
-| `resolution_height` | int | pixels | Window height; fullscreen uses the monitor resolution |
-| `current_screen` | int | 0-indexed | Monitor/display index |
-| `vsync_enabled` | bool | true/false | Vertical sync |
-| `max_fps` | int | 0 or frame cap | 0 means unlimited |
+`language` is a locale code. The shipped value is `en-en`. The game uses the primary subtag, so `en-en` and `en` select the same language. An active collection's `settings.language` takes precedence over the saved language. Unsupported codes fall back to `ru`.
 
-The shipped config uses 2560×1440 for windowed mode. `DisplaySection` falls back to 1920×1080. The Godot base viewport is 1920×1024 with `canvas_items` stretch. The 3D render scale is a user-profile override described under [Display settings](/docs/core/display-settings).
+## Display
 
-## `language` section
+| Fields | Meaning |
+| --- | --- |
+| `window_mode` | Godot window mode. `0` windowed, `1` minimized, `2` maximized, `3` fullscreen, `4` exclusive fullscreen. |
+| `resolution_width`, `resolution_height` | Window dimensions in pixels. The shipped values are 2560×1440 and the code defaults are 1920×1080. Fullscreen uses the monitor resolution. |
+| `current_screen` | Monitor index starting at 0. |
+| `vsync_enabled` | Vertical synchronization. |
+| `max_fps` | Frame-rate cap. `0` leaves it unlimited. |
 
-| Field | Type | Description |
-|---|---|---|
-| `language` | string | Locale code (e.g. `"en-en"`, `"ru-ru"`) |
+The base viewport is 1920×1024 and uses `canvas_items` stretch. `RenderScale3D` is an optional user-profile override. See [Display settings](/docs/core/display-settings).
 
-## `logging` section
+## Logging
 
-| Field | Type | Description |
-|---|---|---|
-| `enabled` | bool | Master logging toggle |
-| `console_enabled` | bool | Write logs to console output |
-| `minimum_level` | string | Minimum log level: `"Debug"`, `"Message"`, `"Warning"`, `"Error"` |
-| `enabled_categories` | string[] | Category list read by the logger. The runtime category filter is currently disabled |
-| `max_file_size_mb`, `max_files` | int | File size and retained-file limits for log rotation |
+| Fields | Meaning |
+| --- | --- |
+| `enabled` | Enables logging. Test runs with an explicit test execution context maintain their own sinks. |
+| `console_enabled` | Adds console output. |
+| `minimum_level` | Minimum severity. Use `Debug`, `Message`, `Warning` or `Error`. An invalid value falls back to `Debug`. |
+| `enabled_categories` | The logger reads this list. Category filtering is currently disabled. Some entries in the shipped file use historical `LOG_` names. |
+| `max_file_size_mb`, `max_files` | File rotation: maximum size per file in MiB and total retained files per sink, including its active file. Defaults are 10 and 3. Both have a minimum of 1. |
 
-### Available log categories
+## Log files and categories
 
-Categories are plain strings passed to `GameLogger.Log(category, ...)` — **no `LOG_` prefix**.
+The main log is `user://logs/cthangover.log`. Error entries are copied to `user://logs/cthangover_errors.log`. `--log-file=<path>` changes the main path during an ordinary launch. The test runner supplies separate paths for its isolated runs.
 
-| Category | Covers |
-|---|---|
-| `AUDIO` | Audio playback |
-| `BATTLE` | Battle engine events |
-| `BATTLE_UI` | Battle interface events |
-| `CATALOG` | Remote mod catalog refresh/cache |
-| `CATALOG_EXPORT` | Catalog export dialog |
-| `CACHE` | Mod cache (shader extraction) |
-| `COND` | Condition evaluation |
-| `CONFIG` | Configuration loading |
-| `CONVERTER` | Scenario converter |
-| `DOWNLOADER` | Mod downloads |
-| `DUPLICATE` | Duplicate singleton detection warnings |
-| `EVENT_BUS` | Mod event bus subscriptions |
-| `FACTORY` | Factory loading |
-| `GAME` | Game lifecycle |
-| `ICON_CACHE` | Catalog icon downloads/cache |
-| `GDS_MOD` | GDScript mod loading |
-| `INTERACTIVE` | Interactive objects/layers |
-| `LANG` | Localization loading |
-| `MOD_COLLECTIONS` | Collection store/resolver/plan |
-| `MOD_HUB` | Mods & Collections hub screens |
-| `MOD_MANAGER` | Mod manager screen actions |
-| `MODS` | General mod loading |
-| `MODS_ASSEMBLY` | Mod assembly loading |
-| `MODS_COMPILE` | Roslyn C# compilation |
-| `MODS_EXPORT` | Mod export |
-| `MODS_INIT` | Mod initialization |
-| `MODS_NATIVE` | Native library handling in mods |
-| `MODS_DISCOVERY` | Scanner/loader registry init |
-| `MODS_REGISTRY` | Mod registry operations |
-| `MODS_SAVE` | Mod save dispatch |
-| `MODS_SETTINGS` | Mod settings persistence |
-| `MODS_ZIP` | Zip provider file access |
-| `QUEST` | Quest system |
-| `SAVE` | Save/load operations |
-| `SCENE` | Scene transitions |
-| `SCENE_CTX` | Scene context nodes |
-| `SHADER` | Shader operations |
-| `TEST` | Test runner (SceneSwitcher) |
-| `TSCN` | `.tscn` scene resolution/parsing |
-| `TSCN_TEST` | `.tscn` test driver |
-| `UNINSTALLER` | Mod uninstall/cleanup |
-| `UI` | UI events |
-
-The logger currently filters by level. The shipped `enabled_categories` list contains historical `LOG_`-prefixed names.
-
-### Log output files
-
-Logs are written to `user://logs/cthangover.log`; entries with level `Error` are also duplicated to `user://logs/cthangover_errors.log`. A `--log-file=<path>` command-line argument overrides the log file location.
-
-## Runtime settings persistence
-
-User-adjusted settings are persisted to `user://settings.json` as indented JSON (`SettingsData.ConfigPath`), separate from this config file. The `game_config.json` only provides defaults — changes made in the settings menu are saved per-user. Note that this is JSON, not an INI `.cfg` file.
+Categories are the exact strings passed to `GameLogger.Log`. For example, `CONFIG` covers configuration, `MODS_COMPILE` compilation, `MODS_REGISTRY` discovery and mod registration, `LANG` localization, `SCENE` scene transitions, `BATTLE` battles and `SAVE` save/load.

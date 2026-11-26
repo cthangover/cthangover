@@ -1,4 +1,4 @@
-![cthangover logo](../img/logo.png)
+![cthangover logo](/img/logo.png)
 
 # Documentation
 
@@ -127,6 +127,6 @@ The kernel never depends on a game or a genre. A mod that needs another one decl
 |---|---|
 | [Resources Overview](resources/) | Scanner → Loader → Provider pipeline |
 | [Providers](resources/providers/) | `IModFileProvider` — folder, zip, and custom backends |
-| [Scanners](resources/scanners/) | `IModScanner` — local dirs, HTTP catalogs, custom sources |
+| [Scanners](resources/scanners/) | `IModScanner` — user and game directories, and custom sources |
 | [Loaders](resources/loaders/) | `IModLoader` — directories, ZIP and 7z |
 | [Discovery Registry](resources/discovery-registry/) | `ModDiscoveryRegistry` — registration and reverse-order lookup |

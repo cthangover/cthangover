@@ -1,12 +1,13 @@
 {
- "generated": "2026-11-22",
+ "generated": "2026-11-26",
  "stats": {
-  "mods": 76,
+  "mods": 74,
+  "privateMods": 46,
   "dslCommands": 32,
-  "coreFiles": 564,
-  "coreLoc": 52776,
-  "modFiles": 1696,
-  "modLoc": 196503
+  "coreFiles": 649,
+  "coreLoc": 59079,
+  "modFiles": 1748,
+  "modLoc": 202224
  },
  "battle": [
   {
@@ -39,8 +40,8 @@
  "mods": [
   {
    "id": "audio_base",
-   "name": "Audio Engine",
    "version": "0.1.0",
+   "name": "Audio Engine",
    "desc": "Audio engine: scene music, sound effects and ambience on separate buses with their own volume, and a music player that follows the current scene.",
    "cat": [
     "engine",
@@ -50,24 +51,80 @@
     "shell2d_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Audio Engine",
+    "desc": "Audio engine: scene music, sound effects and ambience on separate buses with their own volume, and a music player that follows the current scene."
+   },
+   "ru": {
+    "name": "Аудиодвижок",
+    "desc": "Аудиодвижок: музыка сцены, звуковые эффекты и эмбиент на отдельных шинах со своей громкостью, и музыкальный плеер, который следует за текущей сценой."
+   },
+   "es": {
+    "name": "Motor de audio",
+    "desc": "Motor de audio: música de escena, efectos de sonido y ambiente en buses separados con su propio volumen, y un reproductor que sigue la escena actual."
+   },
+   "zh": {
+    "name": "音频引擎",
+    "desc": "音频引擎：场景音乐、音效和环境音走各自独立、音量分开的总线，音乐播放器跟随当前场景。"
+   },
+   "ja": {
+    "name": "オーディオエンジン",
+    "desc": "オーディオエンジン:シーン音楽・効果音・環境音をそれぞれ独立した音量のバスで鳴らし、現在のシーンに合わせて曲を進める音楽プレーヤー。"
+   },
+   "ko": {
+    "name": "오디오 엔진",
+    "desc": "오디오 엔진: 장면 음악, 효과음, 환경음이 각자 음량을 가진 별개 버스로 재생되고, 음악 플레이어가 현재 장면을 따릅니다."
+   },
+   "vi": {
+    "name": "Engine âm thanh",
+    "desc": "Engine âm thanh: nhạc theo cảnh, hiệu ứng âm thanh và âm nền trên các bus riêng có âm lượng riêng, cùng trình phát nhạc bám theo cảnh hiện tại."
+   }
   },
   {
    "id": "avatar_base",
-   "name": "Avatar Engine",
    "version": "0.1.0",
+   "name": "Avatar Engine",
    "desc": "Reusable avatar definitions and independent preset state, with renderer-neutral composition for layered images and animated models.",
    "cat": [
     "engine",
     "library"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Avatar Engine",
+    "desc": "Reusable avatars controlled by named presets, independent of rendering technology."
+   },
+   "ru": {
+    "name": "Система аватаров",
+    "desc": "Переиспользуемые аватары с именованными пресетами и независимым способом отображения."
+   },
+   "es": {
+    "name": "Sistema de avatares",
+    "desc": "Avatares reutilizables controlados mediante ajustes predefinidos con nombre, independientes de la tecnología de renderizado."
+   },
+   "zh": {
+    "name": "头像系统",
+    "desc": "使用命名预设控制可复用的头像，独立于具体的渲染技术。"
+   },
+   "ja": {
+    "name": "アバターシステム",
+    "desc": "名前付きプリセットで操作する、描画技術に依存しない再利用可能なアバター。"
+   },
+   "ko": {
+    "name": "아바타 시스템",
+    "desc": "이름이 지정된 프리셋으로 제어하고 렌더링 기술에 관계없이 재사용할 수 있는 아바타입니다."
+   },
+   "vi": {
+    "name": "Hệ thống hình đại diện",
+    "desc": "Hình đại diện có thể tái sử dụng, được điều khiển bằng các thiết lập sẵn có tên và độc lập với công nghệ kết xuất."
+   }
   },
   {
    "id": "avatar_layers",
-   "name": "Layered Avatars",
    "version": "0.1.0",
+   "name": "Layered Avatars",
    "desc": "Layered PNG avatar renderer: preset-controlled images, ordering, placement, visibility and opacity.",
    "cat": [
     "engine",
@@ -76,12 +133,40 @@
    "deps": [
     "avatar_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Layered Avatars",
+    "desc": "Display preset-controlled avatars from layered PNG images."
+   },
+   "ru": {
+    "name": "Аватары из слоёв",
+    "desc": "Отображение аватаров из PNG-слоёв с управлением через пресеты."
+   },
+   "es": {
+    "name": "Avatares por capas",
+    "desc": "Muestra avatares compuestos por capas PNG y controlados mediante ajustes predefinidos."
+   },
+   "zh": {
+    "name": "分层头像",
+    "desc": "将多层 PNG 图像合成为头像，并通过预设控制显示。"
+   },
+   "ja": {
+    "name": "レイヤー式アバター",
+    "desc": "PNGレイヤーを重ねたアバターをプリセットで制御して表示します。"
+   },
+   "ko": {
+    "name": "레이어 아바타",
+    "desc": "여러 PNG 레이어로 구성된 아바타를 프리셋에 따라 표시합니다."
+   },
+   "vi": {
+    "name": "Hình đại diện nhiều lớp",
+    "desc": "Hiển thị hình đại diện ghép từ các lớp ảnh PNG và điều khiển chúng bằng các thiết lập sẵn."
+   }
   },
   {
    "id": "battle_formulas",
-   "name": "Battle Formulas",
    "version": "0.1.0",
+   "name": "Battle Formulas",
    "desc": "Battle skills written as data: damage and heal formulas over the participants' stats, resource costs, pierce and stun — no code, and the same skill works in every battle core.",
    "cat": [
     "gameplay"
@@ -91,12 +176,40 @@
     "turn_battle_base",
     "characters_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Battle Formulas",
+    "desc": "Battle skills written as data: damage and heal formulas over the participants' stats, resource costs, pierce and stun — no code, and the same skill works in every battle core."
+   },
+   "ru": {
+    "name": "Боевые формулы",
+    "desc": "Боевые навыки как данные: формулы урона и лечения по характеристикам участников, расход ресурсов, пробивание щита и оглушение — без кода, и один и тот же навык работает в любом боевом ядре."
+   },
+   "es": {
+    "name": "Fórmulas de combate",
+    "desc": "Habilidades de combate escritas como datos: fórmulas de daño y curación sobre las estadísticas de los participantes, costes de recursos, perforar escudos y aturdimiento — sin código, y la misma habilidad funciona en cualquier núcleo de combate."
+   },
+   "zh": {
+    "name": "战斗公式",
+    "desc": "以数据书写的战斗技能：基于双方属性的伤害与治疗公式、资源消耗、穿透护盾和眩晕——无需代码，同一技能可在任何战斗核心中使用。"
+   },
+   "ja": {
+    "name": "バトルの式",
+    "desc": "データとして書かれたバトルスキル：行動者と対象のステータスによるダメージ・回復の式、リソースのコスト、シールド貫通、スタン——コード不要で、同じスキルがどのバトルコアでも機能します。"
+   },
+   "ko": {
+    "name": "전투 공식",
+    "desc": "데이터로 쓴 전투 스킬입니다. 행동자와 대상의 능력치를 재료로 한 피해·회복 공식, 자원 비용, 방어막 관통, 기절 — 코드 없이도 같은 스킬이 모든 전투 코어에서 작동합니다."
+   },
+   "vi": {
+    "name": "Công thức chiến đấu",
+    "desc": "Kỹ năng chiến đấu viết bằng dữ liệu: công thức sát thương và hồi máu dựa trên chỉ số của hai bên, chi phí tài nguyên, xuyên khiên và choáng — không cần mã, cùng một kỹ năng chạy được trên mọi lõi chiến đấu."
+   }
   },
   {
    "id": "card_battle",
-   "name": "Card Battle",
    "version": "0.1.0",
+   "name": "Card Battle",
    "desc": "A battle system with cards: pick a character card and drag its action cards onto targets. Built on Turn Battle Base; the battle of Cthangover.",
    "cat": [
     "gameplay"
@@ -105,12 +218,40 @@
     "ui_base",
     "turn_battle_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Card Battle",
+    "desc": "A battle system with cards: pick a character card and drag its action cards onto targets. Built on Turn Battle Base; the battle of Cthangover."
+   },
+   "ru": {
+    "name": "Карточные битвы",
+    "desc": "Боевая система на картах: выберите карту персонажа и перетащите его карты действий на цели. Построена на Turn Battle Base; бой игры Cthangover."
+   },
+   "es": {
+    "name": "Batalla de cartas",
+    "desc": "Un sistema de combate con cartas: elige la carta de un personaje y arrastra sus cartas de acción sobre los objetivos. Construido sobre Turn Battle Base; el combate de Cthangover."
+   },
+   "zh": {
+    "name": "卡牌战斗",
+    "desc": "以卡牌进行的战斗系统：选中角色卡，再把它的动作卡拖到目标上。基于 Turn Battle Base 构建；Cthangover 的战斗。"
+   },
+   "ja": {
+    "name": "カードバトル",
+    "desc": "カードを使うバトルシステム。キャラクターカードを選び、そのアクションカードをターゲットにドラッグします。Turn Battle Base の上に構築された、Cthangover の戦闘です。"
+   },
+   "ko": {
+    "name": "카드 배틀",
+    "desc": "카드를 사용하는 전투 시스템입니다. 캐릭터 카드를 고르고 행동 카드를 대상에 끌어다 놓으세요. Turn Battle Base 기반이며, Cthangover의 전투입니다."
+   },
+   "vi": {
+    "name": "Chiến đấu thẻ bài",
+    "desc": "Hệ thống chiến đấu bằng thẻ bài: chọn thẻ nhân vật rồi kéo các thẻ hành động của họ vào mục tiêu. Xây trên Turn Battle Base; trận chiến của Cthangover."
+   }
   },
   {
    "id": "catalog_export",
-   "name": "Catalog Export",
    "version": "0.1.0",
+   "name": "Catalog Export",
    "desc": "Export mod catalog metadata and installable archives.",
    "cat": [
     "tools",
@@ -120,12 +261,40 @@
     "tools_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Export Catalog Entry",
+    "desc": "Export Catalog Entry"
+   },
+   "ru": {
+    "name": "Экспорт записи каталога",
+    "desc": "Экспорт записи каталога"
+   },
+   "es": {
+    "name": "Exportar entrada del catálogo",
+    "desc": "Exportar entrada del catálogo"
+   },
+   "zh": {
+    "name": "导出目录条目",
+    "desc": "导出目录条目"
+   },
+   "ja": {
+    "name": "カタログ項目を書き出す",
+    "desc": "カタログ項目を書き出す"
+   },
+   "ko": {
+    "name": "카탈로그 항목 내보내기",
+    "desc": "카탈로그 항목 내보내기"
+   },
+   "vi": {
+    "name": "Xuất mục danh mục",
+    "desc": "Xuất mục danh mục"
+   }
   },
   {
    "id": "characters_base",
-   "name": "Characters Engine",
    "version": "0.1.0",
+   "name": "Characters Engine",
    "desc": "Characters engine: heroes, companions and enemies with their battle attributes and action cards, the character actions panel and dialog portraits.",
    "cat": [
     "engine",
@@ -135,12 +304,40 @@
     "shell2d_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Characters Engine",
+    "desc": "Characters engine: heroes, companions and enemies with their battle attributes and action cards, the character actions panel and dialog portraits."
+   },
+   "ru": {
+    "name": "Движок персонажей",
+    "desc": "Движок персонажей: герои, спутники и враги с боевыми характеристиками и карточками действий, панель действий персонажей и портреты для диалогов."
+   },
+   "es": {
+    "name": "Motor de personajes",
+    "desc": "Motor de personajes: héroes, compañeros y enemigos con sus atributos de combate y cartas de acción, el panel de acciones de personajes y los retratos de diálogo."
+   },
+   "zh": {
+    "name": "角色引擎",
+    "desc": "角色引擎：拥有战斗属性与行动卡的英雄、同伴和敌人，角色行动面板，以及对话肖像。"
+   },
+   "ja": {
+    "name": "キャラクターエンジン",
+    "desc": "キャラクターエンジン: 戦闘ステータスとアクションカードを持つ主人公・仲間・敵、キャラクターアクションパネル、会話のポートレート。"
+   },
+   "ko": {
+    "name": "캐릭터 엔진",
+    "desc": "캐릭터 엔진: 전투 스탯과 액션 카드를 지닌 영웅, 동료, 적, 캐릭터 액션 패널, 그리고 대화 초상화."
+   },
+   "vi": {
+    "name": "Engine nhân vật",
+    "desc": "Engine nhân vật: anh hùng, đồng đội và kẻ địch với chỉ số chiến đấu cùng thẻ hành động, bảng hành động nhân vật và chân dung hội thoại."
+   }
   },
   {
    "id": "characters_editor",
-   "name": "Characters Editor",
    "version": "0.1.0",
+   "name": "Characters Editor",
    "desc": "Edits a mod's characters while the game runs: names in every language, portrait, RPG walking sprite, battle numbers and actions. A save reaches the running game at once.",
    "cat": [
     "tools",
@@ -152,12 +349,40 @@
     "stats_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Characters Editor",
+    "desc": "Edits a mod's characters while the game runs: names in every language, portrait, RPG walking sprite, battle numbers and actions. A save reaches the running game at once."
+   },
+   "ru": {
+    "name": "Редактор персонажей",
+    "desc": "Правит персонажей мода прямо во время игры: имена на всех языках, портрет, чарсет для RPG-карты, боевые параметры и действия. Сохранение сразу доходит до запущенной игры."
+   },
+   "es": {
+    "name": "Editor de personajes",
+    "desc": "Edita los personajes de un mod con el juego en marcha: nombres en todos los idiomas, retrato, sprite de paseo para el mapa RPG, cifras de combate y acciones. Un guardado llega al juego en marcha al instante."
+   },
+   "zh": {
+    "name": "角色编辑器",
+    "desc": "在游戏运行时编辑模组的角色：各语言的名称、立绘、RPG 行走图、战斗数值和行动。保存后立刻反映到运行中的游戏。"
+   },
+   "ja": {
+    "name": "キャラクターエディター",
+    "desc": "ゲームの実行中に MOD のキャラクターを編集します: 各言語の名前、肖像、RPG の歩行グラフィック、戦闘の数値とアクション。保存すると実行中のゲームにすぐ届きます。"
+   },
+   "ko": {
+    "name": "캐릭터 에디터",
+    "desc": "게임이 실행되는 동안 모드의 캐릭터를 편집합니다: 모든 언어의 이름, 초상화, RPG 걷기 스프라이트, 전투 수치와 동작. 저장하면 실행 중인 게임에 곧바로 반영됩니다."
+   },
+   "vi": {
+    "name": "Trình sửa nhân vật",
+    "desc": "Sửa các nhân vật của mod khi game đang chạy: tên bằng mọi ngôn ngữ, chân dung, sprite đi bộ cho bản đồ RPG, chỉ số và hành động chiến đấu. Mỗi lần lưu lập tức tới với game đang chạy."
+   }
   },
   {
    "id": "classic_rpg_pack",
-   "name": "Classic RPG Rules",
    "version": "0.1.0",
+   "name": "Classic RPG Rules",
    "desc": "A ready set of classic fantasy rules as data: six attributes, three classes, equipment slots, gear and four formula skills. RPG Plus is built on it.",
    "cat": [
     "gameplay",
@@ -170,12 +395,40 @@
     "items_base",
     "characters_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Classic RPG Rules",
+    "desc": "A ready set of classic fantasy rules as data: six attributes, three classes, equipment slots, gear and four formula skills. RPG Plus is built on it."
+   },
+   "ru": {
+    "name": "Классические RPG-правила",
+    "desc": "Готовый набор классических фэнтезийных правил в виде данных: шесть характеристик, три класса, слоты снаряжения, предметы и четыре навыка на формулах. На нём построен RPG Plus."
+   },
+   "es": {
+    "name": "Reglas RPG clásicas",
+    "desc": "Un set listo de reglas clásicas de fantasía como datos: seis atributos, tres clases, ranuras de equipo, equipo y cuatro habilidades con fórmulas. RPG Plus está construido sobre él."
+   },
+   "zh": {
+    "name": "经典 RPG 规则",
+    "desc": "以数据形式提供的现成经典奇幻规则：六项属性、三个职业、装备栏位、装备和四个公式技能。RPG Plus 就构建于其上。"
+   },
+   "ja": {
+    "name": "クラシックRPGルール",
+    "desc": "データとして用意された、すぐ使えるクラシックなファンタジールール一式：六つの能力値、三つの職業、装備スロット、装備、そして式で動く四つのスキル。RPG Plus はこれの上に築かれています。"
+   },
+   "ko": {
+    "name": "클래식 RPG 규칙",
+    "desc": "데이터로 준비된 기성 클래식 판타지 규칙 한 벌: 여섯 능력치, 세 직업, 장비 슬롯, 장비, 공식 스킬 넷. RPG Plus가 이 위에 세워져 있습니다."
+   },
+   "vi": {
+    "name": "Luật RPG cổ điển",
+    "desc": "Bộ luật giả tưởng cổ điển viết thành dữ liệu, dùng ngay được: sáu thuộc tính, ba lớp, ô trang bị, trang bị và bốn kỹ năng theo công thức. RPG Plus được dựng trên nền này."
+   }
   },
   {
    "id": "cooking",
-   "name": "Cooking",
    "version": "0.1.0",
+   "name": "Cooking",
    "desc": "The kitchen of Cthangover: learn recipes, cook at the home_kitchen workbench and keep an eye on the party's rations.",
    "cat": [
     "gameplay"
@@ -184,14 +437,43 @@
     "cthangover_game",
     "ui_base",
     "items_base",
-    "time_base"
+    "time_base",
+    "crafting"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Cooking",
+    "desc": "The kitchen of Cthangover: learn recipes, cook at the home_kitchen workbench and keep an eye on the party's rations."
+   },
+   "ru": {
+    "name": "Готовка",
+    "desc": "Кухня дома в Cthangover: изучайте рецепты, готовьте на верстаке в home_kitchen и следите, на сколько дней хватит отряду пайков."
+   },
+   "es": {
+    "name": "Cocina",
+    "desc": "La cocina de Cthangover: aprende recetas, cocina en el banco de home_kitchen y vigila las raciones del grupo."
+   },
+   "zh": {
+    "name": "烹饪",
+    "desc": "Cthangover 的厨房：学习配方、在 home_kitchen 工作台烹饪，并留意队伍的口粮还剩多少。"
+   },
+   "ja": {
+    "name": "料理",
+    "desc": "Cthangover の台所: レシピを覚え、home_kitchen の作業台で調理し、パーティの糧食があと何日もつかを見張ります。"
+   },
+   "ko": {
+    "name": "요리",
+    "desc": "Cthangover의 부엌: 레시피를 익히고, home_kitchen 작업대에서 요리하며, 파티의 식량을 살핍니다."
+   },
+   "vi": {
+    "name": "Nấu ăn",
+    "desc": "Căn bếp của Cthangover: học công thức, nấu ăn tại bàn bếp home_kitchen và để mắt tới khẩu phần của đội."
+   }
   },
   {
    "id": "crafting",
-   "name": "Crafting",
    "version": "0.1.0",
+   "name": "Crafting",
    "desc": "Workbench stations that turn materials into items: stations and recipes are plain data, and any scenario opens a station with one command.",
    "cat": [
     "gameplay"
@@ -200,12 +482,40 @@
     "ui_base",
     "items_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Crafting",
+    "desc": "Workbench stations that turn materials into items: stations and recipes are plain data, and any scenario opens a station with one command."
+   },
+   "ru": {
+    "name": "Мастерская",
+    "desc": "Мастерские, которые превращают материалы в предметы: станции и рецепты — обычные данные, а любую станцию открывает одна команда сценария."
+   },
+   "es": {
+    "name": "Fabricación",
+    "desc": "Estaciones de trabajo que convierten materiales en objetos: las estaciones y las recetas son datos sencillos, y cualquier escenario abre una estación con un solo comando."
+   },
+   "zh": {
+    "name": "制作",
+    "desc": "把材料变成物品的工作台站点：站点和配方都是纯数据，任何剧本用一条命令就能打开站点。"
+   },
+   "ja": {
+    "name": "クラフト",
+    "desc": "材料をアイテムに変える作業台ステーション: ステーションもレシピもただのデータで、どんなシナリオでも 1 行のコマンドでステーションを開けます。"
+   },
+   "ko": {
+    "name": "제작",
+    "desc": "재료를 아이템으로 바꾸는 작업대: 작업대와 레시피는 모두 평범한 데이터이며, 어떤 시나리오든 명령 한 줄로 작업대를 엽니다."
+   },
+   "vi": {
+    "name": "Chế tạo",
+    "desc": "Các trạm chế tạo biến nguyên liệu thành vật phẩm: trạm và công thức đều là dữ liệu thuần, và kịch bản nào cũng mở được trạm bằng một lệnh duy nhất."
+   }
   },
   {
    "id": "cthangover_game",
-   "name": "Cthangover: Story",
    "version": "0.1.0",
+   "name": "Cthangover: Story",
    "desc": "The story content of Cthangover: scenes, scenarios, characters, items, quests and the world map of Marao's very bad night. The machinery lives in engine mods.",
    "cat": [
     "story"
@@ -223,12 +533,40 @@
     "town_pack",
     "music_pack"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Cthangover: Story",
+    "desc": "The story content of Cthangover: scenes, scenarios, characters, items, quests and the world map of Marao's very bad night. The machinery lives in engine mods."
+   },
+   "ru": {
+    "name": "Cthangover: сюжет",
+    "desc": "Сюжетный контент Cthangover: сцены, сценарии, персонажи, предметы, задания и карта мира очень неудачной ночи Марао. Вся механика живёт в модах-движках."
+   },
+   "es": {
+    "name": "Cthangover: historia",
+    "desc": "El contenido narrativo de Cthangover: escenas, escenarios, personajes, objetos, misiones y el mapa del mundo de la pésima noche de Marao. La maquinaria vive en los mods de motor."
+   },
+   "zh": {
+    "name": "Cthangover：故事",
+    "desc": "Cthangover 的剧情内容：场景、剧本、角色、物品、任务，以及马劳那个糟透夜晚的世界地图。具体的机器都在引擎模组里。"
+   },
+   "ja": {
+    "name": "Cthangover：ストーリー",
+    "desc": "Cthangover のストーリーコンテンツ:シーン、シナリオ、キャラクター、アイテム、クエスト、そしてマラオの最悪の夜のワールドマップ。仕組みの部分はエンジン系 MOD が担います。"
+   },
+   "ko": {
+    "name": "Cthangover: 이야기",
+    "desc": "Cthangover의 스토리 콘텐츠: 마라오의 형편없던 밤이 펼쳐지는 장면, 시나리오, 캐릭터, 아이템, 퀘스트, 월드 맵. 실제 동작은 엔진 모드가 담당합니다."
+   },
+   "vi": {
+    "name": "Cthangover: Câu chuyện",
+    "desc": "Nội dung cốt truyện của Cthangover: cảnh, kịch bản, nhân vật, vật phẩm, nhiệm vụ và bản đồ thế giới của đêm tồi tệ mà Marao trải qua. Phần máy móc nằm trong các mod engine."
+   }
   },
   {
    "id": "cthangover_murakami",
-   "name": "Cthangover: Murakami",
    "version": "0.1.0",
+   "name": "Cthangover: Murakami",
    "desc": "A Cthangover story line: follow the beast prowling the town to a meeting with Murakami — scenarios, her character and expressions, a journal quest and battles.",
    "cat": [
     "story",
@@ -241,12 +579,79 @@
     "quests_base",
     "turn_battle_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Cthangover: Murakami",
+    "desc": "A Cthangover story line: follow the beast prowling the town to a meeting with Murakami — scenarios, her character and expressions, a journal quest and battles."
+   },
+   "ru": {
+    "name": "Cthangover: Мураками",
+    "desc": "Сюжетная линия Cthangover: идите по следу зверя, бродящего по городу, к встрече с Мураками — сценарии, её персонаж и эмоции, задание в журнале и бои."
+   },
+   "es": {
+    "name": "Cthangover: Murakami",
+    "desc": "Una línea argumental de Cthangover: sigue a la bestia que merodea por el pueblo hasta llegar a Murakami. Incluye escenarios, su personaje con expresiones, una misión en el diario y combates."
+   },
+   "zh": {
+    "name": "Cthangover：村上",
+    "desc": "Cthangover 的一条剧情线：跟随在镇上潜行的野兽，与村上相遇——包含剧本、她的角色和表情、日志任务以及战斗。"
+   },
+   "ja": {
+    "name": "Cthangover：村上",
+    "desc": "Cthangover のストーリーライン:町をうろつく獣を追って村上との出会いへ。シナリオ、彼女のキャラクターと表情、ジャーナルのクエスト、戦闘を収めています。"
+   },
+   "ko": {
+    "name": "Cthangover: 무라카미",
+    "desc": "Cthangover의 스토리 라인: 마을을 배회하는 짐승을 쫓아 무라카미와 만납니다. 시나리오, 그녀의 캐릭터와 표정, 저널 퀘스트, 전투를 포함합니다."
+   },
+   "vi": {
+    "name": "Cthangover: Murakami",
+    "desc": "Một tuyến truyện của Cthangover: đi theo con thú lảng vảng trong thị trấn tới cuộc gặp Murakami — gồm kịch bản, nhân vật và biểu cảm của cô, nhiệm vụ trong nhật ký và các trận chiến."
+   }
+  },
+  {
+   "id": "debug_client",
+   "version": "0.1.0",
+   "name": "Debug Client",
+   "desc": "A local MCP connection for inspecting and controlling a running Cthangover session.",
+   "cat": [
+    "tools"
+   ],
+   "deps": [],
+   "test": false,
+   "en": {
+    "name": "Debug Client",
+    "desc": "Connect an MCP client to this game session to inspect runtime state and run development commands."
+   },
+   "ru": {
+    "name": "Клиент отладки",
+    "desc": "Подключает MCP-клиент к игровой сессии для просмотра состояния игры и выполнения отладочных команд."
+   },
+   "es": {
+    "name": "Cliente de depuración",
+    "desc": "Conecta un cliente MCP a esta sesión de juego para inspeccionar su estado y ejecutar comandos de desarrollo."
+   },
+   "zh": {
+    "name": "调试客户端",
+    "desc": "将 MCP 客户端连接到当前游戏会话，检查游戏状态并执行开发命令。"
+   },
+   "ja": {
+    "name": "デバッグクライアント",
+    "desc": "MCP クライアントをゲームセッションに接続し、ゲームの状態を調べたり開発コマンドを実行したりします。"
+   },
+   "ko": {
+    "name": "디버그 클라이언트",
+    "desc": "MCP 클라이언트를 게임 세션에 연결하여 게임 상태를 확인하고 개발 명령을 실행합니다."
+   },
+   "vi": {
+    "name": "Máy khách gỡ lỗi",
+    "desc": "Kết nối máy khách MCP với phiên trò chơi để kiểm tra trạng thái và chạy các lệnh phát triển."
+   }
   },
   {
    "id": "dialog_base",
-   "name": "Dialog Engine",
    "version": "0.1.0",
+   "name": "Dialog Engine",
    "desc": "Dialog engine: the dialog box with portraits and answers, and the .scenario language in which every game of the collection tells its story.",
    "cat": [
     "engine",
@@ -260,12 +665,40 @@
     "ui_base",
     "expressions_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Dialog Engine",
+    "desc": "Dialog engine: the dialog box with portraits and answers, and the .scenario language in which every game of the collection tells its story."
+   },
+   "ru": {
+    "name": "Движок диалогов",
+    "desc": "Движок диалогов: окно диалога с портретами и вариантами ответов и язык .scenario, на котором рассказывает свою история каждая игра коллекции."
+   },
+   "es": {
+    "name": "Motor de diálogos",
+    "desc": "Motor de diálogos: la caja de diálogo con retratos y respuestas, y el lenguaje .scenario con el que cada juego de la colección cuenta su historia."
+   },
+   "zh": {
+    "name": "对话引擎",
+    "desc": "对话引擎：带肖像与选项的对话框，以及让合集中的每个游戏讲述自身故事的 .scenario 语言。"
+   },
+   "ja": {
+    "name": "ダイアログエンジン",
+    "desc": "ダイアログエンジン：ポートレートと選択肢を備えたダイアログボックス、そしてコレクションのすべてのゲームが物語を語る .scenario 言語。"
+   },
+   "ko": {
+    "name": "대화 엔진",
+    "desc": "대화 엔진: 초상화와 선택지가 있는 대화 상자, 그리고 컬렉션의 모든 게임이 이야기를 전하게 하는 .scenario 언어."
+   },
+   "vi": {
+    "name": "Engine hội thoại",
+    "desc": "Engine hội thoại: hộp hội thoại với chân dung và các lựa chọn, cùng ngôn ngữ .scenario mà mọi trò chơi trong bộ sưu tập dùng để kể câu chuyện của mình."
+   }
   },
   {
    "id": "editor_tools",
-   "name": "Editor Tools",
    "version": "0.1.0",
+   "name": "Editor Tools",
    "desc": "Compatibility toolset: installs the individual scene, scenario, map, interactive, light, Godot scene and catalog tools.",
    "cat": [
     "tools",
@@ -280,24 +713,80 @@
     "light_editor",
     "catalog_export"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Editor Tools",
+    "desc": "Compatibility toolset: installs the individual scene, scenario, map, interactive, light, Godot scene and catalog tools."
+   },
+   "ru": {
+    "name": "Редакторы",
+    "desc": "Совместимый набор отдельных редакторов сцен, сценариев, карт, интерактивов, света, Godot-сцен и экспорта каталога."
+   },
+   "es": {
+    "name": "Herramientas de edición",
+    "desc": "Paquete compatible de editores de escenas, escenarios, mapas, interactivos, luces, escenas Godot y exportación."
+   },
+   "zh": {
+    "name": "编辑工具",
+    "desc": "兼容工具包，安装场景、剧本、地图、交互、灯光、Godot 场景和目录导出工具。"
+   },
+   "ja": {
+    "name": "エディターツール",
+    "desc": "シーン、シナリオ、マップ、操作対象、照明、Godotシーン、カタログ出力の互換ツールセット。"
+   },
+   "ko": {
+    "name": "에디터 도구",
+    "desc": "장면, 시나리오, 지도, 상호작용, 조명, Godot 장면 및 카탈로그 내보내기 도구의 호환 모음."
+   },
+   "vi": {
+    "name": "Công cụ chỉnh sửa",
+    "desc": "Bộ công cụ tương thích gồm trình biên tập cảnh, kịch bản, bản đồ, tương tác, ánh sáng, cảnh Godot và xuất danh mục."
+   }
   },
   {
    "id": "effects_base",
-   "name": "Effects Engine",
    "version": "0.1.0",
+   "name": "Effects Engine",
    "desc": "Scene effects and continuous atmosphere: editable particle profiles and extensible emitters for leaves, fireflies, snow, rain and dust.",
    "cat": [
     "engine",
     "library"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Effects Engine",
+    "desc": "Scene effects and continuous atmosphere: editable particle profiles and extensible emitters for leaves, fireflies, snow, rain and dust."
+   },
+   "ru": {
+    "name": "Движок эффектов",
+    "desc": "Эффекты сцен и непрерывное окружение: редактируемые профили частиц и расширяемые источники листьев, светлячков, снега, дождя и пыли."
+   },
+   "es": {
+    "name": "Motor de efectos",
+    "desc": "Efectos de escena y ambiente continuo: perfiles editables de partículas y emisores extensibles para hojas, luciérnagas, nieve, lluvia y polvo."
+   },
+   "zh": {
+    "name": "特效引擎",
+    "desc": "场景特效与持续环境：可编辑的粒子配置和可扩展的落叶、萤火虫、雪、雨及尘埃发射器。"
+   },
+   "ja": {
+    "name": "エフェクトエンジン",
+    "desc": "シーン効果と継続的な環境。編集可能な粒子プロファイルと、落ち葉・蛍・雪・雨・砂塵の拡張可能なエミッター。"
+   },
+   "ko": {
+    "name": "효과 엔진",
+    "desc": "장면 효과와 지속 환경: 편집 가능한 입자 프로필과 낙엽·반딧불·눈·비·먼지용 확장 방출기."
+   },
+   "vi": {
+    "name": "Engine hiệu ứng",
+    "desc": "Hiệu ứng cảnh và môi trường liên tục: hồ sơ hạt có thể sửa và bộ phát mở rộng cho lá, đom đóm, tuyết, mưa, bụi."
+   }
   },
   {
    "id": "effects_editor",
-   "name": "Effects Editor",
    "version": "0.1.0",
+   "name": "Effects Editor",
    "desc": "Live atmosphere authoring: particle and ripple profiles, preview, map and cell placement.",
    "cat": [
     "tools",
@@ -310,12 +799,40 @@
     "tile_render_base",
     "tile_topdown_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Effects Editor",
+    "desc": "Live atmosphere authoring and map placement."
+   },
+   "ru": {
+    "name": "Редактор эффектов",
+    "desc": "Создание эффектов окружения с живым предпросмотром и нанесением на карты."
+   },
+   "es": {
+    "name": "Editor de efectos",
+    "desc": "Crea efectos de ambiente con vista previa en directo y colócalos en el mapa."
+   },
+   "zh": {
+    "name": "特效编辑器",
+    "desc": "实时预览和编辑环境特效，并将其放置到地图上。"
+   },
+   "ja": {
+    "name": "エフェクトエディター",
+    "desc": "環境エフェクトをプレビューしながら作成し、マップに配置できます。"
+   },
+   "ko": {
+    "name": "효과 편집기",
+    "desc": "환경 효과를 실시간으로 미리 보며 편집하고 지도에 배치합니다."
+   },
+   "vi": {
+    "name": "Trình sửa hiệu ứng",
+    "desc": "Tạo hiệu ứng môi trường với bản xem trước trực tiếp rồi đặt chúng lên bản đồ."
+   }
   },
   {
    "id": "equipment",
-   "name": "Equipment",
    "version": "0.1.0",
+   "name": "Equipment",
    "desc": "Wearable gear for any game with stats: slots as data, items become equipment by their JSON keys, and worn bonuses flow into sheets, battles, checks and conditions at once.",
    "cat": [
     "gameplay"
@@ -326,36 +843,120 @@
     "characters_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Equipment",
+    "desc": "Wearable gear for any game with stats: slots as data, items become equipment by their JSON keys, and worn bonuses flow into sheets, battles, checks and conditions at once."
+   },
+   "ru": {
+    "name": "Снаряжение",
+    "desc": "Носимое снаряжение для любой игры со статами: слоты как данные, предметы становятся снаряжением ключами своего JSON, а бонусы надетого сразу попадают в листы, бои, проверки и условия."
+   },
+   "es": {
+    "name": "Equipo",
+    "desc": "Equipo que se lleva puesto para cualquier juego con estadísticas: ranuras como datos, los objetos se vuelven equipo con sus claves JSON, y los bonos de lo equipado pasan de inmediato a hojas, combates, pruebas y condiciones."
+   },
+   "zh": {
+    "name": "装备",
+    "desc": "适用于任何有属性游戏的可穿戴装备：栏位以数据定义，物品凭自身 JSON 键成为装备，穿戴中的加成会即时体现在面板、战斗、检定和条件中。"
+   },
+   "ja": {
+    "name": "装備",
+    "desc": "ステータスのあるゲーム向けの装備品：スロットはデータとして定義し、アイテムは自分の JSON のキーで装備品になり、装備中のボーナスはシート、バトル、判定、条件にすぐに反映されます。"
+   },
+   "ko": {
+    "name": "장비",
+    "desc": "능력치가 있는 모든 게임을 위한 착용 장비입니다. 슬롯은 데이터로 정의하고, 아이템은 자기 JSON 키로 장비가 되며, 착용 보너스는 시트, 전투, 판정, 조건에 곧바로 반영됩니다."
+   },
+   "vi": {
+    "name": "Trang bị",
+    "desc": "Trang bị mặc được cho mọi game có chỉ số: ô trang bị là dữ liệu, vật phẩm trở thành trang bị nhờ các khóa JSON của chính nó, và phần cộng của đồ đang mặc chảy ngay vào bảng chỉ số, trận chiến, phép kiểm và điều kiện."
+   }
   },
   {
    "id": "exploration_base",
-   "name": "Exploration Memory",
    "version": "0.1.0",
+   "name": "Exploration Memory",
    "desc": "Projection-independent explored cells and transient visibility with ordinary game saves.",
    "cat": [
     "engine",
     "library"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Exploration memory",
+    "desc": "Shared explored cells for 2D and 3D maps; adapters own visibility algorithms and drawing."
+   },
+   "ru": {
+    "name": "Память исследования",
+    "desc": "Общая память открытых клеток для карт 2D и 3D; видимость и отрисовка принадлежат представлениям."
+   },
+   "es": {
+    "name": "Memoria de exploración",
+    "desc": "Comparte las casillas exploradas entre mapas 2D y 3D. Cada vista calcula la visibilidad y dibuja el mapa."
+   },
+   "zh": {
+    "name": "探索记录",
+    "desc": "在 2D 和 3D 地图之间共享已探索的格子，由各视图负责可见性计算和绘制。"
+   },
+   "ja": {
+    "name": "探索記録",
+    "desc": "2Dと3Dのマップで探索済みマスを共有します。視界の計算と描画は各ビューが担当します。"
+   },
+   "ko": {
+    "name": "탐험 기록",
+    "desc": "2D와 3D 지도에서 탐험한 칸을 공유합니다. 시야 계산과 그리기는 각 보기에서 처리합니다."
+   },
+   "vi": {
+    "name": "Bộ nhớ khám phá",
+    "desc": "Chia sẻ các ô đã khám phá giữa bản đồ 2D và 3D. Mỗi chế độ xem tự tính tầm nhìn và vẽ bản đồ."
+   }
   },
   {
    "id": "expressions_base",
-   "name": "Expression Engine",
    "version": "0.1.0",
+   "name": "Expression Engine",
    "desc": "Reusable numeric expressions with mod-defined function and operator strategies, strict runtime assignments and compatible game formulas.",
    "cat": [
     "engine",
     "library"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Expression Engine",
+    "desc": "Reusable numeric expressions with mod-defined functions and operators."
+   },
+   "ru": {
+    "name": "Вычисление выражений",
+    "desc": "Общие числовые выражения с функциями и операторами, расширяемыми через стратегии модов."
+   },
+   "es": {
+    "name": "Motor de expresiones",
+    "desc": "Expresiones numéricas reutilizables con funciones y operadores definidos por los mods."
+   },
+   "zh": {
+    "name": "表达式引擎",
+    "desc": "通用数值表达式，支持模组扩展函数与运算符。"
+   },
+   "ja": {
+    "name": "数式エンジン",
+    "desc": "MOD が関数と演算子を追加できる汎用数式エンジン。"
+   },
+   "ko": {
+    "name": "수식 엔진",
+    "desc": "모드가 함수와 연산자를 추가할 수 있는 범용 수식 엔진입니다."
+   },
+   "vi": {
+    "name": "Bộ máy biểu thức",
+    "desc": "Biểu thức số dùng chung với hàm và toán tử do mod định nghĩa."
+   }
   },
   {
    "id": "ff_battle",
-   "name": "FF Battle",
    "version": "0.1.0",
+   "name": "FF Battle",
    "desc": "A battle system in the style of classic console RPGs: the party, the enemies and a command menu — Attack, Items, Defend, Escape. The battle of RPG Plus.",
    "cat": [
     "gameplay"
@@ -364,12 +965,40 @@
     "ui_base",
     "turn_battle_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "FF Battle",
+    "desc": "A battle system in the style of classic console RPGs: the party, the enemies and a command menu — Attack, Items, Defend, Escape. The battle of RPG Plus."
+   },
+   "ru": {
+    "name": "FF Battle",
+    "desc": "Боевая система в стиле классических консольных RPG: отряд, враги и меню команд — Attack, Items, Defend, Escape. Бой игры RPG Plus."
+   },
+   "es": {
+    "name": "FF Battle",
+    "desc": "Un sistema de combate al estilo de las consolas RPG clásicas: el grupo, los enemigos y un menú de comandos — Attack, Items, Defend, Escape. El combate de RPG Plus."
+   },
+   "zh": {
+    "name": "FF 战斗",
+    "desc": "经典主机 RPG 风格的战斗系统：队伍、敌人和一个指令菜单——Attack、Items、Defend、Escape。RPG Plus 的战斗。"
+   },
+   "ja": {
+    "name": "FFバトル",
+    "desc": "古典的なコンソールRPG風のバトルシステム。パーティ、敵、そして Attack・Items・Defend・Escape のコマンドメニュー。RPG Plus の戦闘です。"
+   },
+   "ko": {
+    "name": "FF 배틀",
+    "desc": "고전 콘솔 RPG 스타일의 전투 시스템입니다. 파티, 적, 그리고 Attack·Items·Defend·Escape 커맨드 메뉴. RPG Plus의 전투죠."
+   },
+   "vi": {
+    "name": "FF Battle",
+    "desc": "Hệ thống chiến đấu mang phong cách RPG máy chơi game cổ điển: đội của bạn, kẻ địch và một menu lệnh — Attack, Items, Defend, Escape. Trận chiến của RPG Plus."
+   }
   },
   {
    "id": "fog2d_base",
-   "name": "2D Visibility",
    "version": "0.1.0",
+   "name": "2D Visibility",
    "desc": "Wall-aware field of view and remembered exploration for tile worlds.",
    "cat": [
     "engine",
@@ -379,12 +1008,40 @@
     "rpg",
     "exploration_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "2D Visibility",
+    "desc": "Wall-aware visibility and explored terrain memory."
+   },
+   "ru": {
+    "name": "Видимость в 2D",
+    "desc": "Видимость с учётом стен и память исследованной местности."
+   },
+   "es": {
+    "name": "Visibilidad 2D",
+    "desc": "Calcula la línea de visión teniendo en cuenta las paredes y recuerda el terreno explorado."
+   },
+   "zh": {
+    "name": "2D 可见性",
+    "desc": "计算受墙壁阻挡的视野，并记录已探索的地形。"
+   },
+   "ja": {
+    "name": "2D視界",
+    "desc": "壁による遮りを考慮して視界を計算し、探索済みの場所を記録します。"
+   },
+   "ko": {
+    "name": "2D 시야",
+    "desc": "벽에 가려지는 영역을 고려해 시야를 계산하고 탐험한 지형을 기억합니다."
+   },
+   "vi": {
+    "name": "Tầm nhìn 2D",
+    "desc": "Tính tầm nhìn có xét đến tường chắn và ghi nhớ các vùng địa hình đã khám phá."
+   }
   },
   {
    "id": "fog2d_editor",
-   "name": "2D Visibility Editor",
    "version": "0.1.0",
+   "name": "2D Visibility Editor",
    "desc": "Map-based forms and painting for visibility profiles and initial exploration.",
    "cat": [
     "tools",
@@ -397,12 +1054,40 @@
     "tile_topdown_base",
     "tile_isometric_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "2D Visibility Editor",
+    "desc": "Visibility, opacity and initial exploration through forms and brushes."
+   },
+   "ru": {
+    "name": "Редактор видимости в 2D",
+    "desc": "Настройки тумана, непрозрачности и начально открытых областей через формы и кисти."
+   },
+   "es": {
+    "name": "Editor de visibilidad 2D",
+    "desc": "Ajusta la visibilidad, la opacidad y qué zonas aparecen exploradas al inicio mediante formularios y pinceles."
+   },
+   "zh": {
+    "name": "2D 可见性编辑器",
+    "desc": "通过表单和画笔编辑视野、不透明度和初始探索区域。"
+   },
+   "ja": {
+    "name": "2D視界エディター",
+    "desc": "フォームとブラシで視界、不透明度、最初から探索済みの範囲を設定します。"
+   },
+   "ko": {
+    "name": "2D 시야 편집기",
+    "desc": "양식과 브러시로 시야, 불투명도, 처음부터 탐험된 영역을 설정합니다."
+   },
+   "vi": {
+    "name": "Trình sửa tầm nhìn 2D",
+    "desc": "Dùng biểu mẫu và cọ vẽ để chỉnh tầm nhìn, độ đục của lớp sương và vùng đã khám phá ban đầu."
+   }
   },
   {
    "id": "interactive_base",
-   "name": "Interactive Base",
    "version": "0.1.0",
+   "name": "Interactive Base",
    "desc": "Clickable objects for picture scenes: a picture of its own over the background, a glow under the mouse, and a click that starts a scenario.",
    "cat": [
     "engine",
@@ -412,12 +1097,40 @@
     "shell2d_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Interactive Base",
+    "desc": "Clickable objects for picture scenes: a picture of its own over the background, a glow under the mouse, and a click that starts a scenario."
+   },
+   "ru": {
+    "name": "Интерактивные объекты",
+    "desc": "Кликабельные объекты для картинок-сцен: собственная картинка поверх фона, подсветка под курсором и клик, запускающий сценарий."
+   },
+   "es": {
+    "name": "Base interactiva",
+    "desc": "Objetos clicables para escenas de imagen: una imagen propia sobre el fondo, un brillo bajo el ratón y un clic que lanza un escenario."
+   },
+   "zh": {
+    "name": "交互基础",
+    "desc": "为图像场景提供可点击对象：叠在背景之上的独立图片、鼠标悬停时的微光，以及点击即可启动的剧本。"
+   },
+   "ja": {
+    "name": "インタラクティブ基盤",
+    "desc": "画像シーンのためのクリック可能なオブジェクト: 背景の上に重ねる専用の画像、マウスカーソルでのハイライト、そしてシナリオを始めるクリック。"
+   },
+   "ko": {
+    "name": "상호작용 기반",
+    "desc": "그림 장면을 위한 클릭 가능한 오브젝트: 배경 위에 얹는 자체 이미지, 마우스를 올릴 때의 하이라이트, 클릭으로 시작되는 시나리오."
+   },
+   "vi": {
+    "name": "Nền tảng tương tác",
+    "desc": "Các đối tượng có thể nhấp cho cảnh bằng hình ảnh: một hình riêng đặt đè lên nền, ánh sáng nổi khi rê chuột và một cú nhấp khởi chạy kịch bản."
+   }
   },
   {
    "id": "interactive_editor",
-   "name": "Interactive Editor",
    "version": "0.1.0",
+   "name": "Interactive Editor",
    "desc": "Edit scene interactive objects and their placement on backgrounds.",
    "cat": [
     "tools",
@@ -429,12 +1142,40 @@
     "interactive_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Interactive Editor",
+    "desc": "Interactive Editor"
+   },
+   "ru": {
+    "name": "Редактор интерактивов",
+    "desc": "Редактор интерактивов"
+   },
+   "es": {
+    "name": "Editor de interactivos",
+    "desc": "Editor de interactivos"
+   },
+   "zh": {
+    "name": "交互编辑器",
+    "desc": "交互编辑器"
+   },
+   "ja": {
+    "name": "インタラクティブエディター",
+    "desc": "インタラクティブエディター"
+   },
+   "ko": {
+    "name": "상호작용 에디터",
+    "desc": "상호작용 에디터"
+   },
+   "vi": {
+    "name": "Trình sửa tương tác",
+    "desc": "Trình sửa tương tác"
+   }
   },
   {
    "id": "items_base",
-   "name": "Items Base",
    "version": "0.1.0",
+   "name": "Items Base",
    "desc": "Items and the inventory: what an item is, the bag panel, what is saved, and scenario commands to give, take and check items.",
    "cat": [
     "gameplay"
@@ -443,12 +1184,40 @@
     "shell2d_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Items Base",
+    "desc": "Items and the inventory: what an item is, the bag panel, what is saved, and scenario commands to give, take and check items."
+   },
+   "ru": {
+    "name": "Предметы и инвентарь",
+    "desc": "Предметы и инвентарь: из чего состоит предмет, панель сумки, что попадает в сохранение, и сценарные команды, чтобы выдать, забрать и проверить предметы."
+   },
+   "es": {
+    "name": "Base de objetos",
+    "desc": "Objetos e inventario: qué es un objeto, el panel de la bolsa, qué se guarda, y órdenes de escenario para dar, quitar y comprobar objetos."
+   },
+   "zh": {
+    "name": "物品基础",
+    "desc": "物品与背包：物品的定义、背包面板、存档保存的内容，以及发放、移除和检查物品的剧本命令。"
+   },
+   "ja": {
+    "name": "アイテム基盤",
+    "desc": "アイテムとインベントリ: アイテムの定義、バッグパネル、セーブされる内容、そしてアイテムを渡す・奪う・確かめるシナリオコマンド。"
+   },
+   "ko": {
+    "name": "아이템 기반",
+    "desc": "아이템과 인벤토리: 아이템의 정의, 가방 패널, 저장되는 내용, 그리고 아이템을 주고 빼고 확인하는 시나리오 명령."
+   },
+   "vi": {
+    "name": "Nền tảng vật phẩm",
+    "desc": "Vật phẩm và túi đồ: vật phẩm là gì, bảng túi đồ, những gì được lưu, và các lệnh kịch bản để trao, lấy và kiểm tra vật phẩm."
+   }
   },
   {
    "id": "items_editor",
-   "name": "Items Editor",
    "version": "0.1.0",
+   "name": "Items Editor",
    "desc": "Edits a mod's items while the game runs: names and descriptions in every language, price, picture, types and the use action. The game shows a save at once.",
    "cat": [
     "tools",
@@ -459,12 +1228,40 @@
     "items_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Items Editor",
+    "desc": "Edits a mod's items while the game runs: names and descriptions in every language, price, picture, types and the use action. The game shows a save at once."
+   },
+   "ru": {
+    "name": "Редактор предметов",
+    "desc": "Правит предметы мода прямо во время игры: названия и описания на всех языках, цена, картинка, типы и действие при использовании. Сохранение игра показывает сразу."
+   },
+   "es": {
+    "name": "Editor de objetos",
+    "desc": "Edita los objetos de un mod con el juego en marcha: nombres y descripciones en todos los idiomas, precio, imagen, tipos y la acción de uso. El juego muestra el guardado al instante."
+   },
+   "zh": {
+    "name": "物品编辑器",
+    "desc": "在游戏运行时编辑模组的物品：各语言的名称和描述、价格、图片、类型和使用动作。保存后游戏立刻显示变化。"
+   },
+   "ja": {
+    "name": "アイテムエディター",
+    "desc": "ゲームの実行中に MOD のアイテムを編集します: 各言語の名前と説明、価格、画像、種類、使用時のアクション。保存するとゲームはすぐに反映します。"
+   },
+   "ko": {
+    "name": "아이템 에디터",
+    "desc": "게임이 실행되는 동안 모드의 아이템을 편집합니다: 모든 언어의 이름과 설명, 가격, 그림, 유형, 사용 동작. 저장하면 게임에 곧바로 나타납니다."
+   },
+   "vi": {
+    "name": "Trình sửa vật phẩm",
+    "desc": "Sửa các vật phẩm của mod khi game đang chạy: tên và mô tả bằng mọi ngôn ngữ, giá, hình ảnh, loại và hành động khi dùng. Game hiển thị thay đổi ngay khi lưu."
+   }
   },
   {
    "id": "junior_reaper_paper_grief",
-   "name": "Junior Reaper & Paper Grief",
    "version": "0.1.0",
+   "name": "Junior Reaper & Paper Grief",
    "desc": "Два дела младшего менеджера по реанимации: повторные смерти стражника и еженедельный налёт дракона. Осмотр мельницы, опросы жителей, профсоюз NPC и иск против убийственного плана.",
    "cat": [
     "story"
@@ -480,12 +1277,40 @@
     "ui_base",
     "npc_barks_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "Stas died at work. Now he has another job. An opening with the isometric Bureau office, Death and the first case."
+   },
+   "ru": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "Стас умер на работе. Теперь ему выдали другую. Два расследования: стражник у мельницы и дракон с планом на пятьсот смертей. Бюро Некроуслуг, профсоюз NPC и борьба за свободный вторник Смерти."
+   },
+   "es": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "Una investigación de un gerente subalterno de reanimación: inspecciona el molino, reinicia el mundo y descubre por qué el guardia muere una y otra vez."
+   },
+   "zh": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "初级复苏经理的调查：勘查磨坊、重置世界，查明守卫反复死亡的原因。"
+   },
+   "ja": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "蘇生部門の新米マネージャーによる捜査。製粉所を調べ、世界をリセットし、衛兵が何度も死ぬ原因を突き止めよう。"
+   },
+   "ko": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "신입 소생 매니저의 수사: 제분소를 조사하고 세계를 초기화하며 경비병이 거듭 죽는 원인을 밝혀내세요."
+   },
+   "vi": {
+    "name": "Junior Reaper & Paper Grief",
+    "desc": "Cuộc điều tra của một quản lý hồi sinh mới vào nghề: khám xét cối xay, đặt lại thế giới và tìm nguyên nhân khiến người lính gác liên tục chết."
+   }
   },
   {
    "id": "light_editor",
-   "name": "Light Editor",
    "version": "0.1.0",
+   "name": "Light Editor",
    "desc": "Edit scene lights and their placement on backgrounds.",
    "cat": [
     "tools",
@@ -497,12 +1322,40 @@
     "ui_base",
     "scenario_tools_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Light Editor",
+    "desc": "Light Editor"
+   },
+   "ru": {
+    "name": "Редактор освещения",
+    "desc": "Редактор освещения"
+   },
+   "es": {
+    "name": "Editor de luces",
+    "desc": "Editor de luces"
+   },
+   "zh": {
+    "name": "光照编辑器",
+    "desc": "光照编辑器"
+   },
+   "ja": {
+    "name": "ライトエディター",
+    "desc": "ライトエディター"
+   },
+   "ko": {
+    "name": "조명 에디터",
+    "desc": "조명 에디터"
+   },
+   "vi": {
+    "name": "Trình sửa ánh sáng",
+    "desc": "Trình sửa ánh sáng"
+   }
   },
   {
    "id": "live2d_base",
-   "name": "Live2D Cubism",
    "version": "0.1.0",
+   "name": "Live2D Cubism",
    "desc": "Live2D Cubism runtime for C#: drawn characters that breathe, blink and move with physics, playing the motions and expressions their artist made.",
    "cat": [
     "library",
@@ -511,24 +1364,80 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Live2D Cubism",
+    "desc": "Live2D Cubism runtime for C#: drawn characters that breathe, blink and move with physics, playing the motions and expressions their artist made."
+   },
+   "ru": {
+    "name": "Live2D Cubism",
+    "desc": "Рантайм Live2D Cubism для C#: нарисованные персонажи, которые дышат, мигают и двигаются по законам физики, исполняя движения и выражения лица, сделанные их художником."
+   },
+   "es": {
+    "name": "Live2D Cubism",
+    "desc": "Runtime de Live2D Cubism para C#: personajes dibujados que respiran, parpadean y se mueven con física, reproduciendo los movimientos y expresiones que hizo su artista."
+   },
+   "zh": {
+    "name": "Live2D Cubism",
+    "desc": "面向 C# 的 Live2D Cubism 运行时：会呼吸、会眨眼、带物理运动的绘制角色，播放美术做好的动作与表情。"
+   },
+   "ja": {
+    "name": "Live2D Cubism",
+    "desc": "C# 用の Live2D Cubism ランタイム: 呼吸し、まばたきし、物理で揺れる描画キャラクター。作者が作ったモーションと表情を再生します。"
+   },
+   "ko": {
+    "name": "Live2D Cubism",
+    "desc": "C#용 Live2D Cubism 런타임: 숨 쉬고, 깜빡이고, 물리로 움직이는 그려진 캐릭터. 작가가 만든 모션과 표정을 재생합니다."
+   },
+   "vi": {
+    "name": "Live2D Cubism",
+    "desc": "Runtime Live2D Cubism cho C#: những nhân vật vẽ biết thở, chớp mắt và chuyển động theo vật lý, diễn các chuyển động và biểu cảm mà họa sĩ đã tạo ra."
+   }
   },
   {
    "id": "locale_atlas",
-   "name": "Locale Atlas",
    "version": "0.1.0",
+   "name": "Locale Atlas",
    "desc": "Maps every translation key of every mod: what each language declares, where keys are used, and what is wrong — missing, empty, undeclared or duplicated keys and encoding problems.",
    "cat": [
     "tools",
     "debug"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Locale Atlas",
+    "desc": "Maps every translation key of every mod: what each language declares, where keys are used, and what is wrong — missing, empty, undeclared or duplicated keys and encoding problems."
+   },
+   "ru": {
+    "name": "Карта локализации",
+    "desc": "Картирует каждый ключ перевода каждого мода: что объявляет каждый язык, где ключи используются и что не так — отсутствующие, пустые, необъявленные и дублирующиеся ключи и проблемы с кодировкой."
+   },
+   "es": {
+    "name": "Atlas de localización",
+    "desc": "Mapea cada clave de traducción de cada mod: qué declara cada idioma, dónde se usan las claves y qué está mal — claves ausentes, vacías, no declaradas o duplicadas y problemas de codificación."
+   },
+   "zh": {
+    "name": "本地化图谱",
+    "desc": "映射每个模组的每一个翻译键：每种语言声明了什么、键在哪里被使用，以及哪里出了问题——缺失、为空、未声明或重复的键和编码问题。"
+   },
+   "ja": {
+    "name": "ローカライズアトラス",
+    "desc": "すべての MOD のすべての翻訳キーを地図にします。各言語が何を宣言しているか、キーがどこで使われているか、そして何がおかしいか——欠落・空・未宣言・重複するキーとエンコーディングの問題——を示します。"
+   },
+   "ko": {
+    "name": "로컬라이즈 아틀라스",
+    "desc": "모든 모드의 모든 번역 키를 지도로 만듭니다. 각 언어가 무엇을 선언하는지, 키가 어디서 쓰이는지, 무엇이 잘못되었는지—빠졌거나 비었거나 선언되지 않았거나 중복된 키와 인코딩 문제—를 보여 줍니다."
+   },
+   "vi": {
+    "name": "Bản đồ bản địa hóa",
+    "desc": "Vẽ mọi khóa dịch của mọi mod: mỗi ngôn ngữ khai báo gì, các khóa được dùng ở đâu, và cái gì không ổn — khóa thiếu, rỗng, chưa khai báo hoặc trùng lặp cùng các vấn đề mã hóa."
+   }
   },
   {
    "id": "locale_editor",
-   "name": "Locale Editor",
    "version": "0.1.0",
+   "name": "Locale Editor",
    "desc": "A translations window: lists every text a language lacks (from the locale atlas), and writes the translation into the locale file of the mod that owns the key, so the game shows it at once.",
    "cat": [
     "tools",
@@ -539,12 +1448,40 @@
     "locale_atlas",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Translations",
+    "desc": "A translations window: every text a language lacks, typed and saved into the mod's locale file."
+   },
+   "ru": {
+    "name": "Переводы",
+    "desc": "Окно переводов: все тексты, которых не хватает языку, вписываются и сохраняются в файл локализации мода."
+   },
+   "es": {
+    "name": "Traducciones",
+    "desc": "Ventana de traducciones: todos los textos que le faltan a un idioma, escritos y guardados en el archivo de localización del mod."
+   },
+   "zh": {
+    "name": "翻译",
+    "desc": "翻译窗口：列出某种语言缺少的所有文本，输入后保存到模组的本地化文件中。"
+   },
+   "ja": {
+    "name": "翻訳",
+    "desc": "翻訳ウィンドウ：言語に不足しているテキストをすべて表示し、MOD のローカライズファイルに保存します。"
+   },
+   "ko": {
+    "name": "번역",
+    "desc": "번역 창: 언어에 없는 모든 텍스트를 보여 주고, 입력하면 모드의 현지화 파일에 저장합니다."
+   },
+   "vi": {
+    "name": "Bản dịch",
+    "desc": "Cửa sổ bản dịch: liệt kê mọi văn bản mà một ngôn ngữ còn thiếu, nhập và lưu vào tệp bản địa hóa của mod."
+   }
   },
   {
    "id": "map2d_base",
-   "name": "2D Terrain Map",
    "version": "0.1.0",
+   "name": "2D Terrain Map",
    "desc": "Prepared terrain map layers with shared exploration, player heading and authored points.",
    "cat": [
     "engine",
@@ -553,12 +1490,40 @@
    "deps": [
     "fog2d_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "2D Terrain Map",
+    "desc": "Prepared terrain maps with explored regions, player heading and markers."
+   },
+   "ru": {
+    "name": "Карта местности 2D",
+    "desc": "Подготовленная карта с исследованием, направлением игрока и точками."
+   },
+   "es": {
+    "name": "Mapa de terreno 2D",
+    "desc": "Mapas de terreno preparados con regiones exploradas, rumbo del jugador y marcadores."
+   },
+   "zh": {
+    "name": "2D 地形地图",
+    "desc": "使用预制地形地图显示已探索区域、玩家朝向和标记。"
+   },
+   "ja": {
+    "name": "2D地形マップ",
+    "desc": "作成済みの地形マップに探索済みの領域、プレイヤーの向き、マーカーを表示します。"
+   },
+   "ko": {
+    "name": "2D 지형 지도",
+    "desc": "미리 준비된 지형 지도에 탐험한 지역, 플레이어의 방향, 표시 지점을 보여 줍니다."
+   },
+   "vi": {
+    "name": "Bản đồ địa hình 2D",
+    "desc": "Bản đồ địa hình dựng sẵn hiển thị vùng đã khám phá, hướng của người chơi và các điểm đánh dấu."
+   }
   },
   {
    "id": "map2d_editor",
-   "name": "2D Terrain Map Editor",
    "version": "0.1.0",
+   "name": "2D Terrain Map Editor",
    "desc": "Forms for prepared terrain maps, image generation, named points and initial exploration.",
    "cat": [
     "tools",
@@ -568,12 +1533,40 @@
     "map2d_base",
     "fog2d_editor"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "2D Terrain Map Editor",
+    "desc": "Prepared layers, named points and exploration through forms."
+   },
+   "ru": {
+    "name": "Редактор карты местности 2D",
+    "desc": "Подготовка подложки, точки и открытие карты через формы."
+   },
+   "es": {
+    "name": "Editor de mapas de terreno 2D",
+    "desc": "Edita las capas preparadas, los puntos con nombre y las zonas exploradas desde formularios."
+   },
+   "zh": {
+    "name": "2D 地形地图编辑器",
+    "desc": "通过表单编辑预制地图图层、命名地点和探索区域。"
+   },
+   "ja": {
+    "name": "2D地形マップエディター",
+    "desc": "フォームで作成済みのレイヤー、名前付きの地点、探索済みの範囲を編集します。"
+   },
+   "ko": {
+    "name": "2D 지형 지도 편집기",
+    "desc": "양식에서 준비된 지도 레이어, 이름이 지정된 위치와 탐험 영역을 편집합니다."
+   },
+   "vi": {
+    "name": "Trình sửa bản đồ địa hình 2D",
+    "desc": "Chỉnh các lớp bản đồ dựng sẵn, điểm có tên và vùng đã khám phá bằng biểu mẫu."
+   }
   },
   {
    "id": "map_base",
-   "name": "World Map Engine",
    "version": "0.1.0",
+   "name": "World Map Engine",
    "desc": "World map engine: a full-screen picture of the world with places to travel between; scenarios open, close, hide and reveal them as the story goes.",
    "cat": [
     "engine",
@@ -582,12 +1575,40 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "World Map Engine",
+    "desc": "World map engine: a full-screen picture of the world with places to travel between; scenarios open, close, hide and reveal them as the story goes."
+   },
+   "ru": {
+    "name": "Движок карты мира",
+    "desc": "Движок карты мира: полноэкранная картинка мира с местами, между которыми можно путешествовать; сценарии открывают, закрывают, прячут и показывают их по ходу истории."
+   },
+   "es": {
+    "name": "Motor del mapa del mundo",
+    "desc": "Motor del mapa del mundo: una imagen a pantalla completa del mundo con lugares entre los que viajar; los escenarios los abren, cierran, ocultan y revelan a medida que avanza la historia."
+   },
+   "zh": {
+    "name": "世界地图引擎",
+    "desc": "世界地图引擎：一幅全屏的世界图景，上面有可以往来的地点；剧本会随剧情推进打开、关闭、隐藏或显示它们。"
+   },
+   "ja": {
+    "name": "ワールドマップエンジン",
+    "desc": "ワールドマップエンジン: 世界を収めた全画面の絵と、旅のできる場所たち。シナリオが物語の進みに合わせて場所を開いたり、閉じたり、隠したり、現したりします。"
+   },
+   "ko": {
+    "name": "월드 맵 엔진",
+    "desc": "월드 맵 엔진: 오갈 수 있는 장소들이 표시된 전체 화면 세계 그림. 시나리오가 이야기가 진행됨에 따라 장소를 열고, 닫고, 숨기고, 드러냅니다."
+   },
+   "vi": {
+    "name": "Engine bản đồ thế giới",
+    "desc": "Engine bản đồ thế giới: một bức tranh toàn màn hình về thế giới với các địa điểm để đi lại; kịch bản mở, đóng, ẩn và hiện chúng theo tiến triển câu chuyện."
+   }
   },
   {
    "id": "map_battle",
-   "name": "Map Battle",
    "version": "0.1.0",
+   "name": "Map Battle",
    "desc": "Turn-based encounters on the current 2D map, with shared character stats and formulas.",
    "cat": [
     "gameplay"
@@ -596,12 +1617,40 @@
     "rpg",
     "battle_formulas"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Map battles",
+    "desc": "Turn-based encounters on the current 2D map."
+   },
+   "ru": {
+    "name": "Бой на карте",
+    "desc": "Пошаговые схватки прямо на двумерной карте."
+   },
+   "es": {
+    "name": "Combate en el mapa",
+    "desc": "Encuentros por turnos en el mapa 2D actual."
+   },
+   "zh": {
+    "name": "地图战斗",
+    "desc": "在当前 2D 地图上直接进行回合制战斗。"
+   },
+   "ja": {
+    "name": "マップ上の戦闘",
+    "desc": "現在の2Dマップ上でそのままターン制の戦闘を行います。"
+   },
+   "ko": {
+    "name": "지도 전투",
+    "desc": "현재 2D 지도에서 바로 턴제 전투를 진행합니다."
+   },
+   "vi": {
+    "name": "Chiến đấu trên bản đồ",
+    "desc": "Các cuộc giao tranh theo lượt diễn ra ngay trên bản đồ 2D hiện tại."
+   }
   },
   {
    "id": "map_battle_editor",
-   "name": "Map Battle Editor",
    "version": "0.1.0",
+   "name": "Map Battle Editor",
    "desc": "Authors turn-based 2D encounters with participants, map placement and isolated play tests.",
    "cat": [
     "tools",
@@ -612,12 +1661,40 @@
     "tools_base",
     "rpg_editor"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Map battle editor",
+    "desc": "Participants, cells, abilities and reversible testing of a turn-based 2D encounter."
+   },
+   "ru": {
+    "name": "Редактор встреч на карте",
+    "desc": "Участники, клетки, приёмы и обратимая проверка пошаговой встречи в 2D."
+   },
+   "es": {
+    "name": "Editor de combates en el mapa",
+    "desc": "Configura participantes, casillas y habilidades de un encuentro 2D por turnos y pruébalo de forma reversible."
+   },
+   "zh": {
+    "name": "地图战斗编辑器",
+    "desc": "设置 2D 回合制战斗的参与者、格子和技能，并进行可还原的测试。"
+   },
+   "ja": {
+    "name": "マップ戦闘エディター",
+    "desc": "2Dターン制の遭遇戦で参加者、マス、アビリティを設定し、元に戻せる形でテストします。"
+   },
+   "ko": {
+    "name": "지도 전투 편집기",
+    "desc": "2D 턴제 전투의 참가자, 칸과 능력을 설정하고 되돌릴 수 있는 테스트를 진행합니다."
+   },
+   "vi": {
+    "name": "Trình sửa trận chiến trên bản đồ",
+    "desc": "Thiết lập nhân vật tham chiến, ô đứng và kỹ năng cho trận đấu 2D theo lượt, rồi chạy thử với khả năng khôi phục trạng thái."
+   }
   },
   {
    "id": "map_editor",
-   "name": "World Map Editor",
    "version": "0.1.0",
+   "name": "World Map Editor",
    "desc": "Edit world map zones, polygons, labels and markers.",
    "cat": [
     "tools",
@@ -628,12 +1705,40 @@
     "map_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Map Editor",
+    "desc": "Map Editor"
+   },
+   "ru": {
+    "name": "Редактор карты",
+    "desc": "Редактор карты"
+   },
+   "es": {
+    "name": "Editor de mapas",
+    "desc": "Editor de mapas"
+   },
+   "zh": {
+    "name": "地图编辑器",
+    "desc": "地图编辑器"
+   },
+   "ja": {
+    "name": "マップエディター",
+    "desc": "マップエディター"
+   },
+   "ko": {
+    "name": "맵 에디터",
+    "desc": "맵 에디터"
+   },
+   "vi": {
+    "name": "Trình sửa bản đồ",
+    "desc": "Trình sửa bản đồ"
+   }
   },
   {
    "id": "menu_base",
-   "name": "Menu",
    "version": "0.1.0",
+   "name": "Menu",
    "desc": "The main menu: start or continue a game, pick one of the installed games, load a save and change the language, sound and display settings.",
    "cat": [
     "ui"
@@ -642,12 +1747,40 @@
     "ui_base",
     "music_pack"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Menu",
+    "desc": "The main menu: start or continue a game, pick one of the installed games, load a save and change the language, sound and display settings."
+   },
+   "ru": {
+    "name": "Меню",
+    "desc": "Главное меню: запустить или продолжить игру, выбрать одну из установленных игр, загрузить сохранение, изменить язык, звук и настройки экрана."
+   },
+   "es": {
+    "name": "Menú",
+    "desc": "El menú principal: empezar o continuar una partida, elegir uno de los juegos instalados, cargar una partida guardada y cambiar el idioma, el sonido y los ajustes de pantalla."
+   },
+   "zh": {
+    "name": "菜单",
+    "desc": "主菜单：开始或继续游戏、选择已安装的游戏、读取存档，以及更改语言、声音和显示设置。"
+   },
+   "ja": {
+    "name": "メニュー",
+    "desc": "メインメニュー:ゲームの開始と続きから、インストール済みゲームの選択、セーブのロード、言語・サウンド・表示設定の変更。"
+   },
+   "ko": {
+    "name": "메뉴",
+    "desc": "메인 메뉴: 게임을 시작하거나 이어하고, 설치된 게임을 고르고, 저장 파일을 불러오고, 언어·소리·화면 설정을 바꿉니다."
+   },
+   "vi": {
+    "name": "Menu",
+    "desc": "Menu chính: bắt đầu hoặc tiếp tục game, chọn một trong các game đã cài, tải bản lưu và đổi ngôn ngữ, âm thanh, cài đặt hiển thị."
+   }
   },
   {
    "id": "mod_manager",
-   "name": "Mod Manager",
    "version": "0.1.0",
+   "name": "Mod Manager",
    "desc": "The Mods & Collections screen: what is installed, what each mod does, installing and updating from the online catalog, and which mods make up each ready-made game.",
    "cat": [
     "tools",
@@ -656,12 +1789,40 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Mod Manager",
+    "desc": "The Mods & Collections screen: what is installed, what each mod does, installing and updating from the online catalog, and which mods make up each ready-made game."
+   },
+   "ru": {
+    "name": "Менеджер модов",
+    "desc": "Экран «Моды и коллекции»: что установлено, что делает каждый мод, установка и обновление из онлайн-каталога и то, из каких модов собрана каждая готовая игра."
+   },
+   "es": {
+    "name": "Gestor de mods",
+    "desc": "La pantalla Mods y colecciones: qué hay instalado, qué hace cada mod, instalación y actualización desde el catálogo en línea, y de qué mods está hecho cada juego ya preparado."
+   },
+   "zh": {
+    "name": "模组管理器",
+    "desc": "模组与合集屏幕：装了什么、每个模组做什么、从在线目录安装和更新，以及每款现成游戏由哪些模组构成。"
+   },
+   "ja": {
+    "name": "MOD マネージャー",
+    "desc": "MOD とコレクションの画面:何がインストールされているか、各 MOD の働き、オンラインカタログからのインストールと更新、そして各ゲームがどの MOD で構成されているか。"
+   },
+   "ko": {
+    "name": "모드 관리자",
+    "desc": "모드와 컬렉션 화면: 무엇이 설치되어 있고 각 모드가 하는 일, 온라인 카탈로그에서의 설치와 업데이트, 그리고 각 게임이 어떤 모드로 이루어져 있는지."
+   },
+   "vi": {
+    "name": "Trình quản lý mod",
+    "desc": "Màn hình Mod và bộ sưu tập: cái nào đã cài, mỗi mod làm gì, cài đặt và cập nhật từ danh mục trực tuyến, và mỗi game làm sẵn được ghép từ những mod nào."
+   }
   },
   {
    "id": "music_pack",
-   "name": "Music Pack",
    "version": "0.1.0",
+   "name": "Music Pack",
    "desc": "Shared music for any game: 22 tracks with exploration, combat and main menu playlists; a game can override playlists while keeping the track names.",
    "cat": [
     "audio"
@@ -669,12 +1830,40 @@
    "deps": [
     "audio_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Music Pack",
+    "desc": "Shared music for any game: 22 tracks with exploration, combat and main menu playlists; a game can override playlists while keeping the track names."
+   },
+   "ru": {
+    "name": "Музыкальный пак",
+    "desc": "Общая музыка для любой игры: 22 трека и плейлисты исследования, боя и главного меню."
+   },
+   "es": {
+    "name": "Paquete de música",
+    "desc": "Música compartida para cualquier juego: 22 pistas con listas de exploración, combate y menú principal; un juego puede sustituir las playlists conservando los nombres de las pistas."
+   },
+   "zh": {
+    "name": "音乐包",
+    "desc": "适用于任何游戏的共享音乐：22 首曲目，附探索、战斗和主菜单播放列表；游戏可以覆盖播放列表，同时保留曲目名。"
+   },
+   "ja": {
+    "name": "音楽パック",
+    "desc": "どのゲームでも使える共通の音楽：探索・戦闘・メインメニューのプレイリスト付き 22 曲。ゲーム側は曲名を保ったままプレイリストを差し替えられます。"
+   },
+   "ko": {
+    "name": "음악 팩",
+    "desc": "모든 게임이 함께 쓰는 공용 음악: 탐험, 전투, 메인 메뉴 재생 목록을 갖춘 22곡. 게임은 곡 이름을 유지한 채 재생 목록을 바꿀 수 있습니다."
+   },
+   "vi": {
+    "name": "Gói nhạc",
+    "desc": "Nhạc dùng chung cho mọi game: 22 bản nhạc với danh sách phát khám phá, chiến đấu và menu chính; game có thể thay danh sách phát mà vẫn giữ nguyên tên bản nhạc."
+   }
   },
   {
    "id": "my_novel_game",
-   "name": "My Novel",
    "version": "0.1.0",
+   "name": "My Novel",
    "desc": "The novel template's content: an evening town, a bar and a home connected by choices. Copy it, rename it and grow your own story from these three places.",
    "cat": [
     "story"
@@ -686,12 +1875,40 @@
     "town_pack",
     "music_pack"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "My Novel",
+    "desc": "The novel template's content: an evening town, a bar and a home connected by choices. Copy it, rename it and grow your own story from these three places."
+   },
+   "ru": {
+    "name": "Моя новелла",
+    "desc": "Контент шаблона новеллы: вечерний город, бар и дом, связанные выборами. Скопируйте, переименуйте — и вырастите свою историю из этих трёх мест."
+   },
+   "es": {
+    "name": "Mi novela",
+    "desc": "El contenido de la plantilla de novela: un pueblo al atardecer, un bar y una casa unidos por decisiones. Cópialo, renómbralo y haz crecer tu propia historia desde estos tres lugares."
+   },
+   "zh": {
+    "name": "我的小说",
+    "desc": "小说模板的内容：傍晚的小镇、一家酒吧和一处住宅，由选项相连。复制它、改个名，就从这三个地点生长出你自己的故事。"
+   },
+   "ja": {
+    "name": "マイノベル",
+    "desc": "ノベルテンプレートのコンテンツ:選択肢でつながった夕暮れの町、バー、家。コピーして名前を変え、この三つの場所から自分の物語を育てましょう。"
+   },
+   "ko": {
+    "name": "마이 노벨",
+    "desc": "노벨 템플릿의 콘텐츠: 선택지로 이어진 저녁의 마을, 바, 집. 복제하고 이름을 바꿔 이 세 장소에서 나만의 이야기를 키우세요."
+   },
+   "vi": {
+    "name": "Tiểu thuyết của tôi",
+    "desc": "Nội dung của mẫu tiểu thuyết: thị trấn chiều tối, quán bar và ngôi nhà nối nhau bằng các lựa chọn. Copy nó, đổi tên, rồi nuôi lớn câu chuyện của riêng bạn từ ba địa điểm này."
+   }
   },
   {
    "id": "npc_barks_base",
-   "name": "NPC Ambient Scenarios",
    "version": "0.1.0",
+   "name": "NPC Ambient Scenarios",
    "desc": "Concurrent ambient scenario hosts, speech cues and NPC attention. Prototype.",
    "cat": [
     "engine",
@@ -703,12 +1920,40 @@
     "ui_base",
     "tile_render_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "NPC ambient conversations",
+    "desc": "Concurrent ambient scenarios, speech bubbles and reactions to speech cues."
+   },
+   "ru": {
+    "name": "Фоновые разговоры НПС",
+    "desc": "Независимые фоновые сценарии, реплики над НПС и реакции на услышанные фразы."
+   },
+   "es": {
+    "name": "Conversaciones ambientales de PNJ",
+    "desc": "Escenas de fondo simultáneas, bocadillos de diálogo y reacciones a frases que oyen los personajes."
+   },
+   "zh": {
+    "name": "NPC 背景对话",
+    "desc": "支持并行运行的背景剧本、头顶对话气泡，以及 NPC 对听到的话作出的反应。"
+   },
+   "ja": {
+    "name": "NPCの背景会話",
+    "desc": "複数の背景シナリオを同時に実行し、吹き出しを表示して、聞こえたセリフにNPCが反応します。"
+   },
+   "ko": {
+    "name": "NPC 배경 대화",
+    "desc": "동시에 진행되는 배경 시나리오, 말풍선, 들은 대사에 대한 NPC의 반응을 지원합니다."
+   },
+   "vi": {
+    "name": "Hội thoại nền của NPC",
+    "desc": "Chạy đồng thời các kịch bản nền, hiển thị bong bóng hội thoại và cho NPC phản ứng với những câu nói nghe được."
+   }
   },
   {
    "id": "perf_overlay",
-   "name": "Resource monitor",
    "version": "0.1.0",
+   "name": "Resource monitor",
    "desc": "",
    "cat": [
     "tools",
@@ -717,12 +1962,40 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Resource monitor",
+    "desc": "Frame timing, resource counters and current test diagnostics."
+   },
+   "ru": {
+    "name": "Монитор ресурсов",
+    "desc": "Время кадра, ресурсы и сведения о текущем тесте."
+   },
+   "es": {
+    "name": "Monitor de recursos",
+    "desc": "Muestra el tiempo por fotograma, los contadores de recursos y el diagnóstico de la prueba en curso."
+   },
+   "zh": {
+    "name": "资源监视器",
+    "desc": "显示帧耗时、资源计数和当前测试的诊断信息。"
+   },
+   "ja": {
+    "name": "リソースモニター",
+    "desc": "フレーム時間、リソースのカウンター、現在のテストの診断情報を表示します。"
+   },
+   "ko": {
+    "name": "리소스 모니터",
+    "desc": "프레임 시간, 리소스 수치, 현재 테스트의 진단 정보를 표시합니다."
+   },
+   "vi": {
+    "name": "Bộ giám sát tài nguyên",
+    "desc": "Hiển thị thời gian xử lý khung hình, bộ đếm tài nguyên và thông tin chẩn đoán của phép thử hiện tại."
+   }
   },
   {
    "id": "quests_base",
-   "name": "Quests Engine",
    "version": "0.1.0",
+   "name": "Quests Engine",
    "desc": "Quests engine: quests with numbered steps that scenarios start, advance and finish, and the journal panel that shows them.",
    "cat": [
     "engine",
@@ -732,12 +2005,40 @@
     "characters_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Quests Engine",
+    "desc": "Quests engine: quests with numbered steps that scenarios start, advance and finish, and the journal panel that shows them."
+   },
+   "ru": {
+    "name": "Движок квестов",
+    "desc": "Движок заданий: задания с пронумерованными шагами, которые сценарии запускают, ведут дальше и завершают, и панель журнала, где они видны."
+   },
+   "es": {
+    "name": "Motor de misiones",
+    "desc": "Motor de misiones: misiones con pasos numerados que los escenarios inician, avanzan y completan, y el panel del diario que las muestra."
+   },
+   "zh": {
+    "name": "任务引擎",
+    "desc": "任务引擎：由剧本开启、推进并完成的分步任务，以及展示它们的日志面板。"
+   },
+   "ja": {
+    "name": "クエストエンジン",
+    "desc": "クエストエンジン: シナリオが開始・進行・完了させる番号付きステップのクエストと、それらを表示するジャーナルパネル。"
+   },
+   "ko": {
+    "name": "퀘스트 엔진",
+    "desc": "퀘스트 엔진: 시나리오가 시작하고 진행하고 완료하는 번호 붙은 단계의 퀘스트와 이를 보여 주는 저널 패널."
+   },
+   "vi": {
+    "name": "Engine nhiệm vụ",
+    "desc": "Engine nhiệm vụ: các nhiệm vụ có bước đánh số mà kịch bản khởi đầu, đưa tiến và kết thúc, cùng bảng nhật ký hiển thị chúng."
+   }
   },
   {
    "id": "recruiting",
-   "name": "Recruiting",
    "version": "0.1.0",
+   "name": "Recruiting",
    "desc": "Defeated enemies can be captured after a victory and later fight on the player's side; while they wait in the recruits list, they live by rules of their own.",
    "cat": [
     "gameplay"
@@ -747,12 +2048,40 @@
     "characters_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Recruiting",
+    "desc": "Defeated enemies can be captured after a victory and later fight on the player's side; while they wait in the recruits list, they live by rules of their own."
+   },
+   "ru": {
+    "name": "Рекрутинг",
+    "desc": "Побеждённых врагов можно захватить после победы, и позже они сражаются на стороне игрока; пока рекрут ждёт в списке, он живёт по своим правилам."
+   },
+   "es": {
+    "name": "Reclutamiento",
+    "desc": "Los enemigos derrotados pueden capturarse tras una victoria y más tarde luchan del lado del jugador; mientras esperan en la lista de reclutas, viven según sus propias reglas."
+   },
+   "zh": {
+    "name": "招募",
+    "desc": "被击败的敌人可以在胜利后被俘获，之后在玩家一方作战；等待在招募名单里时，它们按自己的规则生活。"
+   },
+   "ja": {
+    "name": "勧誘",
+    "desc": "倒した敵は勝利の後に捕らえられ、のちにプレイヤーの側で戦います。勧誘リストで待っている間、それぞれのルールに従って暮らします。"
+   },
+   "ko": {
+    "name": "영입",
+    "desc": "쓰러뜨린 적은 승리 후 포획할 수 있고, 나중에 플레이어 편에서 싸웁니다. 영입자 명단에서 기다리는 동안 저들만의 규칙으로 삽니다."
+   },
+   "vi": {
+    "name": "Chiêu mộ",
+    "desc": "Kẻ địch bị đánh bại có thể bị bắt sau chiến thắng và sau đó chiến đấu cho phía người chơi; khi chờ trong danh sách tuyển mộ, chúng sống theo quy tắc riêng."
+   }
   },
   {
    "id": "resource_atlas",
-   "name": "Resource Atlas",
    "version": "0.1.0",
+   "name": "Resource Atlas",
    "desc": "Maps which mod uses whose resources and whether every link is backed by depends — catching undeclared dependencies and duplicate providers no depends order can settle.",
    "cat": [
     "tools",
@@ -761,12 +2090,40 @@
    "deps": [
     "validator"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Resource Atlas",
+    "desc": "Maps which mod uses whose resources and whether every link is backed by depends — catching undeclared dependencies and duplicate providers no depends order can settle."
+   },
+   "ru": {
+    "name": "Карта ресурсов",
+    "desc": "Показывает, какой мод чьи ресурсы использует и подкреплена ли каждая связь записью в depends, — находит необъявленные зависимости и дублирующихся поставщиков, конфликт которых не решит никакой порядок depends."
+   },
+   "es": {
+    "name": "Atlas de recursos",
+    "desc": "Muestra qué mod usa los recursos de cuál y si cada enlace está respaldado por depends: detecta dependencias no declaradas y proveedores duplicados que ningún orden de depends puede decidir."
+   },
+   "zh": {
+    "name": "资源图谱",
+    "desc": "描绘哪个模组在用谁的资源，以及每条关联是否都有 depends 支撑——它会抓出未声明的依赖，以及任何 depends 顺序都定不出胜负的重复提供者。"
+   },
+   "ja": {
+    "name": "リソースアトラス",
+    "desc": "どの MOD がどの MOD のリソースを使っているか、そして各リンクが depends で裏付けられているかを地図にします。未宣言の依存や、どんな depends の順序でも決着のつかない重複した提供元を見つけます。"
+   },
+   "ko": {
+    "name": "리소스 아틀라스",
+    "desc": "어떤 모드가 누구의 리소스를 쓰는지, 그리고 각 연결이 depends로 뒷받침되는지 지도로 보여 줍니다. 선언되지 않은 의존성과 어떤 depends 순서로도 갈림길이 정해지지 않는 중복 제공자를 잡아 냅니다."
+   },
+   "vi": {
+    "name": "Bản đồ tài nguyên",
+    "desc": "Vẽ ra mod nào dùng tài nguyên của mod nào và mỗi liên kết có được depends bảo trợ hay không — bắt các phụ thuộc chưa khai báo và các bên cung cấp trùng nhau mà thứ tự depends nào cũng không phân thắng bại được."
+   }
   },
   {
    "id": "rpg",
-   "name": "RPG World",
    "version": "0.1.0",
+   "name": "RPG World",
    "desc": "A walkable tile world with keyboard and optional cardinal click movement, interactions and map scenes. Battles and encounters are supplied by an optional integration.",
    "cat": [
     "gameplay"
@@ -779,12 +2136,40 @@
     "characters_base",
     "tile_render_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "RPG World",
+    "desc": "A walkable tile world in the spirit of RPG Maker: grid movement with WASD, events on E/F, teleports, random encounters; a map is an ordinary scene of the game."
+   },
+   "ru": {
+    "name": "RPG-мир",
+    "desc": "Мир из тайлов, по которому можно ходить, в духе RPG Maker: перемещение по клеткам на WASD, события по E/F, телепорты, случайные встречи; карта — обычная сцена игры."
+   },
+   "es": {
+    "name": "Mundo RPG",
+    "desc": "Un mundo de tiles que se recorre a pie, al estilo de RPG Maker: movimiento por cuadrícula con WASD, eventos con E/F, teletransportes, encuentros aleatorios; un mapa es una escena cualquiera del juego."
+   },
+   "zh": {
+    "name": "RPG 世界",
+    "desc": "RPG Maker 风格、可以行走的图块世界：WASD 网格移动，E/F 触发事件，传送，随机遇敌；地图就是游戏的普通场景。"
+   },
+   "ja": {
+    "name": "RPG ワールド",
+    "desc": "RPG Maker 風の、歩き回れるタイルワールド：WASD によるマス目移動、E/F のイベント、テレポート、ランダムエンカウント。マップはゲームの普通のシーンです。"
+   },
+   "ko": {
+    "name": "RPG 월드",
+    "desc": "RPG Maker 스타일의 걸어 다닐 수 있는 타일 월드: WASD 격자 이동, E/F 이벤트, 텔레포트, 랜덤 인카운터. 맵은 게임의 평범한 씬입니다."
+   },
+   "vi": {
+    "name": "Thế giới RPG",
+    "desc": "Thế giới ô đi lại được theo phong cách RPG Maker: di chuyển theo lưới bằng WASD, sự kiện bằng E/F, dịch chuyển, chạm trán ngẫu nhiên; bản đồ là một cảnh bình thường của trò chơi."
+   }
   },
   {
    "id": "rpg_editor",
-   "name": "RPG Map Editor",
    "version": "0.1.0",
+   "name": "RPG Map Editor",
    "desc": "RPG map editor for model v2 (plan 12.4): a palette by shape, the map in the game's own top-down and isometric projections, placements (own and foreign, as patches), strokes, collision, spawn, teleport links, undo and a byte-stable save; encounters when rpg__battles is mounted.",
    "cat": [
     "tools",
@@ -799,12 +2184,40 @@
     "ui_base",
     "scenario_tools_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "RPG Map Editor",
+    "desc": "Edits RPG maps of the rpg engine while the game runs: a palette by shape, the map in both projections, placements (another mod's ones as patches), collision, spawn, teleport links and encounters. A save updates the world at once."
+   },
+   "ru": {
+    "name": "Редактор RPG-карт",
+    "desc": "Правит RPG-карты движка rpg во время игры: палитра по форме, карта в двух проекциях, расстановки (чужие — патчами), коллизии, точка появления, связи телепортов и встречи. Сохранение сразу обновляет мир."
+   },
+   "es": {
+    "name": "Editor de mapas RPG",
+    "desc": "Edita los mapas RPG del motor rpg mientras el juego corre: paleta por forma, el mapa en ambas proyecciones, colocaciones (las de otros mods como parches), colisiones, punto de aparición, enlaces de teletransporte y encuentros. Guardar actualiza el mundo al instante."
+   },
+   "zh": {
+    "name": "RPG 地图编辑器",
+    "desc": "在游戏运行时编辑 rpg 引擎的 RPG 地图：按形状分类的调色板、两种投影下的地图、摆放物（他人的以补丁形式）、碰撞、出生点、传送链接和遭遇。保存后世界立即更新。"
+   },
+   "ja": {
+    "name": "RPGマップエディター",
+    "desc": "ゲーム実行中に rpg エンジンの RPG マップを編集します。形状ごとのパレット、2 つの投影での表示、配置（他の MOD のものはパッチとして）、衝突、出現地点、テレポートのリンク、エンカウント。保存するとすぐにワールドに反映されます。"
+   },
+   "ko": {
+    "name": "RPG 맵 에디터",
+    "desc": "게임이 실행 중일 때 rpg 엔진의 RPG 맵을 편집합니다. 모양별 팔레트, 두 투영의 맵, 배치(다른 모드의 것은 패치로), 충돌, 시작 지점, 텔레포트 연결, 조우. 저장하면 월드가 바로 갱신됩니다."
+   },
+   "vi": {
+    "name": "Trình sửa bản đồ RPG",
+    "desc": "Sửa bản đồ RPG của engine rpg khi game đang chạy: bảng đối tượng theo hình dạng, bản đồ ở hai phép chiếu, vị trí đặt (của mod khác dưới dạng bản vá), va chạm, điểm xuất hiện, liên kết dịch chuyển và trận gặp. Lưu xong thế giới cập nhật ngay."
+   }
   },
   {
    "id": "rpg_object_editor",
-   "name": "RPG Object Editor",
    "version": "0.1.0",
+   "name": "RPG Object Editor",
    "desc": "Edits RPG objects (model v2) while the game runs: surfaces, segments, sprites and actors in a form by shape, their pictures, footprint, anchor, interaction and extends, with a preview in the top-down and the isometric projection drawn by the game's own renderer. A foreign object is edited as a patch in the own mod; the source stays untouched.",
    "cat": [
     "tools",
@@ -817,12 +2230,40 @@
     "tile_topdown_base",
     "tile_isometric_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "RPG Object Editor",
+    "desc": "Edits RPG objects (surfaces, walls, props, characters) while the game runs: a form by shape, picture, footprint, anchor, interaction and inheritance. A preview top-down and isometric, drawn by the game itself. A foreign object is edited as a patch in your own mod."
+   },
+   "ru": {
+    "name": "Редактор объектов RPG",
+    "desc": "Правит объекты RPG (поверхности, стены, предметы, персонажи) во время игры: форма по виду объекта, картинка, клетки, точка, взаимодействие и наследование. Предпросмотр сверху и в изометрии — рисует сама игра. Чужой объект правится патчем в свой мод."
+   },
+   "es": {
+    "name": "Editor de objetos RPG",
+    "desc": "Edita objetos RPG (superficies, muros, objetos, personajes) mientras corre el juego: formulario según la forma, imagen, celdas, ancla, interacción y herencia. Vista previa cenital e isométrica, dibujada por el propio juego. Un objeto ajeno se edita como parche en tu mod."
+   },
+   "zh": {
+    "name": "RPG 对象编辑器",
+    "desc": "运行中编辑 RPG 对象（地面、墙、道具、角色）：按形状显示表单、图片、占地格、锚点、交互与继承。俯视与等距预览由游戏本身绘制。其他模组的对象以补丁形式写入你自己的模组。"
+   },
+   "ja": {
+    "name": "RPGオブジェクトエディタ",
+    "desc": "RPGオブジェクト（地表、壁、小物、キャラクター）をゲーム実行中に編集します。形状ごとのフォーム、画像、占有マス、基準点、インタラクト、継承。上面図とアイソメトリックのプレビューはゲーム自身が描きます。他の MOD のオブジェクトは自分の MOD へのパッチとして編集します。"
+   },
+   "ko": {
+    "name": "RPG 오브젝트 편집기",
+    "desc": "RPG 오브젝트(바닥, 벽, 소품, 캐릭터)를 게임 실행 중에 편집합니다. 모양별 양식, 그림, 칸, 기준점, 상호작용, 상속. 위에서 본 그림과 등각 그림 미리보기는 게임이 직접 그립니다. 다른 모드의 오브젝트는 내 모드의 패치로 편집합니다."
+   },
+   "vi": {
+    "name": "Trình sửa đối tượng RPG",
+    "desc": "Sửa đối tượng RPG (bề mặt, tường, vật phẩm, nhân vật) khi game đang chạy: biểu mẫu theo hình dạng, hình ảnh, ô chiếm, điểm neo, tương tác và kế thừa. Xem trước từ trên xuống và isometric do chính game vẽ. Đối tượng của mod khác được sửa dưới dạng bản vá trong mod của bạn."
+   }
   },
   {
    "id": "rpg_plus_game",
-   "name": "RPG Plus",
    "version": "0.1.0",
+   "name": "RPG Plus",
    "desc": "A complete small RPG: a prologue that picks the class, a village and forest mystery, crafting, trade, a desert and turn-based battles — data and scenarios only.",
    "cat": [
     "story"
@@ -843,12 +2284,40 @@
     "turn_battle_base",
     "music_pack"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "RPG Plus",
+    "desc": "A complete small RPG: a prologue that picks the class, a village and forest mystery, crafting, trade, a desert and turn-based battles — data and scenarios only."
+   },
+   "ru": {
+    "name": "RPG Plus",
+    "desc": "Полная маленькая RPG: пролог с выбором класса, тайна деревни и леса, крафт, торговля, пустыня и пошаговые бои — только данные и сценарии."
+   },
+   "es": {
+    "name": "RPG Plus",
+    "desc": "Un RPG pequeño y completo: un prólogo que elige la clase, el misterio de la aldea y el bosque, crafteo, comercio, un desierto y combates por turnos. Solo datos y escenarios."
+   },
+   "zh": {
+    "name": "RPG Plus",
+    "desc": "一款完整的小型 RPG：选择职业的序章、村庄与森林之谜、制作、交易、沙漠和回合制战斗——只有数据和剧本。"
+   },
+   "ja": {
+    "name": "RPG Plus",
+    "desc": "完成された小さな RPG:クラスを選ぶプロローグ、村と森の謎、クラフト、交易、砂漠、ターン制バトル。データとシナリオのみ。"
+   },
+   "ko": {
+    "name": "RPG Plus",
+    "desc": "완성된 소규모 RPG: 클래스를 고르는 프롤로그, 마을과 숲의 미스터리, 제작, 거래, 사막, 턴제 전투. 데이터와 시나리오만 있습니다."
+   },
+   "vi": {
+    "name": "RPG Plus",
+    "desc": "Một RPG nhỏ nhưng trọn vẹn: phần mở đầu chọn class, bí ẩn của làng và khu rừng, chế tạo, mua bán, hoang mạc và chiến đấu theo lượt — chỉ dữ liệu và kịch bản."
+   }
   },
   {
    "id": "scenario_editor",
-   "name": "Scenario Editor",
    "version": "0.1.0",
+   "name": "Scenario Editor",
    "desc": "Edit scenario text and transition graphs, then play-test inside the current game.",
    "cat": [
     "tools",
@@ -860,12 +2329,40 @@
     "dialog_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Scenario Editor",
+    "desc": "Scenario Editor"
+   },
+   "ru": {
+    "name": "Редактор сценариев",
+    "desc": "Редактор сценариев"
+   },
+   "es": {
+    "name": "Editor de escenarios",
+    "desc": "Editor de escenarios"
+   },
+   "zh": {
+    "name": "剧本编辑器",
+    "desc": "剧本编辑器"
+   },
+   "ja": {
+    "name": "シナリオエディター",
+    "desc": "シナリオエディター"
+   },
+   "ko": {
+    "name": "시나리오 에디터",
+    "desc": "시나리오 에디터"
+   },
+   "vi": {
+    "name": "Trình sửa kịch bản",
+    "desc": "Trình sửa kịch bản"
+   }
   },
   {
    "id": "scenario_studio",
-   "name": "Scenario Studio",
    "version": "0.1.0",
+   "name": "Scenario Studio",
    "desc": "A dock beside the running game that pauses, steps and edits the playing scenario: breakpoints, restarts with state rollback, live edits into a mod or a per-game layer.",
    "cat": [
     "tools",
@@ -876,12 +2373,40 @@
     "dialog_base",
     "scenario_tools_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Scenario Studio",
+    "desc": "A dock beside the running game that pauses, steps and edits the playing scenario: breakpoints, restarts with state rollback, live edits into a mod or a per-game layer."
+   },
+   "ru": {
+    "name": "Студия сценариев",
+    "desc": "Панель рядом с запущенной игрой, которая ставит играющий сценарий на паузу, делает шаги и правит его на ходу: точки останова, перезапуск с откатом состояния, правки прямо в мод или в слой конкретной игры."
+   },
+   "es": {
+    "name": "Estudio de escenarios",
+    "desc": "Un panel junto al juego en marcha que pausa, avanza paso a paso y edita el escenario en reproducción: puntos de ruptura, reinicios revirtiendo el estado y ediciones en vivo en un mod o en la capa propia de cada juego."
+   },
+   "zh": {
+    "name": "剧本工作室",
+    "desc": "停靠在运行中游戏旁边的面板：暂停、单步并编辑正在播放的剧本，支持断点、带状态回滚的重启，以及写入模组或游戏专属层的实时修改。"
+   },
+   "ja": {
+    "name": "シナリオスタジオ",
+    "desc": "実行中のゲームの脇に開くドック。再生中のシナリオを一時停止・ステップ実行・その場で編集します: ブレークポイント、状態を巻き戻しての再開始、MOD やゲームごとのレイヤーへのライブ編集。"
+   },
+   "ko": {
+    "name": "시나리오 스튜디오",
+    "desc": "실행 중인 게임 옆에 열리는 도크. 재생 중인 시나리오를 일시 정지하고 한 단계씩 진행하며 그 자리에서 편집합니다: 중단점, 상태를 되돌리는 다시 시작, 모드나 게임별 레이어에 바로 반영하는 편집."
+   },
+   "vi": {
+    "name": "Xưởng kịch bản",
+    "desc": "Bảng gắn bên cạnh trò chơi đang chạy, cho tạm dừng, đi từng bước và chỉnh sửa kịch bản đang chơi: điểm ngắt, khởi động lại với hoàn tác trạng thái, chỉnh sửa trực tiếp vào mod hoặc lớp riêng của từng game."
+   }
   },
   {
    "id": "scenario_tools_base",
-   "name": "Scenario Authoring Base",
    "version": "0.1.0",
+   "name": "Scenario Authoring Base",
    "desc": "Shared scenario file access, syntax and graph models for authoring tools. No tool windows.",
    "cat": [
     "engine",
@@ -891,12 +2416,40 @@
     "tools_base",
     "dialog_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Scenario Authoring Base",
+    "desc": "Shared scenario file access, syntax and graph models for authoring tools. No tool windows."
+   },
+   "ru": {
+    "name": "База сценарных инструментов",
+    "desc": "Общее чтение сценариев, синтаксис и модели графа. Без окон редакторов."
+   },
+   "es": {
+    "name": "Base de herramientas de escenarios",
+    "desc": "Archivos, sintaxis y modelos de grafos compartidos para escenarios. Sin ventanas."
+   },
+   "zh": {
+    "name": "剧本工具基础",
+    "desc": "共用的剧本文件、语法和图模型，不添加编辑器窗口。"
+   },
+   "ja": {
+    "name": "シナリオツール基盤",
+    "desc": "シナリオファイル、構文、グラフモデルの共通基盤。ウィンドウはありません。"
+   },
+   "ko": {
+    "name": "시나리오 도구 기반",
+    "desc": "시나리오 파일, 구문 및 그래프 모델의 공용 기반. 도구 창은 없습니다."
+   },
+   "vi": {
+    "name": "Nền tảng công cụ kịch bản",
+    "desc": "Tệp kịch bản, cú pháp và mô hình đồ thị dùng chung. Không có cửa sổ riêng."
+   }
   },
   {
    "id": "scene_builder",
-   "name": "Godot Scene Builder",
    "version": "0.1.0",
+   "name": "Godot Scene Builder",
    "desc": "Inspect and edit Godot scene nodes and their properties with a live preview.",
    "cat": [
     "tools",
@@ -906,12 +2459,40 @@
     "tools_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Scene Builder",
+    "desc": "Scene Builder"
+   },
+   "ru": {
+    "name": "Конструктор сцен",
+    "desc": "Конструктор сцен"
+   },
+   "es": {
+    "name": "Constructor de escenas",
+    "desc": "Constructor de escenas"
+   },
+   "zh": {
+    "name": "场景构建器",
+    "desc": "场景构建器"
+   },
+   "ja": {
+    "name": "シーンビルダー",
+    "desc": "シーンビルダー"
+   },
+   "ko": {
+    "name": "장면 빌더",
+    "desc": "장면 빌더"
+   },
+   "vi": {
+    "name": "Trình dựng cảnh",
+    "desc": "Trình dựng cảnh"
+   }
   },
   {
    "id": "scene_editor",
-   "name": "Scene Editor",
    "version": "0.1.0",
+   "name": "Scene Editor",
    "desc": "Create and edit logical scenes, backgrounds, ambient sound and scenario bindings.",
    "cat": [
     "tools",
@@ -923,12 +2504,40 @@
     "dialog_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Scene editor",
+    "desc": "Scene editor"
+   },
+   "ru": {
+    "name": "Редактор сцен",
+    "desc": "Редактор сцен"
+   },
+   "es": {
+    "name": "Editor de escenas",
+    "desc": "Editor de escenas"
+   },
+   "zh": {
+    "name": "场景编辑器",
+    "desc": "场景编辑器"
+   },
+   "ja": {
+    "name": "シーンエディター",
+    "desc": "シーンエディター"
+   },
+   "ko": {
+    "name": "장면 에디터",
+    "desc": "장면 에디터"
+   },
+   "vi": {
+    "name": "Trình sửa cảnh",
+    "desc": "Trình sửa cảnh"
+   }
   },
   {
    "id": "schema_base",
-   "name": "Schemas",
    "version": "0.1.0",
+   "name": "Schemas",
    "desc": "Lets every mod describe its scenario actions, DSL commands and data fields as data; the tools build forms, pickers and checks from these descriptions.",
    "cat": [
     "engine",
@@ -937,12 +2546,40 @@
    "deps": [
     "expressions_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Schemas",
+    "desc": "Lets every mod describe its scenario actions, DSL commands and data fields as data; the tools build forms, pickers and checks from these descriptions."
+   },
+   "ru": {
+    "name": "Схемы",
+    "desc": "Позволяет каждому моду описывать в виде данных свои сценарные действия, команды DSL и поля данных; инструменты строят из этих описаний формы, списки выбора и проверки."
+   },
+   "es": {
+    "name": "Esquemas",
+    "desc": "Permite a cada mod describir como datos sus acciones de escenario, comandos DSL y campos de datos; las herramientas construyen a partir de estas descripciones formularios, selectores y comprobaciones."
+   },
+   "zh": {
+    "name": "模式",
+    "desc": "让每个模组以数据的形式描述自己的剧本动作、DSL 命令和数据字段；各工具依据这些描述构建表单、选择器和校验。"
+   },
+   "ja": {
+    "name": "スキーマ",
+    "desc": "どの MOD も自分のシナリオ行動、DSL コマンド、データフィールドをデータとして記述できます。ツールはこの記述からフォーム、ピッカー、検査を組み立てます。"
+   },
+   "ko": {
+    "name": "스키마",
+    "desc": "모든 모드가 자신의 시나리오 행동, DSL 명령, 데이터 필드를 데이터로 기술할 수 있게 합니다. 도구는 이 기술에서 양식, 선택기, 검사를 만듭니다."
+   },
+   "vi": {
+    "name": "Lược đồ",
+    "desc": "Cho phép mọi mod mô tả hành động kịch bản, lệnh DSL và trường dữ liệu của mình dưới dạng dữ liệu; các công cụ dựng biểu mẫu, bộ chọn và phép kiểm tra từ những mô tả này."
+   }
   },
   {
    "id": "schema_tools",
-   "name": "Schema Tools",
    "version": "0.1.0",
+   "name": "Schema Tools",
    "desc": "The Data Editor window and the command palette: edit any described entity in a form and assemble checked scenario lines from the mods' schemas.",
    "cat": [
     "tools",
@@ -953,12 +2590,40 @@
     "ui_base",
     "schema_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Schema Tools",
+    "desc": "The Data Editor window and the command palette: edit any described entity in a form and assemble checked scenario lines from the mods' schemas."
+   },
+   "ru": {
+    "name": "Инструменты схем",
+    "desc": "Окно «Редактор данных» и палитра команд: правьте формами любую описанную сущность и собирайте проверенные строки сценария по схемам модов."
+   },
+   "es": {
+    "name": "Herramientas de esquemas",
+    "desc": "La ventana Editor de datos y la paleta de comandos: edita con formularios cualquier entidad descrita y arma líneas de escenario comprobadas a partir de los esquemas de los mods."
+   },
+   "zh": {
+    "name": "模式工具",
+    "desc": "「数据编辑器」窗口和命令面板：用表单编辑任何已描述的实体，并按各模组的模式拼出经过校验的剧本行。"
+   },
+   "ja": {
+    "name": "スキーマツール",
+    "desc": "「データエディター」ウィンドウとコマンドパレット: 記述されたエンティティをフォームで編集し、各 MOD のスキーマから検査済みのシナリオ行を組み立てます。"
+   },
+   "ko": {
+    "name": "스키마 도구",
+    "desc": "'데이터 에디터' 창과 명령 팔레트: 설명된 엔티티를 양식으로 편집하고, 모드들의 스키마로 검사된 시나리오 줄을 만듭니다."
+   },
+   "vi": {
+    "name": "Công cụ lược đồ",
+    "desc": "Cửa sổ Trình sửa dữ liệu và bảng lệnh: sửa mọi thực thể đã mô tả bằng biểu mẫu và dựng các dòng kịch bản đã kiểm tra từ lược đồ của các mod."
+   }
   },
   {
    "id": "shell2d_base",
-   "name": "2D Shell",
    "version": "0.1.0",
+   "name": "2D Shell",
    "desc": "The frame every 2D game is drawn in: the background view box, the toolbar, panel slots and notifications that content mods fill.",
    "cat": [
     "engine",
@@ -968,12 +2633,40 @@
     "time_base",
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "2D Shell",
+    "desc": "The frame every 2D game is drawn in: the background view box, the toolbar, panel slots and notifications that content mods fill."
+   },
+   "ru": {
+    "name": "2D-оболочка",
+    "desc": "Каркас, в котором рисуется каждая 2D-игра: блок просмотра фона, панель инструментов, слоты панелей и уведомления, которые заполняют контентные моды."
+   },
+   "es": {
+    "name": "Carcasa 2D",
+    "desc": "El marco donde se dibuja cualquier juego 2D: el visor de fondos, la barra de herramientas, los slots para paneles y las notificaciones que rellenan los mods de contenido."
+   },
+   "zh": {
+    "name": "2D 外壳",
+    "desc": "每一款 2D 游戏都在其中绘制的框架：背景视口、工具栏、面板槽位和通知，由内容模组填充。"
+   },
+   "ja": {
+    "name": "2D シェル",
+    "desc": "あらゆる 2D ゲームが描かれる土台:背景ビューボックス、ツールバー、パネルスロット、通知。コンテンツ MOD がここに中身を重ねます。"
+   },
+   "ko": {
+    "name": "2D 셸",
+    "desc": "모든 2D 게임이 그려지는 틀: 배경 뷰 박스, 툴바, 패널 슬롯, 알림. 콘텐츠 모드가 여기를 채웁니다."
+   },
+   "vi": {
+    "name": "Vỏ 2D",
+    "desc": "Khung nơi mọi game 2D được vẽ lên: khung xem nền, thanh công cụ, các khe bảng điều khiển và thông báo — mod nội dung sẽ lấp đầy chúng."
+   }
   },
   {
    "id": "skills_base",
-   "name": "Skills Engine",
    "version": "0.1.0",
+   "name": "Skills Engine",
    "desc": "The player's collection of skill cards: skills that open possibilities in other mechanics, grant battle action cards and add up into the collection effect.",
    "cat": [
     "engine",
@@ -982,12 +2675,40 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Skills Engine",
+    "desc": "The player's collection of skill cards: skills that open possibilities in other mechanics, grant battle action cards and add up into the collection effect."
+   },
+   "ru": {
+    "name": "Движок умений",
+    "desc": "Коллекция карточек умений игрока: умения открывают новые возможности в других механиках, выдают боевые карточки действий и складываются в эффект коллекции."
+   },
+   "es": {
+    "name": "Motor de habilidades",
+    "desc": "La colección de cartas de habilidad del jugador: habilidades que abren posibilidades en otras mecánicas, conceden cartas de acción de combate y se suman en el efecto de colección."
+   },
+   "zh": {
+    "name": "技能引擎",
+    "desc": "玩家的技能卡收藏：技能可以开启其他机制中的可能性、授予战斗行动卡，并汇入收藏效果。"
+   },
+   "ja": {
+    "name": "スキルエンジン",
+    "desc": "プレイヤーのスキルカードコレクション: 他のメカニクスの可能性を開き、戦闘用アクションカードを付与し、コレクション効果に積み上がるスキル。"
+   },
+   "ko": {
+    "name": "스킬 엔진",
+    "desc": "플레이어의 스킬 카드 컬렉션: 다른 메커니즘의 가능성을 열어 주고, 전투 액션 카드를 부여하며, 컬렉션 효과에 합산되는 스킬."
+   },
+   "vi": {
+    "name": "Engine kỹ năng",
+    "desc": "Bộ sưu tập thẻ kỹ năng của người chơi: kỹ năng mở ra khả năng trong các cơ chế khác, cấp thẻ hành động chiến đấu và cộng dồn thành hiệu ứng bộ sưu tập."
+   }
   },
   {
    "id": "stat_checks",
-   "name": "Stat Checks",
    "version": "0.1.0",
+   "name": "Stat Checks",
    "desc": "One scenario command, check: roll a character's stat plus dice against a difficulty and branch the story on success or failure.",
    "cat": [
     "gameplay"
@@ -996,12 +2717,40 @@
     "stats_base",
     "dialog_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Stat Checks",
+    "desc": "One scenario command, check: roll a character's stat plus dice against a difficulty and branch the story on success or failure."
+   },
+   "ru": {
+    "name": "Проверки характеристик",
+    "desc": "Одна команда сценария, check: бросает стат персонажа плюс кубики против сложности и ветвит историю на успехе или провале."
+   },
+   "es": {
+    "name": "Tiradas de característica",
+    "desc": "Un comando de escenario, check: tira la estadística de un personaje más dados contra una dificultad y ramifica la historia según salga bien o mal."
+   },
+   "zh": {
+    "name": "属性检定",
+    "desc": "一条剧本命令 check：掷角色属性加骰子对抗难度，让故事按成功或失败分支。"
+   },
+   "ja": {
+    "name": "能力値判定",
+    "desc": "シナリオコマンドをひとつ、check。キャラクターのステータスにダイスを足して難易度と比べ、成功か失敗かで物語を分岐させます。"
+   },
+   "ko": {
+    "name": "능력치 판정",
+    "desc": "시나리오 명령 하나, check: 캐릭터의 능력치에 주사위를 더해 난이도와 겨루고, 성공이나 실패에 따라 이야기를 나눕니다."
+   },
+   "vi": {
+    "name": "Kiểm tra chỉ số",
+    "desc": "Một lệnh kịch bản, check: tung chỉ số của nhân vật cộng xúc xắc so với độ khó và rẽ nhánh câu chuyện theo thành bại."
+   }
   },
   {
    "id": "stats_base",
-   "name": "Stats Engine",
    "version": "0.1.0",
+   "name": "Stats Engine",
    "desc": "A stats engine for any genre: stats, archetypes and traits as data, formulas for derived numbers, character sheets, levels and pools — handed to battles unchanged.",
    "cat": [
     "engine",
@@ -1013,51 +2762,40 @@
     "ui_base",
     "expressions_base"
    ],
-   "test": false
-  },
-  {
-   "id": "test_defaults_and_patches",
-   "name": "Test Defaults and Patches",
-   "version": "0.1.0",
-   "desc": "A test fixture, not content: property patches the property_patches test loads to check how patches of other mods' characters and items merge. Never part of a game.",
-   "cat": [
-    "other"
-   ],
-   "deps": [
-    "cthangover_game",
-    "cthangover_murakami",
-    "cooking",
-    "characters_base",
-    "items_base"
-   ],
-   "test": true
-  },
-  {
-   "id": "test_execution",
-   "name": "Execution fixture",
-   "version": "0.1.0",
-   "desc": "Inert process isolation fixture; only its explicitly activated suite exercises test outputs.",
-   "cat": [
-    "other"
-   ],
-   "deps": [],
-   "test": true
-  },
-  {
-   "id": "test_integrations",
-   "name": "Test Integrations",
-   "version": "0.1.0",
-   "desc": "A test fixture, not content: hosts the integration 'probe' that joins a mod set only together with quests_base, so the tests can check both the boot and the in-process mounting gate. Never part of a game.",
-   "cat": [
-    "other"
-   ],
-   "deps": [],
-   "test": true
+   "test": false,
+   "en": {
+    "name": "Stats Engine",
+    "desc": "A stats engine for any genre: stats, archetypes and traits as data, formulas for derived numbers, character sheets, levels and pools — handed to battles unchanged."
+   },
+   "ru": {
+    "name": "Движок статов",
+    "desc": "Движок статов для любого жанра: статы, архетипы и черты как данные, формулы для производных чисел, листы персонажей, уровни и расходуемые запасы — в бой они уходят без изменений."
+   },
+   "es": {
+    "name": "Motor de estadísticas",
+    "desc": "Un motor de estadísticas para cualquier género: estadísticas, arquetipos y rasgos como datos, fórmulas para los números derivados, hojas de personaje, niveles y reservas — se entregan a los combates sin cambios."
+   },
+   "zh": {
+    "name": "属性引擎",
+    "desc": "适用于任何类型的属性引擎：属性、原型与特性皆为数据，派生数值的公式，角色面板、等级与消耗型属性——原样交给战斗。"
+   },
+   "ja": {
+    "name": "ステータスエンジン",
+    "desc": "どのジャンルにも使えるステータスエンジン。ステータス・アーキタイプ・特性をデータとして扱い、派生数値の式、キャラクターシート、レベル、プールを——そのままバトルへ渡します。"
+   },
+   "ko": {
+    "name": "스탯 엔진",
+    "desc": "어떤 장르에도 쓰는 능력치 엔진: 능력치, 원형, 특성을 데이터로, 파생 수치의 공식, 캐릭터 시트, 레벨, 소모형 수치 — 전투로 그대로 넘겨 줍니다."
+   },
+   "vi": {
+    "name": "Engine chỉ số",
+    "desc": "Bộ máy chỉ số cho mọi thể loại: chỉ số, nguyên mẫu và đặc tính là dữ liệu, công thức cho các con số phái sinh, bảng nhân vật, cấp và chỉ số tiêu hao — được trao cho chiến đấu nguyên vẹn."
+   }
   },
   {
    "id": "tile_isometric_base",
-   "name": "Isometric Tiles",
    "version": "0.1.0",
+   "name": "Isometric Tiles",
    "desc": "Draws tile maps at an angle, a grid of 2:1 diamonds, so buildings and trees stand up out of the ground. One of the two views of Tile Rendering.",
    "cat": [
     "visual",
@@ -1066,12 +2804,40 @@
    "deps": [
     "tile_render_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Isometric Tiles",
+    "desc": "Draws tile maps at an angle, a grid of 2:1 diamonds, so buildings and trees stand up out of the ground. One of the two views of Tile Rendering."
+   },
+   "ru": {
+    "name": "Изометрические тайлы",
+    "desc": "Рисует тайловые карты под углом, сеткой ромбов 2:1, так что дома и деревья поднимаются из земли. Один из двух видов Tile Rendering."
+   },
+   "es": {
+    "name": "Casillas isométricas",
+    "desc": "Dibuja los mapas de tiles en ángulo, como una cuadrícula de rombos 2:1, de modo que los edificios y los árboles se levantan del suelo. Una de las dos vistas de Tile Rendering."
+   },
+   "zh": {
+    "name": "等距图块",
+    "desc": "以一定角度绘制图块地图，呈 2:1 的菱形网格，让建筑和树木从地面里立起来。Tile Rendering 的两种视图之一。"
+   },
+   "ja": {
+    "name": "アイソメトリックタイル",
+    "desc": "タイルマップを 2:1 のひし形の格子で斜めから描き、建物や木を地面から立ち上がらせます。Tile Rendering の 2 つのビューの 1 つです。"
+   },
+   "ko": {
+    "name": "아이소메트릭 타일",
+    "desc": "타일 맵을 2:1 마름모 격자로 비스듬히 그려서 건물과 나무가 땅에서 솟아 보이게 합니다. Tile Rendering의 두 보기 중 하나입니다."
+   },
+   "vi": {
+    "name": "Ô đẳng cự",
+    "desc": "Vẽ các bản đồ ô ở một góc nghiêng, thành lưới hình thoi 2:1, khiến nhà cửa và cây cối đứng dậy khỏi mặt đất. Một trong hai chế độ xem của Tile Rendering."
+   }
   },
   {
    "id": "tile_render_base",
-   "name": "Tile Rendering",
    "version": "0.1.0",
+   "name": "Tile Rendering",
    "desc": "The shared engine behind tile maps: turns a prepared map description into a picture; the viewing angle is a small renderer mod on top.",
    "cat": [
     "visual",
@@ -1081,12 +2847,40 @@
     "ui_base",
     "effects_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Tile Rendering",
+    "desc": "The shared engine behind tile maps: turns a prepared map description into a picture; the viewing angle is a small renderer mod on top."
+   },
+   "ru": {
+    "name": "Отрисовка тайлов",
+    "desc": "Общий движок тайловых карт: превращает подготовленное описание карты в картинку, а угол обзора выбирает небольшой мод-рендерер поверх."
+   },
+   "es": {
+    "name": "Renderizado de casillas",
+    "desc": "El motor común detrás de los mapas de tiles: convierte la descripción preparada de un mapa en una imagen; el ángulo de visión lo elige un pequeño mod de renderizado por encima."
+   },
+   "zh": {
+    "name": "图块渲染",
+    "desc": "图块地图背后的共享引擎：把准备好的地图描述变成画面；观看角度由其上的一个小型渲染器模组决定。"
+   },
+   "ja": {
+    "name": "タイル描画",
+    "desc": "タイルマップの背後にある共通エンジン。用意されたマップの記述を絵に変えます。見る角度は、その上の小さなレンダラー Mod が決めます。"
+   },
+   "ko": {
+    "name": "타일 렌더링",
+    "desc": "타일 맵 뒤의 공유 엔진: 준비된 맵 묘사를 그림으로 바꿉니다. 보는 각도는 그 위의 작은 렌더러 모드가 정합니다."
+   },
+   "vi": {
+    "name": "Hiển thị ô",
+    "desc": "Nền tảng chung đằng sau bản đồ ô: biến bản mô tả bản đồ đã chuẩn bị thành hình ảnh; góc nhìn do một mod kết xuất nhỏ nằm phía trên quyết định."
+   }
   },
   {
    "id": "tile_topdown_base",
-   "name": "Top-down Tiles",
    "version": "0.1.0",
+   "name": "Top-down Tiles",
    "desc": "Draws tile maps straight from above, on a square grid, in the style of classic 2D RPGs. One of the two views of Tile Rendering; RPG Plus uses it.",
    "cat": [
     "visual",
@@ -1095,12 +2889,40 @@
    "deps": [
     "tile_render_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Top-down Tiles",
+    "desc": "Draws tile maps straight from above, on a square grid, in the style of classic 2D RPGs. One of the two views of Tile Rendering; RPG Plus uses it."
+   },
+   "ru": {
+    "name": "Тайлы: вид сверху",
+    "desc": "Рисует тайловые карты строго сверху, на квадратной сетке, в духе классических двухмерных RPG. Один из двух видов Tile Rendering; его использует RPG Plus."
+   },
+   "es": {
+    "name": "Vista superior de casillas",
+    "desc": "Dibuja los mapas de tiles directamente desde arriba, sobre una cuadrícula cuadrada, al estilo de los RPG clásicos en 2D. Una de las dos vistas de Tile Rendering; la usa RPG Plus."
+   },
+   "zh": {
+    "name": "俯视图块",
+    "desc": "以经典 2D RPG 的风格，在方格网格上从正上方绘制图块地图。Tile Rendering 的两种视图之一；RPG Plus 使用的就是它。"
+   },
+   "ja": {
+    "name": "見下ろしタイル",
+    "desc": "クラシックな 2D RPG のスタイルで、正方形のグリッドに沿ってタイルマップを真上から描きます。Tile Rendering の 2 つのビューの 1 つで、RPG Plus が使います。"
+   },
+   "ko": {
+    "name": "탑다운 타일",
+    "desc": "클래식 2D RPG 스타일로, 정사각형 격자 위에서 타일 맵을 곧바로 위에서 그립니다. Tile Rendering의 두 보기 중 하나로, RPG Plus가 사용합니다."
+   },
+   "vi": {
+    "name": "Ô nhìn từ trên",
+    "desc": "Vẽ các bản đồ ô thẳng từ trên xuống, trên lưới ô vuông, theo phong cách các game nhập vai 2D cổ điển. Một trong hai chế độ xem của Tile Rendering; RPG Plus dùng nó."
+   }
   },
   {
    "id": "time_base",
-   "name": "Time Engine",
    "version": "0.1.0",
+   "name": "Time Engine",
    "desc": "The in-game clock, day and night: scenes change their look with the time, lamps and windows light them, and a portable lamp helps after dark.",
    "cat": [
     "engine",
@@ -1109,12 +2931,40 @@
    "deps": [
     "ui_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Time Engine",
+    "desc": "The in-game clock, day and night: scenes change their look with the time, lamps and windows light them, and a portable lamp helps after dark."
+   },
+   "ru": {
+    "name": "Движок времени",
+    "desc": "Игровые часы, день и ночь: сцены меняют вид со временем, их освещают лампы и окна, а после заката помогает переносной фонарь."
+   },
+   "es": {
+    "name": "Motor del tiempo",
+    "desc": "El reloj del juego, el día y la noche: las escenas cambian de aspecto con la hora, lámparas y ventanas las iluminan, y una lámpara portátil ayuda al caer la noche."
+   },
+   "zh": {
+    "name": "时间引擎",
+    "desc": "游戏内时钟与昼夜：场景随时间改变外观，灯与窗户为其照明，天黑后还有便携提灯帮忙。"
+   },
+   "ja": {
+    "name": "時間エンジン",
+    "desc": "ゲーム内時計と昼夜:シーンは時刻で見た目を変え、ランプや窓が照らし、日暮れ後は携帯ランプが助けになります。"
+   },
+   "ko": {
+    "name": "시간 엔진",
+    "desc": "게임 내 시계와 낮밤: 장면은 시간에 따라 모습이 바뀌고, 램프와 창문이 비추며, 해 진 뒤에는 휴대용 랜턴이 도와줍니다."
+   },
+   "vi": {
+    "name": "Engine thời gian",
+    "desc": "Đồng hồ trong game, ngày và đêm: cảnh thay đổi diện mạo theo giờ, đèn và cửa sổ chiếu sáng chúng, và đèn cầm tay trợ giúp sau khi trời tối."
+   }
   },
   {
    "id": "tools_base",
-   "name": "Tool Authoring Base",
    "version": "0.1.0",
+   "name": "Tool Authoring Base",
    "desc": "Shared forms, file access, localization editing and UI components for authoring tools. No tool windows.",
    "cat": [
     "engine",
@@ -1124,24 +2974,80 @@
     "ui_base",
     "schema_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Tool Authoring Base",
+    "desc": "Shared forms, file access, localization editing and UI components for authoring tools. No tool windows."
+   },
+   "ru": {
+    "name": "База инструментов",
+    "desc": "Общие формы, файлы, локализация и UI для редакторов. Без собственных окон."
+   },
+   "es": {
+    "name": "Base de herramientas",
+    "desc": "Formularios, archivos, traducciones y UI compartidos por los editores. Sin ventanas propias."
+   },
+   "zh": {
+    "name": "创作工具基础",
+    "desc": "编辑器共用的表单、文件、翻译和界面组件，不添加工具窗口。"
+   },
+   "ja": {
+    "name": "制作ツール基盤",
+    "desc": "エディター共通のフォーム、ファイル、翻訳、UI。独自のウィンドウはありません。"
+   },
+   "ko": {
+    "name": "제작 도구 기반",
+    "desc": "편집기 공용 양식, 파일, 번역 및 UI 구성 요소. 자체 도구 창은 없습니다."
+   },
+   "vi": {
+    "name": "Nền tảng công cụ",
+    "desc": "Biểu mẫu, tệp, bản dịch và giao diện dùng chung cho trình biên tập. Không có cửa sổ riêng."
+   }
   },
   {
    "id": "town_pack",
-   "name": "Town Pack",
    "version": "0.1.0",
+   "name": "Town Pack",
    "desc": "Ready-made scenery for a small-town story: the town entrance, a home vestibule and an evening bar as backgrounds, with the bar's ambience. No story inside.",
    "cat": [
     "visual",
     "audio"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Town Pack",
+    "desc": "Ready-made scenery for a small-town story: the town entrance, a home vestibule and an evening bar as backgrounds, with the bar's ambience. No story inside."
+   },
+   "ru": {
+    "name": "Городской пак",
+    "desc": "Готовые декорации для истории в маленьком городке: фоны въезда в город, прихожей дома и вечернего бара плюс звуковая атмосфера бара. Сюжета внутри нет."
+   },
+   "es": {
+    "name": "Paquete de la ciudad",
+    "desc": "Escenografía lista para usar en una historia de ciudad pequeña: como fondos, la entrada de la ciudad, el recibidor de una casa y un bar nocturno, junto con el ambiente sonoro del bar. Sin historia dentro."
+   },
+   "zh": {
+    "name": "城镇素材包",
+    "desc": "为小镇故事准备的现成布景：城镇入口、住宅门厅和夜晚酒吧三张背景图，外加酒吧环境音。不含剧情。"
+   },
+   "ja": {
+    "name": "町パック",
+    "desc": "小さな町を舞台にした物語向けの完成済み背景素材：町の入口、家の玄関、夜のバーの背景3枚とバーの環境音。物語は含みません。"
+   },
+   "ko": {
+    "name": "마을 팩",
+    "desc": "작은 마을 이야기를 위한 바로 쓸 수 있는 배경 자료: 마을 입구, 집 현관, 저녁 바 배경 세 장과 바 환경음. 스토리는 들어 있지 않습니다."
+   },
+   "vi": {
+    "name": "Gói thị trấn",
+    "desc": "Bối cảnh dựng sẵn cho câu chuyện ở thị trấn nhỏ: ba tấm nền là lối vào thị trấn, tiền sảnh ngôi nhà và quán bar về đêm, kèm âm thanh không khí quán bar. Bên trong không có cốt truyện."
+   }
   },
   {
    "id": "trading",
-   "name": "Trading",
    "version": "0.1.0",
+   "name": "Trading",
    "desc": "Shops as data and a trade window of two inventories: the merchant's goods on one side, the player's bag on the other, and money as an ordinary item.",
    "cat": [
     "gameplay"
@@ -1150,12 +3056,40 @@
     "ui_base",
     "items_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Trading",
+    "desc": "Shops as data and a trade window of two inventories: the merchant's goods on one side, the player's bag on the other, and money as an ordinary item."
+   },
+   "ru": {
+    "name": "Торговля",
+    "desc": "Лавки как данные и окно торговли с двумя инвентарями: товары торговца с одной стороны, сумка игрока с другой, а деньги — обычный предмет."
+   },
+   "es": {
+    "name": "Comercio",
+    "desc": "Tiendas como datos y una ventana de comercio con dos inventarios: los artículos del mercader a un lado, la bolsa del jugador al otro, y el dinero como un objeto corriente."
+   },
+   "zh": {
+    "name": "交易",
+    "desc": "以数据形式存在的商店和双背包交易窗口：一边是商人的货物，另一边是玩家的背包，钱则是一种普通物品。"
+   },
+   "ja": {
+    "name": "交易",
+    "desc": "データとしての店と、2 つのインベントリを持つ取引ウィンドウ: 片側に商人の品物、反対側にプレイヤーのかばん、そしてお金は普通のアイテム。"
+   },
+   "ko": {
+    "name": "거래",
+    "desc": "데이터로서의 가게와 두 인벤토리 거래 창: 한쪽에는 상인의 물건, 다른 쪽에는 플레이어의 가방, 그리고 돈은 평범한 아이템입니다."
+   },
+   "vi": {
+    "name": "Giao dịch",
+    "desc": "Cửa hàng dưới dạng dữ liệu và cửa sổ giao dịch với hai túi đồ: hàng của thương nhân bên này, túi của người chơi bên kia, còn tiền là một vật phẩm bình thường."
+   }
   },
   {
    "id": "turn_battle_base",
-   "name": "Turn Battle Base",
    "version": "0.1.0",
+   "name": "Turn Battle Base",
    "desc": "The platform under every turn-based battle: starting from a scenario, the battle scene, victory and defeat, experience and loot — how the player fights is a separate battle system.",
    "cat": [
     "engine",
@@ -1167,23 +3101,79 @@
     "items_base",
     "time_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Turn Battle Base",
+    "desc": "The platform under every turn-based battle: starting from a scenario, the battle scene, victory and defeat, experience and loot — how the player fights is a separate battle system."
+   },
+   "ru": {
+    "name": "Движок пошаговых боёв",
+    "desc": "Платформа любого пошагового боя: запуск из сценария, боевая сцена, победа и поражение, опыт и добыча — а как именно сражаться, решает отдельная боевая система."
+   },
+   "es": {
+    "name": "Motor de combate por turnos",
+    "desc": "La plataforma bajo cada combate por turnos: inicio desde un escenario, la escena de batalla, victoria y derrota, experiencia y botín; cómo lucha el jugador es cosa de un sistema de combate aparte."
+   },
+   "zh": {
+    "name": "回合制战斗引擎",
+    "desc": "每场回合制战斗背后的平台：从剧本发起战斗、战斗场景、胜利与失败、经验和掉落——玩家怎么打，由独立的战斗系统决定。"
+   },
+   "ja": {
+    "name": "ターン制バトルエンジン",
+    "desc": "すべてのターン制戦闘の土台：シナリオからの開始、戦闘シーン、勝利と敗北、経験値と戦利品。プレイヤーの戦い方は、別のバトルシステムが担います。"
+   },
+   "ko": {
+    "name": "턴제 전투 엔진",
+    "desc": "모든 턴제 전투의 기반: 시나리오에서 시작, 전투 장면, 승리와 패배, 경험치와 전리품 — 플레이어가 어떻게 싸울지는 별도의 전투 시스템이 담당합니다."
+   },
+   "vi": {
+    "name": "Engine chiến đấu theo lượt",
+    "desc": "Nền tảng của mọi trận chiến theo lượt: khởi đầu từ kịch bản, cảnh chiến đấu, thắng và thua, kinh nghiệm và chiến lợi phẩm — người chơi đánh thế nào là việc của một hệ thống chiến đấu riêng."
+   }
   },
   {
    "id": "ui_base",
-   "name": "UI",
    "version": "0.1.0",
+   "name": "UI",
    "desc": "The interface layer every game shares: the toolbar, the in-game menu, the save indicator, notifications and the common look of panels, buttons and lists.",
    "cat": [
     "ui"
    ],
    "deps": [],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "UI",
+    "desc": "The interface layer every game shares: the toolbar, the in-game menu, the save indicator, notifications and the common look of panels, buttons and lists."
+   },
+   "ru": {
+    "name": "UI",
+    "desc": "Общий для всех игр слой интерфейса: панель инструментов, игровое меню, индикатор сохранения, уведомления и единый вид панелей, кнопок и списков."
+   },
+   "es": {
+    "name": "UI",
+    "desc": "La capa de interfaz que comparten todos los juegos: la barra de herramientas, el menú del juego, el indicador de guardado, las notificaciones y el aspecto común de paneles, botones y listas."
+   },
+   "zh": {
+    "name": "UI",
+    "desc": "所有游戏共用的界面层：工具栏、游戏内菜单、存档指示器、通知，以及面板、按钮和列表的统一外观。"
+   },
+   "ja": {
+    "name": "UI",
+    "desc": "すべてのゲームで共有される UI レイヤー：ツールバー、ゲーム内メニュー、セーブインジケーター、通知、そしてパネル・ボタン・リストの共通デザイン。"
+   },
+   "ko": {
+    "name": "UI",
+    "desc": "모든 게임이 공유하는 인터페이스 레이어: 툴바, 인게임 메뉴, 저장 표시, 알림, 그리고 패널·버튼·목록의 공통 디자인입니다."
+   },
+   "vi": {
+    "name": "UI",
+    "desc": "Lớp giao diện mà mọi game dùng chung: thanh công cụ, menu trong game, biểu tượng lưu, thông báo và diện mạo thống nhất của bảng điều khiển, nút bấm, danh sách."
+   }
   },
   {
    "id": "validator",
-   "name": "Validator",
    "version": "0.1.0",
+   "name": "Validator",
    "desc": "Checks every mod without running the game: broken references, unknown scenario commands, wrong parameters, missing dependencies — a report on every game start.",
    "cat": [
     "debug"
@@ -1193,12 +3183,40 @@
     "interactive_base",
     "schema_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Validator",
+    "desc": "Checks every mod without running the game: broken references, unknown scenario commands, wrong parameters, missing dependencies — a report on every game start."
+   },
+   "ru": {
+    "name": "Валидатор",
+    "desc": "Проверяет каждый мод, не запуская игру: битые ссылки, неизвестные команды сценария, неверные параметры, недостающие зависимости — отчёт при каждом старте игры."
+   },
+   "es": {
+    "name": "Validador",
+    "desc": "Comprueba cada mod sin ejecutar el juego: referencias rotas, comandos de escenario desconocidos, parámetros incorrectos, dependencias ausentes — un informe en cada arranque del juego."
+   },
+   "zh": {
+    "name": "验证器",
+    "desc": "不运行游戏即可检查每个模组：断裂的引用、未知的剧本命令、错误的参数、缺失的依赖——每次启动游戏都生成报告。"
+   },
+   "ja": {
+    "name": "バリデーター",
+    "desc": "ゲームを起動せずにすべての MOD を検査します: 壊れた参照、不明なシナリオコマンド、誤ったパラメーター、不足した依存関係——ゲーム開始のたびにレポートを出します。"
+   },
+   "ko": {
+    "name": "검증기",
+    "desc": "게임을 실행하지 않고 모든 모드를 검사합니다: 깨진 참조, 알 수 없는 시나리오 명령, 잘못된 매개변수, 빠진 의존성 — 게임을 시작할 때마다 보고서를 남깁니다."
+   },
+   "vi": {
+    "name": "Trình kiểm tra",
+    "desc": "Kiểm tra mọi mod mà không cần chạy game: tham chiếu hỏng, lệnh kịch bản lạ, tham số sai, phụ thuộc còn thiếu — báo cáo mỗi lần khởi động game."
+   }
   },
   {
    "id": "village_pack",
-   "name": "Village Pack",
    "version": "0.1.0",
+   "name": "Village Pack",
    "desc": "Reusable RPG objects and individual images: surfaces, vegetation, buildings, shared interiors, containers, walking sprites, battle artwork, snow enemies and editable atmosphere profiles.",
    "cat": [
     "visual",
@@ -1208,7 +3226,35 @@
     "rpg",
     "effects_base"
    ],
-   "test": false
+   "test": false,
+   "en": {
+    "name": "Village Pack",
+    "desc": "Reusable RPG objects and individual images: surfaces, vegetation, buildings, shared interiors, containers, walking sprites, battle artwork, snow enemies and editable atmosphere profiles."
+   },
+   "ru": {
+    "name": "Деревенский пак",
+    "desc": "Общие RPG-объекты и отдельные картинки: поверхности, растения, здания, интерьеры, контейнеры, спрайты ходьбы, боевая графика, снежные враги и редактируемые профили атмосферы."
+   },
+   "es": {
+    "name": "Paquete de la aldea",
+    "desc": "Objetos RPG e imágenes individuales: superficies, vegetación, edificios, interiores, contenedores, sprites, arte de combate, enemigos de nieve y perfiles de ambiente editables."
+   },
+   "zh": {
+    "name": "村庄素材包",
+    "desc": "可复用 RPG 物件与独立图片：地表、植被、建筑、室内、容器、行走精灵、战斗美术、雪地敌人及可编辑氛围配置。"
+   },
+   "ja": {
+    "name": "村パック",
+    "desc": "再利用できる RPG オブジェクトと個別画像。地表、植物、建物、室内、容器、歩行・戦闘画像、雪国の敵、編集可能な環境プロファイル。"
+   },
+   "ko": {
+    "name": "마을 팩(RPG)",
+    "desc": "재사용 가능한 RPG 물체와 개별 이미지: 지면, 식물, 건물, 실내, 용기, 걷기 스프라이트, 전투 그래픽, 설원 적, 편집 가능한 분위기 프로필."
+   },
+   "vi": {
+    "name": "Gói làng",
+    "desc": "Vật thể RPG và hình riêng dùng chung: bề mặt, cây, nhà, phòng, thùng, sprite đi bộ, hình chiến đấu, quái tuyết và hồ sơ khí quyển chỉnh sửa được."
+   }
   }
  ],
  "dslSample": {

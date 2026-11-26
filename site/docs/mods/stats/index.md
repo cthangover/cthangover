@@ -1,132 +1,96 @@
 # Stats, classes, checks and gear
 
-Mods `stats_base`, `stat_checks`, `equipment`, `battle_formulas`; rules as data in `classic_rpg_pack`;
-the sample game `rpg_plus`.
+`stats_base` stores a character’s numbers. `stat_checks` uses them in scenarios, `equipment` adds gear bonuses, and `battle_formulas` uses them in combat. `classic_rpg_pack` supplies the example rules used by RPG Plus.
 
-A stat is whatever your game counts: strength in an RPG, courage or trust in a visual novel. Nothing here
-knows about tile maps, cards or novels, so the same character data works in a dialog, on a tile map and in
-both battle cores. Everything below is JSON and scenario text; no C# is needed.
+## Stats
 
-## Stats (`"Kind": "stat"`)
+Use a JSON file with `Kind: stat` and an `Items` array. These entries define basic strength, derived health and a mana pool that actions can spend.
 
-```jsonc
+```json
 {
   "Kind": "stat",
   "Items": [
-    // A base attribute: a number with a default and a lower bound
-    { "Id": "str", "Name": "my/stat/str", "Short": "my/stat/str_short", "Group": "attributes", "Order": 1, "Default": 5, "Min": 1 },
-    // A derived stat: a formula of other stats and the level, written into the battle's health
-    { "Id": "hp", "Name": "my/stat/hp", "Group": "combat", "Order": 10, "Formula": "12 + vit * 3 + level * 2", "Min": 1, "Binds": "health" },
-    // A pool: spent and refilled (mana). Battle actions pay with "Cost=mp:4"
-    { "Id": "mp", "Name": "my/stat/mp", "Group": "combat", "Formula": "int * 2 + level * 2", "Pool": true }
+    { "Id": "str", "Name": "classic/stat/str", "Default": 5, "Min": 1 },
+    { "Id": "hp", "Name": "classic/stat/hp", "Formula": "12 + vit * 3 + level * 2", "Min": 1, "Binds": "health" },
+    { "Id": "mp", "Name": "classic/stat/mp", "Formula": "int * 2 + level * 2", "Min": 0, "Pool": true }
   ]
 }
 ```
 
-`Binds` writes the stat into a battle attribute every core already reads: `health`, `attack`, `defence`,
-`point`. `Group` and `Order` lay the stat out on the character sheet. `Hidden` keeps it off the sheet.
+`Binds` copies the resulting value to one of the combat attributes `health`, `attack`, `defence` or `point`. `Group` and `Order` arrange rows on the character sheet. `Hidden` hides a row.
 
-## Classes (`"Kind": "archetype"`)
+## Classes and traits
 
-An RPG class or a novel's temperament: stat values or formulas, traits, and actions learned on level-up.
+An `archetype` can define starting stats or formulas, traits and actions learned on level-up. The example is a shortened warrior from `classic_rpg_pack`.
 
-```jsonc
+```json
 {
-  "Id": "classic/warrior",
-  "Name": "classic/archetype/warrior",
-  "Stats": { "str": "7 + level * 2", "vit": "6 + level * 2", "int": "2 + floor(level / 2)" },
-  "Traits": [{ "Stat": "hp", "Percent": 10 }],
-  "Learnings": [{ "Level": 1, "Action": "classic/power_strike" }, { "Level": 3, "Action": "classic/guard_break" }]
+  "Kind": "archetype",
+  "Items": [
+    {
+      "Id": "classic/warrior",
+      "Name": "classic/archetype/warrior",
+      "Stats": { "str": "7 + level * 2", "vit": "6 + level * 2" },
+      "Traits": [{ "Stat": "hp", "Percent": 10 }],
+      "Learnings": [{ "Level": 1, "Action": "classic/power_strike" }]
+    }
+  ]
 }
 ```
 
-A character's own value wins over its class, the class over the stat's `Formula`, the formula over
-`Default`. Then come permanent bonuses and traits: `(value + Add + Formula) × (1 + Percent / 100)`, clamped
-to `Min`/`Max`.
+To compute a stat, the game tries the character’s own `Stats`, its class `Stats`, the stat’s `Formula`, then `Default`. It adds permanent bonuses, then applies traits as `(value + sum of Add and Formula) × (1 + sum of Percent / 100)`. Finally it applies `Min` and `Max`. Traits can come from the character, class or equipment. Other mods can contribute through `ITraitSource`.
 
-## Traits on anything
+Formulas support arithmetic, comparisons, `&&`, `||`, `!`, `cond ? a : b`, and functions such as `min`, `max`, `floor`, `ceil`, `round`, `abs`, `sqrt`, `clamp`, `rand(lo, hi)`, `chance(p)` and `if(c, a, b)`. Division by zero and unknown variable reads produce zero. The validator can report unknown names.
 
-Any entity can carry `"Traits"`: a character, an item, a class. The characters and items mods do not know
-the key, so other mods' entities become stat-aware without changing their code. A patch gives stats to
-someone else's character:
+## Equipment
 
-```jsonc
-// patches/character.json of your mod: the wolf of another mod fights with a sheet
-{ "Items": [{ "Id": "rpg_wolf", "Stats": { "str": 5, "vit": 5, "agi": 7 } }] }
+An `equip_slot` lists accepted types in `Accepts`. On a `Kind: item` entry, `Equip` sets the type, `Traits` adds bonuses while worn, and `Archetypes` can restrict who can wear it. Set `ItemAction` to `action/equip` for an item that equips from the inventory.
+
+```json
+{
+  "Kind": "equip_slot",
+  "Items": [{ "Id": "weapon", "Name": "classic/slot/weapon", "Accepts": ["sword", "staff", "dagger"] }]
+}
 ```
 
-## Formulas
+A tonic can use `ItemAction: action/stat_up` with `"StatUp": { "str": 1 }` to add a permanent bonus.
 
-`+ - * / % ^`, comparisons, `&& || !`, `cond ? a : b`, `min max floor ceil round abs sqrt clamp rand(lo, hi)
-chance(p) if(c, a, b)`. Division by zero gives 0 and an unknown name reads 0, so a typo never crashes a
-battle. The validator and the Data Editor window report it instead.
+## Combat actions
 
-## Gear (`equipment`)
+These are excerpts from `Kind: action` entries. `a.*` refers to the character acting and `b.*` to the target. The formula can read their stats and combat values such as `hp`, `hp_max`, `attack`, `defence` and `point`.
 
-```jsonc
-// Slots are data: what equip types a slot accepts
-{ "Kind": "equip_slot", "Items": [{ "Id": "weapon", "Name": "classic/slot/weapon", "Accepts": ["sword", "staff", "dagger"] }] }
-
-// An item becomes gear by its keys: "Equip" (its type), "Traits", "Archetypes" (who may wear it)
-{ "Id": "classic/iron_sword", "Cost": 30, "ItemType": "TargetUsed", "ItemAction": "action/equip",
-  "Equip": "sword", "Archetypes": ["classic/warrior", "classic/rogue"], "Traits": [{ "Stat": "atk", "Add": 5 }] }
+```json
+{
+  "Id": "classic/fireball",
+  "Type": "ToEnemy",
+  "Values": ["RequiredPoint=1", "Cost=mp:4", "Pierce=1", "Formula=a.mag * 2 + rand(1, 6)"]
+}
 ```
 
-`"ItemAction": "action/stat_up"` together with `"StatUp": { "str": 1 }` makes a tonic that adds permanent
-bonuses.
+`RequiredPoint=1` spends one action point. `Cost=mp:4` spends four mana, `Pierce=1` bypasses consumable defence, and `Effect=heal` switches from damage to healing. `State`, `StateTurns` and `StateChance` set an effect to apply, its duration, and its chance in percent. The same definitions work in `card_battle` and `ff_battle`.
 
-## Skills with formulas (`battle_formulas`)
+## Scenarios
 
-```jsonc
-{ "Kind": "action", "Id": "classic/power_strike", "Type": "ToEnemy",
-  "Values": ["RequiredPoint>=0.1.0", "Formula=a.atk * 1.5 + rand(0, a.str / 2)"] }
-```
+Use these snippets with the classic rules and the `rpg_hero` character from RPG Plus. `stat.exp` targets the party by default. `give=1` lets `equip.put` grant the item before equipping it.
 
-`a.*` is the one acting and `b.*` the target: their stats plus `hp`, `hp_max`, `attack`, `defence`, `point`.
-Other values: `Effect=damage|heal`, `Cost=mp:4`, `Pierce>=0.1.0`, and `State=<status effect>` with
-`StateTurns`/`StateChance`. Both battle cores run these skills.
-
-## In scenarios
-
-```text
-action stat.add stat=cha value=1 who=player
+```scenario
 action stat.archetype id=classic/rogue who=rpg_hero
-action stat.exp value=20                       # the whole party by default
+action stat.add stat=cha value=1 who=rpg_hero
+action stat.exp value=20
 action equip.put item=classic/dagger who=rpg_hero give=1
 
-check cha 10 who=rpg_hero else=snub -> :gift   # d20 + charisma against 10, shows the roll
+check cha 10 who=rpg_hero else=snub -> :gift
 when "level(rpg_hero) >= 3" -> :veteran else=rookie
-select "What do you say?"
-option "Bluff [Charisma]" "if=stat(rpg_hero, cha) >= 6" -> :bluff
-option "Show the dagger" "if=equipped(rpg_hero, 'classic/dagger')" -> :threat
-option "Leave" -> :leave
+select "choice/prompt"
+option "choice/bluff" "if=stat(rpg_hero, cha) >= 6" -> :bluff
+option "choice/dagger" "if=equipped(rpg_hero, 'classic/dagger')" -> :threat
+option "choice/leave" -> :leave
 ```
 
-Conditions: `stat(who, stat) >= n`, `level(who) >= n`, `archetype(who, id)`, `equipped(who, item)`. They
-work wherever conditions do: `when`, an `option`'s `if`, a scenario's `condition:`, map events. An option
-whose condition is false is not offered. A choice with every option hidden is skipped.
+The `check` command adds the roll and any bonus to the stat, then branches by the difficulty. It sets `check_value`, `check_roll`, `check_bonus`, `check_total`, `check_dc`, `check_stat` and `check_result`. Use `quiet=1` to hide the standard line and `dice=none` for a fixed threshold. `option` hides an entry with a false `if`, and skips the choice if all entries are hidden. `stat(...)`, `level(...)`, `archetype(...)` and `equipped(...)` also work in other conditions.
 
-`check` leaves `check_roll`, `check_total`, `check_dc`, `check_result` and more in the dialog variables for
-your own lines. The dice default to the game setting `checks.dice`, else `d20`. `dice=none` makes a plain
-threshold.
+## Collection settings and character sheet
 
-## Game settings (`collection.json` → `settings`)
+Under `settings` in `collection.json`, `stats.player` sets who `player` refers to. `stats.exp_curve` is the fallback when a class has no `ExpCurve`. `stats.leveling: all` allows characters without classes to level up. `checks.dice` sets the default for `check`, which otherwise uses `d20`.
 
-| Setting | Meaning |
-|---|---|
-| `stats.player` | whose sheet `player` means |
-| `stats.exp_curve` | exp needed for a level when the class has no `ExpCurve` |
-| `stats.leveling` | `all` lets characters without a class level up too |
-| `checks.dice` | default dice of `check` |
-
-## The character sheet
-
-The toolbar's book button shows the party, the class, the level and exp bar, the stats by group with the
-part traits add, and blocks other mods add (the Equipment block with Take off). In C#, a mod adds a block by
-implementing `ISheetSection`.
-
-## See it working
-
-`--game=rpg_plus --new`: a novel prologue picks the class and makes a charisma check, then the tile world
-uses the same stats in gear, battles and the sheet. The content is in `mods/rpg_plus_game`, the rules in
-`mods/classic_rpg_pack`.
+The book button opens the character sheet with party, level, experience, stats and equipment. A mod can add a section in C# with `ISheetSection`. Launch `--game=rpg_plus --new` to try class selection and a charisma check in the prologue, then use the same character in maps and combat. The content is in `mods/rpg_plus_game`.

@@ -1,0 +1,93 @@
+{
+  "avatar_base": {
+    "es": {"name": "Sistema de avatares", "desc": "Avatares reutilizables controlados mediante ajustes predefinidos con nombre, independientes de la tecnología de renderizado."},
+    "zh": {"name": "头像系统", "desc": "使用命名预设控制可复用的头像，独立于具体的渲染技术。"},
+    "ja": {"name": "アバターシステム", "desc": "名前付きプリセットで操作する、描画技術に依存しない再利用可能なアバター。"},
+    "ko": {"name": "아바타 시스템", "desc": "이름이 지정된 프리셋으로 제어하고 렌더링 기술에 관계없이 재사용할 수 있는 아바타입니다."},
+    "vi": {"name": "Hệ thống hình đại diện", "desc": "Hình đại diện có thể tái sử dụng, được điều khiển bằng các thiết lập sẵn có tên và độc lập với công nghệ kết xuất."}
+  },
+  "avatar_layers": {
+    "es": {"name": "Avatares por capas", "desc": "Muestra avatares compuestos por capas PNG y controlados mediante ajustes predefinidos."},
+    "zh": {"name": "分层头像", "desc": "将多层 PNG 图像合成为头像，并通过预设控制显示。"},
+    "ja": {"name": "レイヤー式アバター", "desc": "PNGレイヤーを重ねたアバターをプリセットで制御して表示します。"},
+    "ko": {"name": "레이어 아바타", "desc": "여러 PNG 레이어로 구성된 아바타를 프리셋에 따라 표시합니다."},
+    "vi": {"name": "Hình đại diện nhiều lớp", "desc": "Hiển thị hình đại diện ghép từ các lớp ảnh PNG và điều khiển chúng bằng các thiết lập sẵn."}
+  },
+  "effects_editor": {
+    "es": {"name": "Editor de efectos", "desc": "Crea efectos de ambiente con vista previa en directo y colócalos en el mapa."},
+    "zh": {"name": "特效编辑器", "desc": "实时预览和编辑环境特效，并将其放置到地图上。"},
+    "ja": {"name": "エフェクトエディター", "desc": "環境エフェクトをプレビューしながら作成し、マップに配置できます。"},
+    "ko": {"name": "효과 편집기", "desc": "환경 효과를 실시간으로 미리 보며 편집하고 지도에 배치합니다."},
+    "vi": {"name": "Trình sửa hiệu ứng", "desc": "Tạo hiệu ứng môi trường với bản xem trước trực tiếp rồi đặt chúng lên bản đồ."}
+  },
+  "exploration_base": {
+    "es": {"name": "Memoria de exploración", "desc": "Comparte las casillas exploradas entre mapas 2D y 3D. Cada vista calcula la visibilidad y dibuja el mapa."},
+    "zh": {"name": "探索记录", "desc": "在 2D 和 3D 地图之间共享已探索的格子，由各视图负责可见性计算和绘制。"},
+    "ja": {"name": "探索記録", "desc": "2Dと3Dのマップで探索済みマスを共有します。視界の計算と描画は各ビューが担当します。"},
+    "ko": {"name": "탐험 기록", "desc": "2D와 3D 지도에서 탐험한 칸을 공유합니다. 시야 계산과 그리기는 각 보기에서 처리합니다."},
+    "vi": {"name": "Bộ nhớ khám phá", "desc": "Chia sẻ các ô đã khám phá giữa bản đồ 2D và 3D. Mỗi chế độ xem tự tính tầm nhìn và vẽ bản đồ."}
+  },
+  "fog2d_base": {
+    "es": {"name": "Visibilidad 2D", "desc": "Calcula la línea de visión teniendo en cuenta las paredes y recuerda el terreno explorado."},
+    "zh": {"name": "2D 可见性", "desc": "计算受墙壁阻挡的视野，并记录已探索的地形。"},
+    "ja": {"name": "2D視界", "desc": "壁による遮りを考慮して視界を計算し、探索済みの場所を記録します。"},
+    "ko": {"name": "2D 시야", "desc": "벽에 가려지는 영역을 고려해 시야를 계산하고 탐험한 지형을 기억합니다."},
+    "vi": {"name": "Tầm nhìn 2D", "desc": "Tính tầm nhìn có xét đến tường chắn và ghi nhớ các vùng địa hình đã khám phá."}
+  },
+  "fog2d_editor": {
+    "es": {"name": "Editor de visibilidad 2D", "desc": "Ajusta la visibilidad, la opacidad y qué zonas aparecen exploradas al inicio mediante formularios y pinceles."},
+    "zh": {"name": "2D 可见性编辑器", "desc": "通过表单和画笔编辑视野、不透明度和初始探索区域。"},
+    "ja": {"name": "2D視界エディター", "desc": "フォームとブラシで視界、不透明度、最初から探索済みの範囲を設定します。"},
+    "ko": {"name": "2D 시야 편집기", "desc": "양식과 브러시로 시야, 불투명도, 처음부터 탐험된 영역을 설정합니다."},
+    "vi": {"name": "Trình sửa tầm nhìn 2D", "desc": "Dùng biểu mẫu và cọ vẽ để chỉnh tầm nhìn, độ đục của lớp sương và vùng đã khám phá ban đầu."}
+  },
+  "junior_reaper_paper_grief": {
+    "es": {"name": "Junior Reaper & Paper Grief", "desc": "Una investigación de un gerente subalterno de reanimación: inspecciona el molino, reinicia el mundo y descubre por qué el guardia muere una y otra vez."},
+    "zh": {"name": "Junior Reaper & Paper Grief", "desc": "初级复苏经理的调查：勘查磨坊、重置世界，查明守卫反复死亡的原因。"},
+    "ja": {"name": "Junior Reaper & Paper Grief", "desc": "蘇生部門の新米マネージャーによる捜査。製粉所を調べ、世界をリセットし、衛兵が何度も死ぬ原因を突き止めよう。"},
+    "ko": {"name": "Junior Reaper & Paper Grief", "desc": "신입 소생 매니저의 수사: 제분소를 조사하고 세계를 초기화하며 경비병이 거듭 죽는 원인을 밝혀내세요."},
+    "vi": {"name": "Junior Reaper & Paper Grief", "desc": "Cuộc điều tra của một quản lý hồi sinh mới vào nghề: khám xét cối xay, đặt lại thế giới và tìm nguyên nhân khiến người lính gác liên tục chết."}
+  },
+  "map2d_base": {
+    "es": {"name": "Mapa de terreno 2D", "desc": "Mapas de terreno preparados con regiones exploradas, rumbo del jugador y marcadores."},
+    "zh": {"name": "2D 地形地图", "desc": "使用预制地形地图显示已探索区域、玩家朝向和标记。"},
+    "ja": {"name": "2D地形マップ", "desc": "作成済みの地形マップに探索済みの領域、プレイヤーの向き、マーカーを表示します。"},
+    "ko": {"name": "2D 지형 지도", "desc": "미리 준비된 지형 지도에 탐험한 지역, 플레이어의 방향, 표시 지점을 보여 줍니다."},
+    "vi": {"name": "Bản đồ địa hình 2D", "desc": "Bản đồ địa hình dựng sẵn hiển thị vùng đã khám phá, hướng của người chơi và các điểm đánh dấu."}
+  },
+  "map2d_editor": {
+    "es": {"name": "Editor de mapas de terreno 2D", "desc": "Edita las capas preparadas, los puntos con nombre y las zonas exploradas desde formularios."},
+    "zh": {"name": "2D 地形地图编辑器", "desc": "通过表单编辑预制地图图层、命名地点和探索区域。"},
+    "ja": {"name": "2D地形マップエディター", "desc": "フォームで作成済みのレイヤー、名前付きの地点、探索済みの範囲を編集します。"},
+    "ko": {"name": "2D 지형 지도 편집기", "desc": "양식에서 준비된 지도 레이어, 이름이 지정된 위치와 탐험 영역을 편집합니다."},
+    "vi": {"name": "Trình sửa bản đồ địa hình 2D", "desc": "Chỉnh các lớp bản đồ dựng sẵn, điểm có tên và vùng đã khám phá bằng biểu mẫu."}
+  },
+  "map_battle": {
+    "es": {"name": "Combate en el mapa", "desc": "Encuentros por turnos en el mapa 2D actual."},
+    "zh": {"name": "地图战斗", "desc": "在当前 2D 地图上直接进行回合制战斗。"},
+    "ja": {"name": "マップ上の戦闘", "desc": "現在の2Dマップ上でそのままターン制の戦闘を行います。"},
+    "ko": {"name": "지도 전투", "desc": "현재 2D 지도에서 바로 턴제 전투를 진행합니다."},
+    "vi": {"name": "Chiến đấu trên bản đồ", "desc": "Các cuộc giao tranh theo lượt diễn ra ngay trên bản đồ 2D hiện tại."}
+  },
+  "map_battle_editor": {
+    "es": {"name": "Editor de combates en el mapa", "desc": "Configura participantes, casillas y habilidades de un encuentro 2D por turnos y pruébalo de forma reversible."},
+    "zh": {"name": "地图战斗编辑器", "desc": "设置 2D 回合制战斗的参与者、格子和技能，并进行可还原的测试。"},
+    "ja": {"name": "マップ戦闘エディター", "desc": "2Dターン制の遭遇戦で参加者、マス、アビリティを設定し、元に戻せる形でテストします。"},
+    "ko": {"name": "지도 전투 편집기", "desc": "2D 턴제 전투의 참가자, 칸과 능력을 설정하고 되돌릴 수 있는 테스트를 진행합니다."},
+    "vi": {"name": "Trình sửa trận chiến trên bản đồ", "desc": "Thiết lập nhân vật tham chiến, ô đứng và kỹ năng cho trận đấu 2D theo lượt, rồi chạy thử với khả năng khôi phục trạng thái."}
+  },
+  "npc_barks_base": {
+    "es": {"name": "Conversaciones ambientales de PNJ", "desc": "Escenas de fondo simultáneas, bocadillos de diálogo y reacciones a frases que oyen los personajes."},
+    "zh": {"name": "NPC 背景对话", "desc": "支持并行运行的背景剧本、头顶对话气泡，以及 NPC 对听到的话作出的反应。"},
+    "ja": {"name": "NPCの背景会話", "desc": "複数の背景シナリオを同時に実行し、吹き出しを表示して、聞こえたセリフにNPCが反応します。"},
+    "ko": {"name": "NPC 배경 대화", "desc": "동시에 진행되는 배경 시나리오, 말풍선, 들은 대사에 대한 NPC의 반응을 지원합니다."},
+    "vi": {"name": "Hội thoại nền của NPC", "desc": "Chạy đồng thời các kịch bản nền, hiển thị bong bóng hội thoại và cho NPC phản ứng với những câu nói nghe được."}
+  },
+  "perf_overlay": {
+    "es": {"name": "Monitor de recursos", "desc": "Muestra el tiempo por fotograma, los contadores de recursos y el diagnóstico de la prueba en curso."},
+    "zh": {"name": "资源监视器", "desc": "显示帧耗时、资源计数和当前测试的诊断信息。"},
+    "ja": {"name": "リソースモニター", "desc": "フレーム時間、リソースのカウンター、現在のテストの診断情報を表示します。"},
+    "ko": {"name": "리소스 모니터", "desc": "프레임 시간, 리소스 수치, 현재 테스트의 진단 정보를 표시합니다."},
+    "vi": {"name": "Bộ giám sát tài nguyên", "desc": "Hiển thị thời gian xử lý khung hình, bộ đếm tài nguyên và thông tin chẩn đoán của phép thử hiện tại."}
+  }
+}
