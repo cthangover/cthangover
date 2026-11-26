@@ -32,7 +32,7 @@ using Godot;
 public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
 {
     public IReadOnlyCollection<string> Commands { get; } =
-        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", EXTRA };
+        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "read-locale", EXTRA };
     private static int state;
     private static bool failSave;
     private Texture2D texture;
@@ -49,6 +49,13 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
 
     public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
     {
+        if (command == "read-locale")
+            return Task.FromResult<JsonNode>(new JsonObject
+            {
+                ["language"] = TranslationServer.GetLocale(),
+                ["label"] = TranslationServer.Translate("dev_control_probe_label").ToString(),
+                ["obsolete"] = TranslationServer.Translate("dev_control_probe_obsolete").ToString()
+            });
         if (command == "save-player-slot")
         {
             state = 1;
@@ -103,6 +110,15 @@ def write_probe(path, value, extra):
     path.write_text(SOURCE.replace("VALUE", json.dumps(value)).replace("EXTRA", json.dumps(extra)), encoding="utf-8")
 
 
+def write_locale(directory, version, include_obsolete=False):
+    directory.mkdir(exist_ok=True)
+    for language in ("en", "ru"):
+        text = f"dev_control_probe_label={language}-{version}\n"
+        if include_obsolete:
+            text += f"dev_control_probe_obsolete={language}-obsolete\n"
+        (directory / f"{language}.properties").write_text(text, encoding="utf-8")
+
+
 def install_checkpoint_scene(fixture):
     (fixture / "scenes").mkdir()
     (fixture / "src/CheckpointScene.cs").write_text(
@@ -150,7 +166,7 @@ def cli(process, *args, stdin=None, legacy=False, exit_code=0):
     return json.loads(run.stdout).get("result") if run.stdout else None
 
 
-def run(project, output, godot, checkpoint_only=False):
+def run(project, output, godot, checkpoint_only=False, locale_only=False):
     manifest = project / "config" / "mod_config.json"
     config = json.loads(manifest.read_text(encoding="utf-8"))
     assert config.get("development_control") is True, "Use an isolated copy with development_control enabled."
@@ -182,17 +198,37 @@ def run(project, output, godot, checkpoint_only=False):
             texture = fixture / "ui" / "cthangover_dev_probe.png"
             write_probe(code, "first", "old-routine")
             write_texture(texture, 1, 255)
+            write_locale(fixture / "locale", "first", include_obsolete=True)
             if checkpoint_only:
                 install_checkpoint_scene(fixture)
 
             attached = cli(process, "mod.attach", f"--mod={MOD}", "--checkpoint=false")
             assert attached["loaded"] == [MOD] and attached["unloaded"] == [] and attached["kept"], attached
             assert command(process, "old-routine", provider=MOD) == "first"
+            initial_locale = command(process, "read-locale", provider=MOD)
+            language = initial_locale["language"]
+            assert initial_locale["label"] == f"{language}-first", initial_locale
+            assert initial_locale["obsolete"] == f"{language}-obsolete", initial_locale
 
             if checkpoint_only:
                 verify_checkpoint(process, before, code, Path(home))
                 assert process.wait(timeout=15) == 0
                 print("PASS development checkpoint", flush=True)
+                return
+            if locale_only:
+                write_locale(fixture / "locale", "second")
+                updated = cli(process, "mod.reload", f"--mod={MOD}", "--checkpoint=false")
+                assert updated["applied"] and MOD in updated["kept"] and not updated["unloaded"], updated
+                assert updated["leaked"] == [], updated
+                updated_locale = assert_locale_after_reload(process, language)
+                after = command(process, "status")
+                assert after["scene_instance"] == before["scene_instance"] and before["pid"] == after["pid"]
+                command(process, "finish", provider=MOD)
+                assert process.wait(timeout=15) == 0
+                evidence = dict(before=before, attached=attached, updated=updated, after=after,
+                                initial_locale=initial_locale, updated_locale=updated_locale)
+                (output / "result.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+                print("PASS development locale", flush=True)
                 return
 
             assert "old-routine" in cli(process, "commands", f"--mod={MOD}")
@@ -211,9 +247,11 @@ def run(project, output, godot, checkpoint_only=False):
             assert old_image["width"] == 1 and new_image["width"] == 2 and old_image["red"] == 1 and new_image["red"] == 0
 
             write_probe(code, "second", "new-routine")
+            write_locale(fixture / "locale", "second")
             cli(process, "mod.reload", f"--mod={MOD}", "--checkpoint=maybe", exit_code=2)
             updated = cli(process, "mod.reload", f"--mod={MOD}", "--checkpoint=false")
             assert updated["loaded"] == [MOD] and updated["unloaded"] == [MOD] and updated["leaked"] == [], updated
+            updated_locale = assert_locale_after_reload(process, language)
             assert cli(process, "invoke", f"--provider={MOD}", "--command=new-routine",
                        "--arg=label=probe", "--json-arg=repeat=2") == "second"
             command(process, "old-routine", accepted=False, provider=MOD)
@@ -235,13 +273,21 @@ def run(project, output, godot, checkpoint_only=False):
             command(process, "finish", provider=MOD)
             assert process.wait(timeout=15) == 0
             evidence = dict(before=before, attached=attached, updated=updated, rejected=rejected, inspected=node,
-                            before_texture=old_image, after_texture=new_image, after=after, switched=switched)
+                            before_texture=old_image, after_texture=new_image, initial_locale=initial_locale,
+                            updated_locale=updated_locale, after=after, switched=switched)
             (output / "result.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
             print("PASS development control", flush=True)
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=10)
+
+
+def assert_locale_after_reload(process, language):
+    locale = command(process, "read-locale", provider=MOD)
+    assert locale == {"language": language, "label": f"{language}-second",
+                      "obsolete": "dev_control_probe_obsolete"}, locale
+    return locale
 
 
 def verify_checkpoint(process, before, code, home):
@@ -297,7 +343,9 @@ if __name__ == "__main__":
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
-    parser.add_argument("--checkpoint-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--checkpoint-only", action="store_true")
+    mode.add_argument("--locale-only", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    run(args.project.resolve(), args.output.resolve(), args.godot, args.checkpoint_only)
+    run(args.project.resolve(), args.output.resolve(), args.godot, args.checkpoint_only, args.locale_only)

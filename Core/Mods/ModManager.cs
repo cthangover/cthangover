@@ -236,6 +236,8 @@ namespace Cthangover.Core.Mods
                 GetResolver<TscnSceneResolver>()?.ClearCache();
                 GetResolver<ScenePatchResolver>()?.ClearCache();
                 var selective = registry.Reloader.Apply(prep, tree);
+                if (selective.Applied && GameEnvironment.IsRuntime)
+                    LocaleLoader.LoadLocale(TranslationServer.GetLocale());
                 RefreshDevelopmentAssets(null, null);
                 ModInitializerRegistry.NotifyResourcesReady(selective.Plan.Load);
                 return LastReload = selective;
