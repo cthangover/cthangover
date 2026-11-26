@@ -9,7 +9,10 @@
     "scene": "proto_land_yard"
   },
   "settings": {
-    "inventory.profile": "inventory/slots"
+    "inventory.profile": "inventory/slots",
+    "ui.barks_toolbar": "off",
+    "ui.center_tools": "off",
+    "ui.editors": "alt"
   },
   "tags": [
     "3d",
