@@ -51,6 +51,35 @@ namespace Cthangover.TerrainPureTests
             Assert.Equal("grass", Assert.Single(restored.Layers).Id);
         }
 
+        [Fact]
+        public void AuthoredTerrainAndPlantLightingRoundTrip()
+        {
+            var material = new TerrainMaterial
+            {
+                ID = "test/valley",
+                BakedTextureArrays = true,
+                Layers = new() { new() { Id = "rock" }, new() { Id = "grass" } },
+                SurfaceBlend = new()
+                {
+                    BaseLayer = "rock", CoverLayer = "grass", Relief = "test/relief.png",
+                    Strength = .74f, Width = .42f, Slope = .18f
+                }
+            };
+            var scatter = new TerrainScatter
+            {
+                ID = "test/birch", Model = "test/birch.plant",
+                ImpostorViews = 8, RelightImpostor = true,
+                LeafRoughness = .76f, LeafBacklight = new[] { .54f, .56f, .24f }
+            };
+
+            var restoredMaterial = RoundTrip(material);
+            var restoredScatter = RoundTrip(scatter);
+            TerrainValidation.Material(restoredMaterial);
+            TerrainScatterPoints.Validate(restoredScatter);
+            Assert.Equal(JsonSerializer.Serialize(material), JsonSerializer.Serialize(restoredMaterial));
+            Assert.Equal(JsonSerializer.Serialize(scatter), JsonSerializer.Serialize(restoredScatter));
+        }
+
         private TerrainScatter collisionDefinition;
         [Theory]
         [InlineData(-1,4)]
