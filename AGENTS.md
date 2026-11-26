@@ -104,7 +104,8 @@ point to it):
 ## Hard rules
 
 - **Git is for the human.** Do not run git commands that change anything (commit, checkout, reset, stash,
-  add, rm, clean, …) unless the user explicitly asks. Commit only on request; when committing, do not add
+  add, rm, clean, …) unless the user explicitly asks. Commit only on request. Write all commit subjects and
+  bodies in English. When committing, do not add
   `Co-Authored-By` trailers or other author lines — use only the author `iisaev <vpcoder@ya.ru>`.
 - Game resources live in `mods/`, not in the core. Never put assets into `Core/`.
 - Logging only through `GameLogger.Log`; never call `GD.Print`/`GD.PrintErr` directly.
