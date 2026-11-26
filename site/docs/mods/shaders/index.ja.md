@@ -9,7 +9,7 @@ Godot の `.gdshader` と `.gdshaderinclude` を Mod の `shaders/` に置きま
 | `pixel_art.gdshader` | マテリアル用のピクセルアート向けサンプリング。 |
 | `pixel_art_post_process.gdshader` | ビューポート全体のピクセル化。 |
 | `scene_transition.gdshader` | ノイズと歪みを伴うアニメーション遷移。 |
-| `timed_sprite.gdshader` | 時間に応じたスプライトシートのアニメーション。 |
+| `timed_sprite.gdshader` | 時刻による照明と局所光源。深度マップとアルベドマップを追加できます。 |
 | `interactive_highlight.gdshader` | インタラクティブオブジェクトの強調表示。 |
 | `avatar.gdshader` | ポートレートの輪郭とシルエット。 |
 | `default.gdshader` | 2D 要素向けの既定のシェーダー。 |

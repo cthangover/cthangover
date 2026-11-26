@@ -39,7 +39,7 @@ The loader collects source files, resolves references, runs Roslyn and loads the
 | Contract | What it adds |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | A scenario `action` or a dedicated DSL command. |
-| `[SceneEvent]` | A scene event handled through `ExecutableEvent`. |
+| `[SceneEvent]` | Registers a scene event that implements `IExecutableEvent`. |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | Mod load callbacks, save data and settings. |
 | `IToolProvider`, `IToolBoxButton` | A tool window or game toolbar button. |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | A mod asset resolver or a component of the TSCN loader. |

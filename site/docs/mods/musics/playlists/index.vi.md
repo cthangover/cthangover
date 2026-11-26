@@ -9,21 +9,21 @@ Tham khảo định dạng cấu hình danh sách phát nhạc.
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-Hệ thống chọn ngẫu nhiên bài tiếp theo. Mã điều khiển hiệu ứng mờ dần. Danh sách không có tùy chọn phát ngẫu nhiên riêng.
+Khi cần bản nhạc mới, trình phát chọn ngẫu nhiên và tránh lặp lại bài vừa phát nếu còn bài khác. Danh sách không có tùy chọn phát ngẫu nhiên hay giảm âm lượng dần.
 
 ## Các trường
 
 | Trường | Kiểu | Mô tả |
 | --- | --- | --- |
 | `Scene` | `string` | Tên cảnh áp dụng. Dùng `"default"` khi cảnh không có danh sách chứa bài. |
-| `MusicType` | `string` | `Ambient` là khám phá, `Combat` là chiến đấu, `Force` là cưỡng bức phát tạm thời. Tuyến cảnh chọn loại nhạc. `turn_battle_base` đăng ký tuyến chiến đấu. Cảnh thường dùng `Ambient`. |
+| `MusicType` | `string` | Cảnh thường dùng `Ambient`. Tuyến `Battle` của `turn_battle_base` dùng `Combat`. Kiểu liệt kê còn có `Force`. Các tuyến có sẵn chọn `Ambient` hoặc `Combat`. |
 | `MusicNames` | `string[]` | ID bài nhạc tương đối với `music/`, bỏ phần mở rộng. Bộ nạp hỗ trợ `.ogg` và `.wav`. |
 
 ## Ví dụ danh sách mặc định
@@ -75,7 +75,7 @@ Khi vào cảnh, `PlaylistFactory.CreatePlaylist(sceneName)` chọn danh sách c
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@ Lệnh `music <id>` phát một bài cụ thể.
 
 ## Cách đổi danh sách
 
-1. Khi vào cảnh, `PlaylistFactory.CreatePlaylist(sceneName)` chọn danh sách của cảnh hoặc `"default"`. Cảnh thường bắt đầu với `Ambient`.
+1. `PlaylistFactory.CreatePlaylist(sceneName)` tìm nhạc cho cảnh. Nếu không tìm thấy bài nào, hàm dùng `"default"`. Tuyến tùy chỉnh có thể đặt tên dùng để tra cứu qua `musicScene`.
 2. `SceneRouteRegistry` xác định loại nhạc. `turn_battle_base` đăng ký tuyến `Battle` với `Combat`. Khi quay lại cảnh dùng `Ambient`.
-3. Đổi cảnh sẽ đổi danh sách, mã điều khiển hiệu ứng mờ dần.
+3. Nếu danh sách mới vẫn có bản nhạc hiện tại trong cùng nhóm, trình phát tiếp tục phát. Khi trận đấu kết thúc, trình phát cố khôi phục bản nhạc nền đã lưu.
 4. Với cùng cảnh và `MusicType`, danh sách không rỗng cuối cùng mà `PlaylistFactory` đọc sẽ thay danh sách trước đó.
 
 Bản nhạc được chọn ngẫu nhiên từ nhóm đang phát.

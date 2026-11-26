@@ -3,6 +3,8 @@
 `expressions_base` proporciona el analizador compartido por diálogos, esquemas y estadísticas. Los cálculos funcionan en una novela visual.
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-La última acción requiere `items_base` y el mod que define el objeto. El número aleatorio se calcula una vez y se reutiliza en `ptext` traducido y parámetros.
+En un archivo `.scenario`, `include_syntax: explicit-v1` conserva `${money}` como variable de ejecución. La última acción también requiere `items_base` y contenido que defina el objeto. El valor aleatorio se calcula una vez y se reutiliza en los textos traducidos de `ptext` y en los parámetros de acciones.
 
 | Asignación | Resultado |
 | --- | --- |

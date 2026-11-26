@@ -3,6 +3,8 @@
 `expressions_base` 提供共享解析器，供对话、架构与属性系统使用。视觉小说也可以执行算术。
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-最后一个动作还依赖 `items_base` 和定义物品的内容模组。随机值仅计算一次，在翻译后的 `ptext` 和动作参数中复用。
+在 `.scenario` 文件中，`include_syntax: explicit-v1` 将 `${money}` 保留为运行时变量。最后一个动作还需要 `items_base` 以及定义该物品的内容。随机值只计算一次，译文中的 `ptext` 和动作参数会复用该值。
 
 | 赋值 | 结果 |
 | --- | --- |

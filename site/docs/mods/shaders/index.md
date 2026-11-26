@@ -9,7 +9,7 @@ Put Godot `.gdshader` and `.gdshaderinclude` files in your mod's `shaders/` fold
 | `pixel_art.gdshader` | Pixel-art sampling for a material. |
 | `pixel_art_post_process.gdshader` | Viewport-wide pixelation. |
 | `scene_transition.gdshader` | Animated transition with noise and distortion. |
-| `timed_sprite.gdshader` | Time-based animation of a sprite sheet. |
+| `timed_sprite.gdshader` | Time-of-day lighting and local lights with optional depth and albedo maps. |
 | `interactive_highlight.gdshader` | Highlight for interactive objects. |
 | `avatar.gdshader` | Portrait outline and silhouette mode. |
 | `default.gdshader` | Default canvas item shader. |

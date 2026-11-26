@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から `battle.status` と `battle.profile` を公開し、同じ Godot で複数条件を予約できます。報告の `process_id` と `scene_host_id` を比較して、プロセス再利用とシーン再生成を確認します。`result.scheduled` は予約数です。最初の実験には初撃の失敗があり、衝突性能の比較には使えませんでした。
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## リソースの更新とツールの交換
 
-テクスチャ保存でファイル監視がシーンを再読み込みする場合があります。`MODS_RELOAD`、シーンのインスタンス、フレーム数を比較します。DebugHost が準備済みでもシーン準備中の場合があります。`terrain.species.refresh` に `world` と `species` の ID を渡すと保存資源を再読込してその種だけを交換します。`updated_sessions` とシーン、地形 ID が維持されたことを確認します。実際のフレーム表示やウィンドウの可視性は別に確認できます。
+テクスチャファイルが変わると、監視機能は再読み込みボタンを2分間表示します。変更を反映するには、ボタンを押すか `Ctrl+Shift+R` を押します。`MODS_RELOAD`、シーンのインスタンス、フレーム数を比較します。DebugHost が準備済みでもシーン準備中の場合があります。`terrain.species.refresh` に `world` と `species` の ID を渡すと保存資源を再読込してその種だけを交換します。`updated_sessions` とシーン、地形 ID が維持されたことを確認します。実際のフレーム表示やウィンドウの可視性は別に確認できます。
 
 `IToolDraftState` 対応のツールを入れ替える間は `ui_base` を有効にします。`tool.draft.suspend`、ツール MOD の再読み込み、返った `capture_id` を使う `tool.draft.reopen` の順です。要求ごとに新しい UUID を使います。一時 `cthangover-tool-drafts` に JSON と添付を保存します。`tool.draft.capture` は開いたウィンドウの下書きを保存し、`tool.draft.inspect` で読み、`tool.draft.restore` で既存ウィンドウへ戻せます。
 

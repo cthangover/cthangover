@@ -37,7 +37,7 @@ end
 | `switch_scene` | 进入逻辑场景或注册的路线，例如 `Battle`。`speed=` 默认 4，`hidden=true` 只显示背景。 |
 | `foreground` | 在内容上方设置前景图。空引号清除前景。 |
 | `effect` | 通过 ID 播放 `effects/` 中的场景效果。`EffectFactory` 从文件夹模组加载这些封装场景。 |
-| `music`, `music_pause`, `music_play` | 选择 `playlists/tavern` 等播放列表、暂停或继续当前音乐。 |
+| `music`, `music_pause`, `music_play` | 按 ID 播放曲目、暂停或继续播放。 |
 | `sound` | 用不带扩展名的资源 ID 播放一次音效。 |
 | `light_set` | 用单行 JSON 数组设置至多十个静态光源。每项可设相对于视口的 `x`、`y`、像素 `radius`、`influence` 和 `color`。无参数调用会清空。 |
 | `light_use_time` | 用 `true` 或 `false` 控制时段对光照的影响。 |

@@ -39,7 +39,7 @@ public sealed class ExampleMod : IModInitializer
 | 契約 | 追加内容 |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | シナリオの `action` または専用 DSL コマンド。 |
-| `[SceneEvent]` | `ExecutableEvent` を元にしたシーンイベント。 |
+| `[SceneEvent]` | `IExecutableEvent` を実装するシーンイベントを登録します。 |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | MOD の読み込み処理、セーブデータ、設定。 |
 | `IToolProvider`, `IToolBoxButton` | ツールウィンドウまたはゲームのツールバーボタン。 |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | MOD リソースの解決処理または TSCN ローダーの部品。 |

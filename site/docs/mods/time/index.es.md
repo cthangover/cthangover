@@ -39,7 +39,7 @@ El reloj hace avanzar el tiempo y controla el ciclo de luz con `light_use_time`.
 ## Avance del reloj
 
 - Si está activado, `TimeTickController` usa un temporizador en tiempo real.
-- Las acciones del guion pueden fijar o adelantar la hora.
+- El código de un mod puede fijar el minuto absoluto con `GameData.Instance.Runtime.Time.SetTime(minutes)`. Los paneles de cocina y fabricación usan `AddTime` para avanzar el reloj según la duración de la receta.
 - `TimeData.AddTick()` suma un minuto y recalcula los valores derivados.
 - `TimeData.AddTime(years, months, days, hours, minutes)` añade un intervalo.
 

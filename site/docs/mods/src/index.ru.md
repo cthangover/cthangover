@@ -39,7 +39,7 @@ public sealed class ExampleMod : IModInitializer
 | Контракт | Что добавляет |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | Действие `action` или отдельную команду DSL. |
-| `[SceneEvent]` | Событие сцены на базе `ExecutableEvent`. |
+| `[SceneEvent]` | Регистрирует событие сцены, реализующее `IExecutableEvent`. |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | Обработчики загрузки, сохранения и настройки мода. |
 | `IToolProvider`, `IToolBoxButton` | Окно инструмента или кнопку на игровой панели. |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | Загрузчик ресурсов мода или компонент сборщика TSCN. |

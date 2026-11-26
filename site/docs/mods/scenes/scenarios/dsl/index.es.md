@@ -37,7 +37,7 @@ Usa una `:label` local. Una opción admite `-> :label`, `goto=label` o `:label` 
 | `switch_scene` | Entra en una escena lógica o ruta como `Battle`. `speed=` vale 4 por defecto y `hidden=true` solo muestra el fondo. |
 | `foreground` | Coloca una imagen de primer plano. Una cadena vacía la quita. |
 | `effect` | Reproduce un efecto de `effects/` por ID. `EffectFactory` carga estas escenas empaquetadas de mods en carpetas. |
-| `music`, `music_pause`, `music_play` | Selecciona una lista como `playlists/tavern`, pausa la pista o la reanuda. |
+| `music`, `music_pause`, `music_play` | Reproduce una pista por ID, la pausa o la reanuda. |
 | `sound` | Reproduce un sonido una vez por ID de recurso sin extensión. |
 | `light_set` | Define hasta diez luces estáticas en un JSON de una línea. Cada entrada admite `x`, `y` respecto a la vista, `radius` en píxeles, `influence` y `color`. Sin argumentos las borra. |
 | `light_use_time` | Usa `true` o `false` para activar o desactivar la iluminación según la hora. |

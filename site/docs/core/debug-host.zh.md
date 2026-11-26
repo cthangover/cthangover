@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 例如，Ognishchanin 战斗测试通过 `ognishchanin_game__battle_profile` 提供 `battle.status` 和 `battle.profile`，可在一个 Godot 进程安排多个配置。比较报告中的 `process_id` 与 `scene_host_id`，确认复用进程及预期的场景重建。`result.scheduled` 是入队数量。首次实验出现起手攻击失败，所以结果无法用于比较碰撞表现。
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## 刷新资源和替换工具
 
-保存纹理时，自动模组观察器可能重新加载场景。对比 `MODS_RELOAD`、场景实例和帧计数。DebugHost 就绪且没有错误时，场景仍可能在准备。`terrain.species.refresh` 接收 `world` 和 `species` ID，重读已保存资源并仅替换该物种。检查 `updated_sessions`，并确认场景和地形 ID 保持一致。还可独立核实实际呈现帧与窗口可见性。
+纹理文件有变动时，监视器会显示重载按钮，持续两分钟。点击按钮或按 `Ctrl+Shift+R` 应用更改。对比 `MODS_RELOAD`、场景实例和帧计数。DebugHost 就绪且没有错误时，场景仍可能在准备。`terrain.species.refresh` 接收 `world` 和 `species` ID，重读已保存资源并仅替换该物种。检查 `updated_sessions`，并确认场景和地形 ID 保持一致。还可独立核实实际呈现帧与窗口可见性。
 
 替换实现 `IToolDraftState` 的工具时保持 `ui_base` 活跃。调用 `tool.draft.suspend`，重载工具模组，再用返回的 `capture_id` 调用 `tool.draft.reopen`。每次请求使用新 UUID。临时 `cthangover-tool-drafts` 保存 JSON 与附件。`tool.draft.capture` 捕获打开的窗口，`tool.draft.inspect` 读草稿，`tool.draft.restore` 按路径恢复到现有窗口。
 

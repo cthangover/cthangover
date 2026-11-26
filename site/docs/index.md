@@ -23,8 +23,7 @@ The C# kernel (`Core/`) boots the game, compiles assemblies at runtime, resolves
 scenario DSL (`dialog_base`), characters, items, quests, skills, the world map, time and lighting, the turn-based battle
 platform with its cores (`card_battle`, `ff_battle`), the tile world (`rpg`), the UI toolkit and the main menu.
 
-A **game** is a [collection](mods/collections/): the game's own content mod plus the mechanics it chooses. The project
-ships four of them, all running on the same engine mods and switching inside one process:
+A **game** is a [collection](mods/collections/) of its own content and selected mechanics. The launcher can switch between game collections within one process. The table shows four examples.
 
 | Game | Content | Built from |
 |---|---|---|

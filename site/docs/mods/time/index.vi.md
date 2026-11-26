@@ -39,7 +39,7 @@
 ## Tiến thời gian
 
 - Khi được bật, `TimeTickController` dùng bộ định thời gian thực.
-- Hành động kịch bản có thể đặt hoặc tiến thời gian.
+- Mã mod có thể đặt số phút tuyệt đối bằng `GameData.Instance.Runtime.Time.SetTime(minutes)`. Bảng nấu ăn và chế tạo dùng `AddTime` để tiến đồng hồ theo thời lượng công thức.
 - `TimeData.AddTick()` thêm một phút và tính lại các giá trị liên quan.
 - `TimeData.AddTime(years, months, days, hours, minutes)` thêm khoảng thời gian đã chỉ định.
 

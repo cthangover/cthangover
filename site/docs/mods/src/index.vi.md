@@ -39,7 +39,7 @@ Bộ nạp gom mã nguồn, xử lý tham chiếu, chạy Roslyn rồi nạp ass
 | Hợp đồng | Nội dung bổ sung |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | Hành động `action` hoặc lệnh DSL riêng. |
-| `[SceneEvent]` | Sự kiện cảnh dựa trên `ExecutableEvent`. |
+| `[SceneEvent]` | Đăng ký sự kiện cảnh triển khai `IExecutableEvent`. |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | Hàm gọi lúc nạp, dữ liệu lưu và thiết lập mod. |
 | `IToolProvider`, `IToolBoxButton` | Cửa sổ công cụ hoặc nút trong thanh công cụ trò chơi. |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | Bộ xử lý tài nguyên mod hoặc thành phần bộ nạp TSCN. |

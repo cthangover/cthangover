@@ -9,7 +9,7 @@ Godot의 `.gdshader`와 `.gdshaderinclude` 파일을 모드의 `shaders/`에 넣
 | `pixel_art.gdshader` | 머티리얼에 쓰는 픽셀 아트 샘플링. |
 | `pixel_art_post_process.gdshader` | 뷰포트 전체를 픽셀화. |
 | `scene_transition.gdshader` | 노이즈와 왜곡을 사용하는 장면 전환. |
-| `timed_sprite.gdshader` | 시간에 따른 스프라이트 시트 애니메이션. |
+| `timed_sprite.gdshader` | 시간대 조명과 국소 광원에 사용하며 깊이 맵과 알베도 맵을 추가할 수 있습니다. |
 | `interactive_highlight.gdshader` | 상호작용 오브젝트 강조. |
 | `avatar.gdshader` | 초상화 윤곽과 실루엣 모드. |
 | `default.gdshader` | 2D 요소용 기본 셰이더. |

@@ -3,6 +3,8 @@
 `expressions_base` は会話、スキーマ、能力値で使う共通パーサーを提供します。ビジュアルノベルでも計算できます。
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-最後のアクションには `items_base` とアイテムを定義するコンテンツModも必要です。乱数は1回計算し、翻訳された `ptext` とアクション引数で再利用します。
+`.scenario` ファイルでは、`include_syntax: explicit-v1` により `${money}` が実行時の変数として残ります。最後のアクションには `items_base` とアイテムを定義するコンテンツも必要です。乱数は一度だけ計算し、翻訳済みの `ptext` やアクションの引数で再利用します。
 
 | 代入 | 結果 |
 | --- | --- |

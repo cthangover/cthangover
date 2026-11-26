@@ -37,7 +37,7 @@ end
 | `switch_scene` | 論理シーンや `Battle` などの登録ルートへ移ります。`speed=` は既定 4、`hidden=true` では背景だけを表示します。 |
 | `foreground` | 前景画像を表示します。空文字列で消します。 |
 | `effect` | `effects/` のシーン効果を ID で再生します。`EffectFactory` はフォルダ型 MOD から読み込みます。 |
-| `music`, `music_pause`, `music_play` | `playlists/tavern` などのプレイリストを選び、曲を停止または再開します。 |
+| `music`, `music_pause`, `music_play` | IDを指定して曲を再生し、一時停止や再開もできます。 |
 | `sound` | 拡張子なしのリソース ID で効果音を一度再生します。 |
 | `light_set` | 1 行の JSON 配列で最大 10 個の固定ライトを設定します。画面基準の `x`、`y`、ピクセル単位の `radius`、`influence`、`color` を指定できます。引数を省くと消去します。 |
 | `light_use_time` | `true` / `false` で時刻の影響を切り替えます。 |

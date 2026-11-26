@@ -65,7 +65,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound` 立即播放，剧本继续运行。
+- `sound` 在 `SoundType.UI` 播放，剧本接着执行。另一条 `sound` 命令会替换该播放器正在播放的音效。
 - 不同类型的声音可以同时播放。
 - 每种音效类型有自己的播放器。同类型的新音效会取代当前音效。
 
@@ -108,4 +108,4 @@ audio.PlaySound("battle/card_pick", 4, SoundType.CardAction);
 | `ui/` | 点击、悬停和通知 |
 | `music/` | 音乐放在 `music/` 中 |
 
-`music/` 中的曲目通过 `music`、`music_play`、`music_pause` 控制。详见 `musics/`。
+音乐放在 `music/` 下，用 `music`、`music_play` 和 `music_pause` 控制。要循环播放 `sounds/` 中的场景环境音，请在场景 JSON 中设置 `defaultAmbient`。参见[音乐与播放列表](../musics/)。

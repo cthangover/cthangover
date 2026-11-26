@@ -3,6 +3,8 @@
 `expressions_base` supplies the shared expression parser used by dialogs, schemas and stats. Arithmetic works in a visual novel without RPG or character stats.
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-The final action additionally requires `items_base` and content defining the item. The random value is calculated once and reused, including in translated `ptext` values and action parameters.
+In a `.scenario` file, `include_syntax: explicit-v1` preserves `${money}` as a runtime variable. The final action also requires `items_base` and content defining the item. The random value is calculated once and reused in translated `ptext` values and action parameters.
 
 | Assignment | Result |
 |---|---|

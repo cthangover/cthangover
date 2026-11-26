@@ -9,23 +9,21 @@ Detailed schema for music playlist configuration JSON files.
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-These are the only supported fields. There is no shuffle flag — a random track
-is picked each time playback starts or advances. Fading is hard-coded in the
-engine (~1s delay, then a volume ramp) and cannot be configured per playlist.
+When the player needs a new track, it picks one at random and avoids immediately repeating it if another is available. The playlist has no shuffle or fade settings.
 
 ## Field details
 
 | Field | Type | Description |
 |---|---|---|
 | `Scene` | string | Scene name this playlist applies to (`"default"` is used when no playlist matches the loaded scene) |
-| `MusicType` | string | Category: `Ambient` (exploration), `Combat` (battle), `Force` (transient, normalised to `Ambient`). The registered scene route chooses the music type (`turn_battle_base` supplies the battle route); ordinary scenes use `Ambient` |
+| `MusicType` | string | `Ambient` for ordinary scenes and `Combat` for the `Battle` route from `turn_battle_base`. The enum also includes `Force`. Stock routes select `Ambient` or `Combat`. |
 | `MusicNames` | string[] | Track IDs relative to `music/`, without an extension. The audio loader supports `.ogg` and `.wav` |
 
 ## Real example — default playlist
@@ -79,7 +77,7 @@ matches the scene name (falling back to `"default"`):
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -91,13 +89,10 @@ single track by id.
 
 ## How the engine switches playlists
 
-1. Scene loads → `PlaylistFactory.CreatePlaylist(sceneName)` picks the playlist whose `Scene` matches (fallback `"default"`) → starts playing `Ambient` tracks
+1. `PlaylistFactory.CreatePlaylist(sceneName)` looks for tracks for the scene and falls back to `"default"` if it finds none. A custom route can specify the lookup name as `musicScene`.
 2. The music type comes from the scene-route registry (`SceneRouteRegistry`): `turn_battle_base` registers the `Battle` route with `MusicType` `Combat` → tracks come from that playlist's `Combat` bucket; scenes without a route (and the return to them) play `Ambient`
-3. Scene changes → the new scene's playlist takes over, with the hard-coded fade
+3. If the new playlist still contains the current track in the same category, playback continues. When combat ends, the player tries to restore the saved ambient track.
 4. For the same scene and `MusicType`, the last nonempty track list read by `PlaylistFactory` replaces the previous list.
-
-Playback always picks a random track from the active category bucket — there is
-no ordered or shuffle-flagged mode.
 
 Music types: `Force`, `Combat`, `Ambient`. Mixer buses (`MixerType`): `Sounds`,
 `Musics`, `Ambient` — music plays through the dedicated `Musics` bus.

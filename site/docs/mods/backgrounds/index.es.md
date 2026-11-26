@@ -1,6 +1,6 @@
 # Fondos de escena
 
-Los fondos pueden usar mapas de profundidad para el paralaje y la iluminación dinámica. El cargador de escenas y el comando `background` también buscan una imagen opcional con el sufijo `_albedo`.
+El cargador de escenas y el comando `background` buscan la imagen y sus archivos opcionales `_depth` y `_albedo`. El shader de iluminación 2D usa ambos cuando se activa la iluminación según la hora.
 
 ## Estructura de directorios
 
@@ -35,7 +35,7 @@ meetingmurakami/
 └── 00136-3647329618_depth.png
 ```
 
-Cada fondo de este ejemplo tiene un `_depth.png`. Es una imagen en escala de grises cuyo brillo codifica la profundidad Z de cada píxel. `light_set` usa la profundidad para proyectar sombras dinámicas.
+Cada fondo del ejemplo tiene un `_depth.png` en escala de grises. El shader de iluminación 2D usa sus valores para ajustar el efecto de las luces en cada píxel. `light_set` fija sus posiciones, radios, colores e intensidades.
 
 ## Uso en guiones
 

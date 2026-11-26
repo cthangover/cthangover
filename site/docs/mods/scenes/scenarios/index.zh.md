@@ -14,7 +14,7 @@ light_use_time: true
 ---
 # Script body starts after ---
 background "path/to/bg"
-text "- Hello, traveller." key=locale_key first=marao/normal
+text "- Hello, traveller." key=locale_key first=marao/smile
 select "[What do you do?]" key=choice_key
 option "Ask about the town" key=opt_1 -> :town
 option "Leave" key=opt_2 -> :exit
@@ -49,7 +49,7 @@ end
 scene: home_kitchen
 priority: 10
 ---
-light_set [{"x":0.43,"y":0.58,"radius":500,"influence":1,"color":"#ffff00"},{"x":0.10,"y":0.27,"radius":500,"influence":1,"color":"#ffff00"}]
+light_set [{"x":0.6731463,"y":0.4611617,"radius":500,"influence":1,"color":"#ffff00"},{"x":0.13467516,"y":0.3151215,"radius":500,"influence":1,"color":"#ffff00"}]
 select "A room equipped as a kitchen" key=rooms/kitchen/prompt
 option "Leave" key=rooms/kitchen/opt_exit -> :exit
 
@@ -64,7 +64,7 @@ end
 scene: home_kitchen
 priority: 5
 ---
-light_set [{"x":0.43,"y":0.58,"radius":500,"influence":1,"color":"#ffff00"}]
+light_set [{"x":0.43052286,"y":0.5760054,"radius":500,"influence":1,"color":"#ffff00"},{"x":0.103702,"y":0.26946074,"radius":500,"influence":1,"color":"#ffff00"}]
 select "A room equipped as a kitchen" key=rooms/kitchen/prompt
 option "Leave" key=rooms/kitchen/opt_exit -> :exit
 option "Cook" key=rooms/kitchen/opt_cook -> :cook
@@ -96,6 +96,8 @@ end
 ```
 
 ### 一次性交互事件
+
+此示例来自 `interactive_base` 的 `interactives` 测试套件。
 
 ```scenario
 scene: interactives_test

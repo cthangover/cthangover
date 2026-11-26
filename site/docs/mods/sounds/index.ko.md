@@ -65,7 +65,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound`는 즉시 재생하며 시나리오를 기다리게 하지 않습니다.
+- `sound`는 `SoundType.UI`에서 재생하고 시나리오는 바로 이어집니다. 다음 `sound` 명령은 같은 플레이어에서 재생 중인 소리를 바꿉니다.
 - 다른 종류의 소리는 동시에 재생할 수 있습니다.
 - 종류마다 플레이어가 하나씩 있습니다. 같은 종류의 새 소리는 현재 재생 중인 것을 대체합니다.
 
@@ -108,4 +108,4 @@ audio.PlaySound("battle/card_pick", 4, SoundType.CardAction);
 | `ui/` | 클릭, 마우스 오버 및 알림 |
 | `music/` | 음악 트랙은 `music/`에 넣습니다 |
 
-`music/`의 트랙은 `music`, `music_play`, `music_pause` 명령으로 제어합니다. `musics/` 문서를 참고하세요.
+음악은 `music/`에 두고 `music`, `music_play`, `music_pause`로 제어합니다. `sounds/`의 장소 소리를 반복 재생하려면 씬 JSON에서 `defaultAmbient`를 설정합니다. [음악과 재생 목록](../musics/)을 참고하세요.

@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 La prueba de combate de Ognishchanin ofrece `battle.status` y `battle.profile` mediante `ognishchanin_game__battle_profile`. Puede programar variantes dentro de un proceso Godot. Compara `process_id` y `scene_host_id` de los informes para verificar reutilización y reinicio de escena. `result.scheduled` cuenta los casos en cola. El primer experimento falló en ataques iniciales, por lo que sus cifras no establecieron una comparación de colisiones.
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## Actualizar recursos y sustituir una herramienta
 
-Guardar texturas puede activar el observador de mods y recargar la escena. Compara `MODS_RELOAD`, la instancia de escena y los fotogramas. DebugHost puede estar listo mientras la escena sigue preparándose. `terrain.species.refresh`, con ID `world` y `species`, relee recursos guardados y sustituye esa especie. Verifica `updated_sessions` y que los ID de escena y terreno se conserven. Se puede comprobar por separado la presentación real de fotogramas y la visibilidad de la ventana.
+Cuando cambian los archivos de texturas, el observador muestra un botón de recarga durante dos minutos. Pulsa el botón o `Ctrl+Shift+R` para aplicar los cambios. Compara `MODS_RELOAD`, la instancia de escena y los fotogramas. DebugHost puede estar listo mientras la escena sigue preparándose. `terrain.species.refresh`, con ID `world` y `species`, relee recursos guardados y sustituye esa especie. Verifica `updated_sessions` y que los ID de escena y terreno se conserven. Se puede comprobar por separado la presentación real de fotogramas y la visibilidad de la ventana.
 
 Mantén `ui_base` cargado al sustituir una herramienta que implemente `IToolDraftState`. Ejecuta `tool.draft.suspend`, recarga su mod y llama a `tool.draft.reopen` con el `capture_id` obtenido. Usa un UUID nuevo en cada solicitud. La caché temporal `cthangover-tool-drafts` guarda JSON y adjuntos. `tool.draft.capture` captura una ventana abierta, `tool.draft.inspect` lee la captura y `tool.draft.restore` la aplica a una ventana existente.
 

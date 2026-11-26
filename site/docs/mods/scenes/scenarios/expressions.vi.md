@@ -3,6 +3,8 @@
 `expressions_base` cung cấp bộ phân tích chung cho hội thoại, lược đồ và chỉ số. Tiểu thuyết hình ảnh cũng dùng được phép tính.
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-Hành động cuối cần `items_base` và mod định nghĩa vật phẩm. Giá trị ngẫu nhiên chỉ tính một lần rồi dùng lại trong `ptext` đã dịch và tham số hành động.
+Trong tệp `.scenario`, `include_syntax: explicit-v1` giữ `${money}` làm biến lúc chạy. Hành động cuối cũng cần `items_base` và nội dung định nghĩa vật phẩm. Giá trị ngẫu nhiên chỉ được tính một lần rồi dùng lại trong bản dịch `ptext` và tham số hành động.
 
 | Phép gán | Kết quả |
 | --- | --- |

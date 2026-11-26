@@ -9,21 +9,21 @@
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-다음 곡은 무작위로 선택합니다. 셔플 설정은 없으며 페이드는 코드에서 제어합니다.
+새 곡이 필요하면 플레이어가 무작위로 선택하며 다른 곡이 있으면 연속 재생을 피합니다. 재생 목록에는 셔플이나 페이드 설정이 없습니다.
 
 ## 필드
 
 | 필드 | 형식 | 설명 |
 | --- | --- | --- |
 | `Scene` | `string` | 대상 씬 이름입니다. 비어 있지 않은 목록을 찾지 못하면 `"default"`를 사용합니다. |
-| `MusicType` | `string` | `Ambient`는 탐험, `Combat`은 전투, `Force`는 임시 강제 재생입니다. 씬 경로가 종류를 고르고 `turn_battle_base`가 전투 경로를 등록합니다. 일반 씬은 `Ambient`를 사용합니다. |
+| `MusicType` | `string` | 일반 씬은 `Ambient`, `turn_battle_base`의 `Battle` 경로는 `Combat`을 사용합니다. 열거형에는 `Force`도 있습니다. 기본 경로는 `Ambient` 또는 `Combat`을 선택합니다. |
 | `MusicNames` | `string[]` | `music/` 기준 확장자 없는 트랙 ID입니다. `.ogg`, `.wav`가 지원됩니다. |
 
 ## 기본 목록 예
@@ -75,7 +75,7 @@
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@
 
 ## 전환 과정
 
-1. 씬에 진입하면 `PlaylistFactory.CreatePlaylist(sceneName)`가 씬의 목록이나 `"default"`를 선택합니다. 일반 씬은 `Ambient`로 시작합니다.
+1. `PlaylistFactory.CreatePlaylist(sceneName)`는 씬의 곡을 찾고, 곡이 없으면 `"default"`를 사용합니다. 사용자 정의 경로는 `musicScene`으로 검색할 이름을 지정할 수 있습니다.
 2. `SceneRouteRegistry`에서 종류를 선택합니다. `turn_battle_base`는 `Battle`을 `Combat`으로 등록합니다. 일반 씬으로 돌아오면 `Ambient`를 사용합니다.
-3. 씬을 바꾸면 새 목록을 쓰고 페이드는 코드에서 처리합니다.
+3. 새 재생 목록의 같은 유형에 현재 곡이 있으면 재생을 이어갑니다. 전투가 끝나면 저장해 둔 배경 음악을 복원하려고 합니다.
 4. 같은 장면과 `MusicType`에서 `PlaylistFactory`가 마지막으로 읽은 비어 있지 않은 목록이 이전 목록을 덮어씁니다.
 
 현재 분류에서 곡을 무작위로 고릅니다.

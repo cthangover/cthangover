@@ -39,7 +39,7 @@ El cargador reúne el código fuente, resuelve referencias, ejecuta Roslyn y car
 | Contrato | Qué añade |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | Una acción de guion `action` o un comando propio del DSL. |
-| `[SceneEvent]` | Un evento de escena derivado de `ExecutableEvent`. |
+| `[SceneEvent]` | Registra un evento de escena que implementa `IExecutableEvent`. |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | Notificaciones de carga, datos guardados y ajustes del mod. |
 | `IToolProvider`, `IToolBoxButton` | Una ventana de herramienta o un botón de la barra del juego. |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | Un resolutor de recursos o componente del cargador TSCN. |

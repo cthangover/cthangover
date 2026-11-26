@@ -1,6 +1,6 @@
 # Phông nền cảnh
 
-Ảnh nền có thể dùng bản đồ độ sâu để tạo thị sai và ánh sáng động. Bộ nạp cảnh và lệnh `background` còn tìm ảnh tùy chọn có hậu tố `_albedo`.
+Bộ nạp cảnh và lệnh `background` tìm ảnh nền cùng các ảnh tùy chọn có hậu tố `_depth` và `_albedo`. Shader ánh sáng 2D dùng cả hai ảnh khi bật chiếu sáng theo thời gian.
 
 ## Cấu trúc thư mục
 
@@ -35,7 +35,7 @@ meetingmurakami/
 └── 00136-3647329618_depth.png
 ```
 
-Mỗi phông trong ví dụ có một `_depth.png` thang xám. Độ sáng biểu diễn độ sâu Z của pixel. `light_set` dùng dữ liệu này để đổ bóng động.
+Mỗi phông trong ví dụ có một `_depth.png` thang xám. Shader ánh sáng 2D dùng các giá trị này để điều chỉnh mức tác động của đèn trên từng pixel. `light_set` đặt vị trí, bán kính, màu và mức ảnh hưởng của đèn.
 
 ## Dùng trong kịch bản
 

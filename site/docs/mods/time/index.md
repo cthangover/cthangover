@@ -39,7 +39,7 @@ The in-game clock advances game time and drives the day/night lighting cycle thr
 ## Time advancement
 
 - `TimeTickController` advances time on a real-time timer when enabled
-- Scenario actions can manually set or advance time
+- Mod code can set the absolute minute with `GameData.Instance.Runtime.Time.SetTime(minutes)`. The cooking and crafting panels use `AddTime` to advance the clock by the recipe duration.
 - `TimeData.AddTick()` increments by one minute, recalculating all derived properties
 - `TimeData.AddTime(years, months, days, hours, minutes)` advances by a specific amount
 

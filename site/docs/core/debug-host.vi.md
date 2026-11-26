@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 Ví dụ, bộ thử chiến đấu Ognishchanin cung cấp `battle.status` và `battle.profile` qua `ognishchanin_game__battle_profile`, có thể lên lịch nhiều phương án trong một tiến trình Godot. So `process_id` và `scene_host_id` trong báo cáo để kiểm tra dùng lại tiến trình và đặt lại cảnh. `result.scheduled` đếm ca đã xếp hàng. Thử nghiệm va chạm đầu tiên có lỗi đánh mở màn nên kết quả chưa dùng được để so sánh.
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## Làm mới tài nguyên và thay công cụ
 
-Khi lưu texture, bộ theo dõi mod có thể nạp lại cảnh. So `MODS_RELOAD`, thể hiện cảnh và bộ đếm khung. DebugHost có thể sẵn sàng trong lúc cảnh vẫn đang chuẩn bị. `terrain.species.refresh` nhận ID `world` và `species`, đọc lại tài nguyên đã lưu và chỉ thay loài đó. Kiểm tra `updated_sessions` cũng như ID cảnh và địa hình giữ nguyên. Có thể kiểm tra khung thực tế được hiển thị và cửa sổ riêng với bộ đếm Godot.
+Khi tệp texture thay đổi, bộ theo dõi hiển thị nút nạp lại trong hai phút. Bấm nút hoặc nhấn `Ctrl+Shift+R` để áp dụng thay đổi. So `MODS_RELOAD`, thể hiện cảnh và bộ đếm khung. DebugHost có thể sẵn sàng trong lúc cảnh vẫn đang chuẩn bị. `terrain.species.refresh` nhận ID `world` và `species`, đọc lại tài nguyên đã lưu và chỉ thay loài đó. Kiểm tra `updated_sessions` cũng như ID cảnh và địa hình giữ nguyên. Có thể kiểm tra khung thực tế được hiển thị và cửa sổ riêng với bộ đếm Godot.
 
 Giữ `ui_base` hoạt động khi thay công cụ hỗ trợ `IToolDraftState`. Chạy `tool.draft.suspend`, nạp lại mod công cụ, rồi gọi `tool.draft.reopen` với `capture_id` nhận được. Mỗi yêu cầu dùng UUID mới. Thư mục tạm `cthangover-tool-drafts` lưu JSON và tệp đính kèm. `tool.draft.capture` chụp cửa sổ mở, `tool.draft.inspect` đọc bản chụp và `tool.draft.restore` áp vào cửa sổ đang có.
 

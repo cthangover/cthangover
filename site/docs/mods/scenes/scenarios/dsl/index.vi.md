@@ -37,7 +37,7 @@ Dùng `:label` cục bộ. Mục chọn ưu tiên `-> :label`, `goto=label`, r�
 | `switch_scene` | Vào cảnh logic hoặc tuyến đã đăng ký như `Battle`. `speed=` mặc định 4, `hidden=true` chỉ hiện nền. |
 | `foreground` | Đặt ảnh phía trước nội dung. Chuỗi rỗng sẽ xóa ảnh. |
 | `effect` | Phát hiệu ứng cảnh theo ID trong `effects/`. `EffectFactory` nạp các cảnh này từ mod dạng thư mục. |
-| `music`, `music_pause`, `music_play` | Chọn danh sách như `playlists/tavern`, tạm dừng hoặc tiếp tục nhạc. |
+| `music`, `music_pause`, `music_play` | Phát bản nhạc theo ID, tạm dừng hoặc tiếp tục phát. |
 | `sound` | Phát một lần âm thanh theo ID tài nguyên không có đuôi. |
 | `light_set` | Đặt tối đa mười đèn tĩnh bằng mảng JSON một dòng. Các mục có `x`, `y` theo khung nhìn, `radius` theo pixel, `influence` và `color`. Không có đối số thì xóa đèn. |
 | `light_use_time` | Dùng `true` hoặc `false` để bật tắt ảnh hưởng của thời gian trong ngày. |

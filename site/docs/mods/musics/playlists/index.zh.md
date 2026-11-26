@@ -9,21 +9,21 @@
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-播放下一首时随机选择曲目。播放列表没有随机开关，淡出由代码控制。
+需要播放新曲目时，播放器会随机选择，并在有其他曲目可选时避免马上重复。播放列表没有随机顺序或淡出设置。
 
 ## 字段
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `Scene` | `string` | 适用的场景名称。当前场景没有非空播放列表时使用 `"default"`。 |
-| `MusicType` | `string` | `Ambient` 用于探索，`Combat` 用于战斗，`Force` 表示临时强制播放。场景路由决定类型，战斗路由由 `turn_battle_base` 注册。普通场景使用 `Ambient`。 |
+| `MusicType` | `string` | 普通场景使用 `Ambient`，`turn_battle_base` 的 `Battle` 路由使用 `Combat`。枚举还包含 `Force`。内置路由会选择 `Ambient` 或 `Combat`。 |
 | `MusicNames` | `string[]` | 曲目 ID 相对于 `music/`，省略扩展名。加载器支持 `.ogg` 和 `.wav`。 |
 
 ## 默认播放列表示例
@@ -75,7 +75,7 @@
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@
 
 ## 切换播放列表
 
-1. 进入时由 `PlaylistFactory.CreatePlaylist(sceneName)` 选择当前列表或 `"default"`。普通场景从 `Ambient` 开始。
+1. `PlaylistFactory.CreatePlaylist(sceneName)` 查找该场景的曲目，找不到时用 `"default"`。自定义路由可通过 `musicScene` 指定查找名称。
 2. `SceneRouteRegistry` 选择类型。`turn_battle_base` 注册 `Battle` 路由，类型为 `Combat`。返回普通场景时用 `Ambient`。
-3. 切换场景时启用新列表，淡出由代码负责。
+3. 如果新播放列表的同一类别中仍有当前曲目，就继续播放。战斗结束时，播放器会尝试恢复保存的背景曲目。
 4. 对于同一场景和 `MusicType`，`PlaylistFactory` 最后读取的非空列表会替换之前的列表。
 
 系统在当前类别随机选曲。

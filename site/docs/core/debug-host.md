@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 For example, the Ognishchanin battle profiling fixture exposes `battle.status` and `battle.profile` from `ognishchanin_game__battle_profile`. The matrix can schedule multiple variants in one Godot process. Compare `process_id` and `scene_host_id` in the reports to verify process reuse and the expected scene reset. `result.scheduled` only counts scheduled cases. The first collision experiment included opening-strike failures, so its measurements did not establish a performance comparison.
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## Refresh resources and replace a tool
 
-When textures are saved, an automatic mod watcher can reload the scene. Compare `MODS_RELOAD`, the scene instance and the frame counters. A ready DebugHost and quiet error feed can coexist with a scene that is still preparing. `terrain.species.refresh` with a `world` and `species` ID reads the persisted terrain resources and replaces just that species. Verify `updated_sessions` and unchanged scene and terrain IDs. GPU presentation and visible windows can be checked separately from Godot counters.
+After texture files change, the watcher offers a reload button for up to two minutes. Use the button or press `Ctrl+Shift+R` to apply the changes. Compare `MODS_RELOAD`, the scene instance and the frame counters. A ready DebugHost and quiet error feed can coexist with a scene that is still preparing. `terrain.species.refresh` with a `world` and `species` ID reads the persisted terrain resources and replaces just that species. Verify `updated_sessions` and unchanged scene and terrain IDs. GPU presentation and visible windows can be checked separately from Godot counters.
 
 Keep `ui_base` active while replacing a tool that supports `IToolDraftState`. Run `tool.draft.suspend`, reload the tool’s mod, then run `tool.draft.reopen` with the returned `capture_id`. Use a fresh UUID for every request. The cache stores JSON and draft attachments beneath the process account’s temporary `cthangover-tool-drafts` directory. `tool.draft.capture` can snapshot an open window, `tool.draft.inspect` reads the snapshot and `tool.draft.restore` restores to an existing window path.
 

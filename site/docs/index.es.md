@@ -21,7 +21,7 @@ El núcleo C# (`Core/`) arranca el juego, compila ensamblados en ejecución, res
 
 Los mods de motor (`*_base`) aportan los componentes del juego. Incluyen el entorno 2D `shell2d_base`, el diálogo y el DSL `dialog_base`, personajes, objetos, misiones, habilidades, mapa del mundo, tiempo e iluminación, combate por turnos con `card_battle` y `ff_battle`, mundo de teselas `rpg`, interfaz y menú.
 
-Cada juego es una [colección](mods/collections/) que reúne su contenido y las mecánicas elegidas. El mismo proceso puede cambiar entre estas colecciones.
+Cada juego es una [colección](mods/collections/) que reúne su contenido y las mecánicas elegidas. El lanzador puede cambiar de colección dentro del mismo proceso. La tabla muestra cuatro ejemplos.
 
 | Juego | Mods de contenido | Jugabilidad |
 | --- | --- | --- |

@@ -9,7 +9,7 @@
 | `pixel_art.gdshader` | Lấy mẫu pixel art cho vật liệu. |
 | `pixel_art_post_process.gdshader` | Tạo hiệu ứng điểm ảnh cho toàn khung nhìn. |
 | `scene_transition.gdshader` | Chuyển cảnh bằng nhiễu và biến dạng. |
-| `timed_sprite.gdshader` | Hoạt ảnh sprite sheet theo thời gian. |
+| `timed_sprite.gdshader` | Ánh sáng theo thời gian trong ngày và đèn cục bộ, có thể dùng bản đồ độ sâu và albedo. |
 | `interactive_highlight.gdshader` | Làm nổi bật vật thể tương tác. |
 | `avatar.gdshader` | Đường viền và bóng chân dung. |
 | `default.gdshader` | Shader mặc định cho thành phần 2D. |

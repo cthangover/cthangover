@@ -9,7 +9,7 @@
 | `pixel_art.gdshader` | Пиксельная выборка для материала. |
 | `pixel_art_post_process.gdshader` | Пикселизация всего окна просмотра. |
 | `scene_transition.gdshader` | Переход с шумом и искажением. |
-| `timed_sprite.gdshader` | Анимация спрайт-листа по времени. |
+| `timed_sprite.gdshader` | Освещение по времени суток и локальные источники света с необязательными картами глубины и альбедо. |
 | `interactive_highlight.gdshader` | Подсветка интерактивных объектов. |
 | `avatar.gdshader` | Контур и силуэт портрета. |
 | `default.gdshader` | Базовый шейдер для 2D-элементов. |

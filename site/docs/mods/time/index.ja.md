@@ -39,7 +39,7 @@
 ## 時間を進める
 
 - 有効なときは `TimeTickController` が実時間タイマーで時計を進めます。
-- シナリオアクションで時刻を設定したり進めたりできます。
+- Modのコードは `GameData.Instance.Runtime.Time.SetTime(minutes)` で経過分数を設定できます。料理とクラフトのパネルは `AddTime` でレシピにかかる時間だけ時計を進めます。
 - `TimeData.AddTick()` は1分進め、各値を再計算します。
 - `TimeData.AddTime(years, months, days, hours, minutes)` は指定した時間を加えます。
 

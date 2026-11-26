@@ -21,7 +21,7 @@ Lõi C# (`Core/`) khởi động game, biên dịch assembly trong lúc chạy, 
 
 Trò chơi chọn các thành phần từ mod động cơ (`*_base`), gồm khung 2D `shell2d_base`, hội thoại và DSL `dialog_base`, nhân vật, vật phẩm, nhiệm vụ, kỹ năng, bản đồ thế giới, thời gian và ánh sáng, chiến đấu theo lượt với `card_battle` hoặc `ff_battle`, thế giới ô vuông `rpg`, giao diện và menu.
 
-Mỗi trò chơi là một [bộ sưu tập](mods/collections/) gồm nội dung riêng và các cơ chế được chọn. Có thể chuyển giữa những bộ sưu tập sau trong cùng một tiến trình.
+Mỗi trò chơi là một [bộ sưu tập](mods/collections/) gồm nội dung riêng và các cơ chế được chọn. Trình khởi chạy có thể chuyển giữa các bộ sưu tập trò chơi trong cùng một tiến trình. Bảng dưới đây đưa ra bốn ví dụ.
 
 | Trò chơi | Mod nội dung | Cách chơi |
 | --- | --- | --- |

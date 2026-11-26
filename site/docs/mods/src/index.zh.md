@@ -39,7 +39,7 @@ public sealed class ExampleMod : IModInitializer
 | 接口或特性 | 用途 |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | 添加脚本 `action` 或独立的 DSL 命令。 |
-| `[SceneEvent]` | 基于 `ExecutableEvent` 添加场景事件。 |
+| `[SceneEvent]` | 注册实现 `IExecutableEvent` 的场景事件。 |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | 提供模组加载回调、存档数据和设置。 |
 | `IToolProvider`, `IToolBoxButton` | 添加工具窗口或游戏工具栏按钮。 |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | 添加模组资源解析器或 TSCN 加载组件。 |

@@ -56,9 +56,11 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 예를 들어 Ognishchanin 전투 테스트의 `ognishchanin_game__battle_profile`은 `battle.status`와 `battle.profile`을 제공합니다. 여러 변형을 같은 Godot 프로세스에 예약할 수 있습니다. 보고서 `process_id`와 `scene_host_id`로 재사용과 씬 재설정을 확인합니다. `result.scheduled`는 예약 개수입니다. 첫 실험에서 첫 공격이 실패한 사례가 있어 충돌 성능 비교에는 쓸 수 없었습니다.
 
+<a id="repeated-location-preparation-after-editing-textures"></a>
+
 ## 리소스 갱신과 도구 교체
 
-텍스처를 저장하면 모드 감시기가 씬을 다시 로드할 수 있습니다. `MODS_RELOAD`, 씬 인스턴스와 프레임 수를 비교합니다. DebugHost가 준비되어도 씬은 준비 중일 수 있습니다. `terrain.species.refresh`에 `world`, `species` ID를 주면 저장한 리소스를 다시 읽고 해당 종만 바꿉니다. `updated_sessions`와 씬·지형 ID가 유지되는지 확인합니다. 실제 표시 프레임과 창 가시성은 별도로 검사할 수 있습니다.
+텍스처 파일이 바뀌면 감시기가 2분 동안 다시 로드 버튼을 표시합니다. 변경 사항을 적용하려면 버튼을 누르거나 `Ctrl+Shift+R`을 누릅니다. `MODS_RELOAD`, 씬 인스턴스와 프레임 수를 비교합니다. DebugHost가 준비되어도 씬은 준비 중일 수 있습니다. `terrain.species.refresh`에 `world`, `species` ID를 주면 저장한 리소스를 다시 읽고 해당 종만 바꿉니다. `updated_sessions`와 씬·지형 ID가 유지되는지 확인합니다. 실제 표시 프레임과 창 가시성은 별도로 검사할 수 있습니다.
 
 `IToolDraftState`를 지원하는 도구를 교체하는 동안 `ui_base`를 켜 둡니다. `tool.draft.suspend`를 실행하고 도구 모드를 다시 로드한 뒤 반환된 `capture_id`로 `tool.draft.reopen`을 호출합니다. 요청마다 새 UUID를 씁니다. 임시 `cthangover-tool-drafts`는 JSON과 첨부를 저장합니다. `tool.draft.capture`는 열린 창을 캡처하고 `tool.draft.inspect`는 읽으며 `tool.draft.restore`는 기존 창에 복원합니다.
 

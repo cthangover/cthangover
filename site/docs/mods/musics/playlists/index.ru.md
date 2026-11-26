@@ -9,21 +9,21 @@
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-Отдельного параметра перемешивания нет. При выборе следующего трека движок выбирает случайный трек. Плавное затухание задаётся кодом и не настраивается в файле плейлиста.
+Когда нужен новый трек, проигрыватель выбирает его случайно и по возможности избегает немедленного повтора. В файле плейлиста нет настроек перемешивания и затухания.
 
 ## Поля
 
 | Поле | Тип | Значение |
 | --- | --- | --- |
 | `Scene` | `string` | Имя сцены. Если у сцены нет непустого плейлиста, используется `"default"`. |
-| `MusicType` | `string` | `Ambient` используется при исследовании, `Combat` — в бою, `Force` служит для временного принудительного трека. Тип выбирает маршрут сцены, а боевой маршрут задаёт `turn_battle_base`. В обычной сцене используется `Ambient`. |
+| `MusicType` | `string` | `Ambient` для обычных сцен и `Combat` для маршрута `Battle` из `turn_battle_base`. В перечислении также есть `Force`. Штатные маршруты выбирают `Ambient` или `Combat`. |
 | `MusicNames` | `string[]` | ID треков относительно `music/` без расширений. Загрузчик поддерживает `.ogg` и `.wav`. |
 
 ## Пример плейлиста по умолчанию
@@ -75,7 +75,7 @@
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@
 
 ## Как меняется музыка
 
-1. При входе в сцену `PlaylistFactory.CreatePlaylist(sceneName)` выбирает её плейлист либо `"default"`. Обычная сцена начинает с `Ambient`.
+1. `PlaylistFactory.CreatePlaylist(sceneName)` ищет треки для сцены. Если список пуст, используется `"default"`. Пользовательский маршрут может задать имя для поиска через `musicScene`.
 2. `SceneRouteRegistry` задаёт тип. `turn_battle_base` регистрирует маршрут `Battle` с типом `Combat`. При возвращении используется `Ambient`.
-3. При смене сцены меняется плейлист. Затухание регулирует код.
+3. Если текущий трек есть в той же категории нового плейлиста, он продолжает звучать. По окончании боя проигрыватель пытается восстановить сохранённый фоновый трек.
 4. Для одной сцены и `MusicType` последний прочитанный `PlaylistFactory` непустой список заменяет предыдущий.
 
 Треки выбираются случайно в активной группе.

@@ -9,21 +9,21 @@ Referencia del formato de listas de reproducción.
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-No hay campo de reproducción aleatoria. El motor elige una pista al azar al avanzar. El código controla el desvanecimiento para todas las listas.
+Cuando el reproductor necesita una pista nueva, elige una al azar y evita repetir la anterior si hay otra disponible. La lista no tiene ajustes de orden aleatorio ni de desvanecimiento.
 
 ## Campos
 
 | Campo | Tipo | Descripción |
 | --- | --- | --- |
 | `Scene` | `string` | Nombre de escena. `"default"` se usa si la escena carece de una lista no vacía. |
-| `MusicType` | `string` | `Ambient` es exploración, `Combat` es combate y `Force` es una pista forzada transitoria. La ruta de escena elige el tipo. `turn_battle_base` registra la ruta de combate. En escenas ordinarias se usa `Ambient`. |
+| `MusicType` | `string` | `Ambient` para escenas normales y `Combat` para la ruta `Battle` de `turn_battle_base`. El enum también contiene `Force`. Las rutas incluidas seleccionan `Ambient` o `Combat`. |
 | `MusicNames` | `string[]` | IDs de pista relativos a `music/`, sin extensión. El cargador acepta `.ogg` y `.wav`. |
 
 ## Ejemplo de lista predeterminada
@@ -75,7 +75,7 @@ Al entrar, `PlaylistFactory.CreatePlaylist(sceneName)` busca un `Scene` coincide
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@ Al entrar, `PlaylistFactory.CreatePlaylist(sceneName)` busca un `Scene` coincide
 
 ## Cambio de lista
 
-1. Al entrar, `PlaylistFactory.CreatePlaylist(sceneName)` elige la lista de la escena o `"default"`. Una escena ordinaria comienza con `Ambient`.
+1. `PlaylistFactory.CreatePlaylist(sceneName)` busca pistas para la escena. Si no encuentra ninguna, usa `"default"`. Una ruta personalizada puede indicar el nombre de búsqueda con `musicScene`.
 2. `SceneRouteRegistry` elige el tipo. `turn_battle_base` registra `Battle` con `Combat`. Al volver de la batalla se usa `Ambient`.
-3. Al cambiar de escena se aplica la nueva lista. El código controla el desvanecimiento.
+3. Si la pista actual sigue en la misma categoría de la nueva lista, continúa sonando. Al terminar el combate, el reproductor intenta recuperar la pista ambiental guardada.
 4. Para una misma escena y `MusicType`, la última lista no vacía que lee `PlaylistFactory` sustituye a la anterior.
 
 El sistema elige al azar dentro de la categoría activa.

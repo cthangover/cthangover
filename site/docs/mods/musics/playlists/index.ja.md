@@ -9,21 +9,21 @@
   "Scene": "scene_name",                // Scene name this playlist targets ("default" = fallback for any scene)
   "Musics": [
     {
-      "MusicType": "Force | Combat | Ambient",  // Category: Ambient (explore), Combat (battle), Force (transient)
-      "MusicNames": ["track1", "track2", "..."]   // Track IDs relative to music/ without extensions
+      "MusicType": "Ambient",  // Category: Ambient (explore), Combat (battle)
+      "MusicNames": ["track1", "track2"]   // Track IDs relative to music/ without extensions
     }
   ]
 }
 ```
 
-次の曲は無作為に選ばれます。シャッフル設定はなく、フェードはコードで処理されます。
+新しい曲が必要になると、プレーヤーは無作為に選び、別の曲があれば連続再生を避けます。プレイリストにシャッフルやフェードの設定はありません。
 
 ## 各フィールド
 
 | フィールド | 型 | 説明 |
 | --- | --- | --- |
 | `Scene` | `string` | 対象シーン名。対応する空でないリストがなければ `"default"` を使います。 |
-| `MusicType` | `string` | `Ambient` は探索、`Combat` は戦闘、`Force` は一時的な強制再生です。シーンルートで種類を決め、戦闘ルートは `turn_battle_base` が登録します。通常のシーンは `Ambient` です。 |
+| `MusicType` | `string` | 通常のシーンは `Ambient`、`turn_battle_base` の `Battle` ルートは `Combat` を使います。列挙型には `Force` もあります。標準のルートは `Ambient` または `Combat` を選びます。 |
 | `MusicNames` | `string[]` | `music/` からの相対トラックIDで、拡張子を省きます。`.ogg` と `.wav` に対応します。 |
 
 ## 既定のリストの例
@@ -75,7 +75,7 @@
 
 ```jsonc
 {
-  "name": "town_tavern"    // Scene ID — playlists with "Scene": "town_tavern" apply here
+  "name": "tavern"    // Scene ID — playlists with "Scene": "tavern" apply here
 }
 ```
 
@@ -85,9 +85,9 @@
 
 ## 切り替えの流れ
 
-1. シーンに入ると `PlaylistFactory.CreatePlaylist(sceneName)` がそのリストか `"default"` を選びます。通常のシーンは `Ambient` で始まります。
+1. `PlaylistFactory.CreatePlaylist(sceneName)` がシーンの曲を探し、見つからなければ `"default"` を使います。カスタムルートでは `musicScene` で検索名を指定できます。
 2. `SceneRouteRegistry` が種類を決めます。`turn_battle_base` の `Battle` ルートは `Combat` です。戻るシーンでは `Ambient` を使います。
-3. シーン切り替えでリストが変わり、フェードはコードで処理します。
+3. 新しいリストの同じ種類に現在の曲があれば、再生を続けます。戦闘終了時には、保存した環境曲の復元を試みます。
 4. 同じシーンと `MusicType` では、`PlaylistFactory` が最後に読んだ空でないリストが以前のものを置き換えます。
 
 曲は現在のグループから無作為に選ばれます。

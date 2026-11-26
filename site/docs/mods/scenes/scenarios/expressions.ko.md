@@ -3,6 +3,8 @@
 `expressions_base`는 대화, 스키마, 능력치에서 사용하는 공통 파서를 제공합니다. 비주얼 노벨에서도 계산할 수 있습니다.
 
 ```scenario
+include_syntax: explicit-v1
+---
 set money=rnd(3,5)
 cset total "1+2+${money}"
 ptext "You found ${money} coins."
@@ -10,7 +12,7 @@ action item.add id=money/coin count=${money}
 end
 ```
 
-마지막 동작에는 `items_base`와 아이템을 정의한 모드가 필요합니다. 난수는 한 번 계산하여 번역된 `ptext`와 동작 매개변수에 재사용합니다.
+`.scenario` 파일에서 `include_syntax: explicit-v1`은 `${money}`를 실행 시점의 변수로 유지합니다. 마지막 액션에는 `items_base`와 해당 아이템을 정의한 콘텐츠도 필요합니다. 무작위 값은 한 번만 계산하며 번역된 `ptext`와 액션 매개변수에 재사용합니다.
 
 | 할당 | 결과 |
 | --- | --- |

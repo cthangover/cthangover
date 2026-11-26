@@ -39,7 +39,7 @@ public sealed class ExampleMod : IModInitializer
 | 계약 | 추가하는 기능 |
 |---|---|
 | `IScenarioAction`, `IScenarioCommandStrategy` | 시나리오 `action` 또는 별도의 DSL 명령입니다. |
-| `[SceneEvent]` | `ExecutableEvent` 기반 씬 이벤트입니다. |
+| `[SceneEvent]` | `IExecutableEvent`를 구현하는 씬 이벤트를 등록합니다. |
 | `IModInitializer`, `IModSaveable`, `IModSettings` | 모드 로드 콜백, 저장 데이터, 설정입니다. |
 | `IToolProvider`, `IToolBoxButton` | 도구 창 또는 게임 도구 모음 버튼입니다. |
 | `IModAssetResolver`, `ISectionParser`, `IPropertyResolver` | 모드 리소스 해석기 또는 TSCN 로더의 구성 요소입니다. |

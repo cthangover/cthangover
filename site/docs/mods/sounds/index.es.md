@@ -65,7 +65,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound` se ejecuta de inmediato y deja que el guion continúe.
+- `sound` inicia la reproducción en `SoundType.UI` y el guion continúa. Otro comando `sound` sustituye el sonido en ese reproductor.
 - Los tipos distintos pueden sonar a la vez.
 - Cada tipo tiene su reproductor. Un efecto del mismo tipo sustituye al actual.
 
@@ -108,4 +108,4 @@ Organiza los efectos en los subdirectorios que necesites.
 | `ui/` | Clics, puntero y notificaciones |
 | `music/` | Las pistas de música van en `music/` |
 
-Para pistas de `music/`, usa `music`, `music_play` y `music_pause`. Consulta `musics/`.
+Guarda la música en `music/` y contrólala con `music`, `music_play` y `music_pause`. Para un sonido de ambiente en bucle de `sounds/`, usa `defaultAmbient` en el JSON de la escena. Consulta [Música y listas](../musics/).

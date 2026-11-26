@@ -65,7 +65,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound` はすぐに再生し、シナリオは続行します。
+- `sound` は `SoundType.UI` で再生し、シナリオはそのまま続きます。次の `sound` コマンドは同じプレーヤーの音を置き換えます。
 - 異なる種類の音は同時に鳴らせます。
 - 各種類にプレイヤーがあり、同じ種類の新しい音が再生中の音に置き換わります。
 
@@ -108,4 +108,4 @@ audio.PlaySound("battle/card_pick", 4, SoundType.CardAction);
 | `ui/` | クリック、ホバー、通知 |
 | `music/` | 音楽トラックは `music/` へ置きます |
 
-`music/` の曲は `music`、`music_play`、`music_pause` で操作します。`musics/` を参照してください。
+曲は `music/` に置き、`music`、`music_play`、`music_pause` で操作します。`sounds/` の環境音をループするには、シーンの JSON に `defaultAmbient` を設定します。[音楽とプレイリスト](../musics/)を参照してください。

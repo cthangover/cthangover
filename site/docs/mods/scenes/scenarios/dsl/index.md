@@ -37,7 +37,7 @@ Use a local `:label`. An option can use `-> :label`, `goto=label` or a positiona
 | `switch_scene` | Enter a logical scene or registered route such as `Battle`. `speed=` defaults to 4 and `hidden=true` enters with background only. |
 | `foreground` | Set a foreground image above the content. An empty quoted string clears it. |
 | `effect` | Play a scene effect by ID from `effects/`. `EffectFactory` loads these packed scenes from folder mods. |
-| `music`, `music_pause`, `music_play` | Select a playlist such as `playlists/tavern`, pause the current track, or resume it. |
+| `music`, `music_pause`, `music_play` | Play a track by ID, pause it, or resume it. |
 | `sound` | Play a one-shot sound by resource ID, without an extension. |
 | `light_set` | Set up to ten static lights using a JSON array on one line. Entries can set `x`, `y` relative to the viewport, `radius` in pixels, `influence` and `color`. Call with no argument to clear them. |
 | `light_use_time` | Use `true` or `false` to control lighting based on the time of day. |

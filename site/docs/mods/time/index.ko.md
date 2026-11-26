@@ -39,7 +39,7 @@
 ## 시간 진행
 
 - 활성화된 `TimeTickController`는 실시간 타이머로 시계를 진행합니다.
-- 시나리오 동작은 시간을 직접 설정하거나 진행할 수 있습니다.
+- 모드 코드는 `GameData.Instance.Runtime.Time.SetTime(minutes)`로 경과 분을 설정할 수 있습니다. 요리와 제작 패널은 `AddTime`으로 레시피에 걸리는 시간만큼 시계를 진행합니다.
 - `TimeData.AddTick()`은 1분을 더하고 파생 값을 다시 계산합니다.
 - `TimeData.AddTime(years, months, days, hours, minutes)`는 지정한 시간만큼 진행합니다.
 

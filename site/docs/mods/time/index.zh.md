@@ -39,7 +39,7 @@
 ## 推进时间
 
 - 启用时，`TimeTickController` 使用实时定时器。
-- 剧本动作可以手动设定或推进时间。
+- 模组代码可以用 `GameData.Instance.Runtime.Time.SetTime(minutes)` 设置绝对分钟数。烹饪和制作面板通过 `AddTime` 按配方耗时推进时钟。
 - `TimeData.AddTick()` 增加一分钟并重新计算派生属性。
 - `TimeData.AddTime(years, months, days, hours, minutes)` 增加指定时长。
 

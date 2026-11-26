@@ -1,6 +1,6 @@
 # Backgrounds
 
-Scene background images with optional depth maps for parallax and dynamic lighting. The scene loader and the `background` command also look for an optional image with the `_albedo` suffix.
+The scene loader and the `background` command look for an image and its optional `_depth` and `_albedo` companions. The 2D lighting shader uses both companions when time-based lighting is enabled.
 
 ## Directory structure
 
@@ -35,7 +35,7 @@ meetingmurakami/
 └── 00136-3647329618_depth.png
 ```
 
-Each background has a matching `_depth.png` — a grayscale image where brightness encodes the Z-depth of each pixel. The `light_set` command uses it to cast dynamic shadows.
+Each background in this example has a grayscale `_depth.png`. The 2D lighting shader uses its values to scale the effect of lights at each pixel. `light_set` sets light positions, radii, colors and influence.
 
 ## Usage in scenarios
 

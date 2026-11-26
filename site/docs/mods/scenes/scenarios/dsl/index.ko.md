@@ -37,7 +37,7 @@ end
 | `switch_scene` | 논리 씬이나 `Battle` 같은 등록 경로로 들어갑니다. `speed=` 기본값은 4이고 `hidden=true`는 배경만 표시합니다. |
 | `foreground` | 앞에 이미지를 띄웁니다. 빈 문자열로 지웁니다. |
 | `effect` | `effects/`의 씬 효과를 ID로 재생합니다. `EffectFactory`는 폴더 모드에서 패킹 씬을 로드합니다. |
-| `music`, `music_pause`, `music_play` | `playlists/tavern` 같은 재생 목록을 고르거나 현재 음악을 일시 정지하고 이어서 재생합니다. |
+| `music`, `music_pause`, `music_play` | ID로 곡을 재생하거나 일시 정지하고 이어서 재생합니다. |
 | `sound` | 확장자 없는 리소스 ID로 효과음을 한 번 재생합니다. |
 | `light_set` | 한 줄 JSON 배열로 정적 광원을 최대 열 개 설정합니다. 뷰포트 기준 `x`, `y`, 픽셀 단위 `radius`, `influence`, `color`를 쓸 수 있습니다. 인수를 생략하면 지웁니다. |
 | `light_use_time` | `true` 또는 `false`로 시간대에 따른 조명을 켜고 끕니다. |

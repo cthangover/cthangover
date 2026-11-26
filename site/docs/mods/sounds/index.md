@@ -69,7 +69,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound` plays immediately and does not block script execution
+- `sound` starts playback on `SoundType.UI` and the script continues. Another `sound` command replaces the current sound on that player.
 - Multiple sounds can play simultaneously
 - Each sound type has its own player. A new sound of the same type replaces the current one
 
@@ -122,4 +122,4 @@ Categories are organizational, not enforced. Use whatever folder structure fits 
 | `ui/` | Interface feedback: clicks, hovers, notifications |
 | `music/` | Note: music tracks go in `music/`, not `sounds/` |
 
-For music / ambient tracks, use `music/` and the `music`/`music_play`/`music_pause` scenario commands instead. See `musics/` documentation.
+Put music in `music/` and control it with `music`, `music_play` and `music_pause`. For a looping location sound from `sounds/`, set `defaultAmbient` in the scene JSON. See [Music and playlists](../musics/).

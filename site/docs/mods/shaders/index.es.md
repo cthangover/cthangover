@@ -9,7 +9,7 @@ Coloca los archivos Godot `.gdshader` y `.gdshaderinclude` en `shaders/` de tu m
 | `pixel_art.gdshader` | Muestreo de píxel para un material. |
 | `pixel_art_post_process.gdshader` | Pixelado de toda la vista. |
 | `scene_transition.gdshader` | Transición animada con ruido y distorsión. |
-| `timed_sprite.gdshader` | Animación temporal de una hoja de sprites. |
+| `timed_sprite.gdshader` | Iluminación según la hora y luces locales con mapas opcionales de profundidad y albedo. |
 | `interactive_highlight.gdshader` | Resaltado de objetos interactivos. |
 | `avatar.gdshader` | Contorno y modo de silueta de retratos. |
 | `default.gdshader` | Sombreador base para elementos 2D. |

@@ -65,7 +65,7 @@ delay 0.5
 sound ui/new_character
 ```
 
-- `sound` phát ngay và kịch bản vẫn tiếp tục.
+- `sound` phát qua `SoundType.UI` và kịch bản tiếp tục ngay. Lệnh `sound` tiếp theo thay âm đang phát trên cùng bộ phát.
 - Có thể phát đồng thời âm thanh thuộc các loại khác nhau.
 - Mỗi loại âm thanh có một bộ phát. Âm mới cùng loại thay âm đang phát.
 
@@ -108,4 +108,4 @@ Có thể sắp xếp các thư mục con theo nhu cầu.
 | `ui/` | Nhấp, rê chuột và thông báo |
 | `music/` | Bản nhạc đặt trong `music/` |
 
-Dùng `music`, `music_play`, `music_pause` cho bản nhạc từ `music/`. Xem mục `musics/`.
+Đặt nhạc trong `music/` và điều khiển bằng `music`, `music_play`, `music_pause`. Để lặp âm thanh địa điểm từ `sounds/`, đặt `defaultAmbient` trong JSON của cảnh. Xem [Nhạc và danh sách phát](../musics/).

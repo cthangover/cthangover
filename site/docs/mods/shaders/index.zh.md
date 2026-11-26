@@ -9,7 +9,7 @@
 | `pixel_art.gdshader` | 用于材质的像素风采样。 |
 | `pixel_art_post_process.gdshader` | 整个视口的像素化。 |
 | `scene_transition.gdshader` | 带噪声和扭曲的动态过渡。 |
-| `timed_sprite.gdshader` | 按时间播放精灵图集。 |
+| `timed_sprite.gdshader` | 时段光照和局部光源，可使用深度图和反照率图。 |
 | `interactive_highlight.gdshader` | 高亮交互物件。 |
 | `avatar.gdshader` | 肖像描边和剪影模式。 |
 | `default.gdshader` | 2D 元素的默认着色器。 |
