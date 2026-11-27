@@ -58,9 +58,9 @@ namespace Cthangover.Core.Mods
         [JsonPropertyName("audio_extensions")]
         public List<string> AudioExtensions { get; set; } = new() { ".ogg", ".wav" };
         
-        /// <summary>File extensions treated as textures (.png, .jpg, .jpeg).</summary>
+        /// <summary>File extensions treated as textures, in preference order within one provider.</summary>
         [JsonPropertyName("texture_extensions")]
-        public List<string> TextureExtensions { get; set; } = new() { ".png", ".jpg", ".jpeg" };
+        public List<string> TextureExtensions { get; set; } = new() { ".dds", ".png", ".jpg", ".jpeg" };
 
         /// <summary>File extensions treated as shaders (.gdshader, .gdshaderinclude).</summary>
         [JsonPropertyName("shader_extensions")]

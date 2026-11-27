@@ -9,7 +9,7 @@ using Godot;
 namespace Cthangover.Core.Mods.Resolvers
 {
     /// <summary>
-    /// Collects and resolves texture files (PNG, JPG, WebP) from mods.
+    /// Collects and resolves provider textures, including native compressed DDS.
     /// Textures are grouped into logical directories defined by
     /// <see cref="ModConfig.TextureGroups"/> (e.g. "textures/portraits",
     /// "textures/backgrounds"). Files are collected via
@@ -38,7 +38,7 @@ namespace Cthangover.Core.Mods.Resolvers
         /// <see cref="ClearCache"/> may run from different threads; a plain
         /// dictionary corrupts under concurrent writes.
         /// </summary>
-        private readonly ConcurrentDictionary<string, Texture2D> _resolvedCache = new();
+        private readonly ConcurrentDictionary<string, (FileEntry Source, ImageTexture Texture)> _resolvedCache = new();
 
         /// <summary>
         /// Collects all texture file entries from every configured
@@ -53,7 +53,7 @@ namespace Cthangover.Core.Mods.Resolvers
             if (_fileCache != null)
                 return _fileCache;
 
-            var result = new Dictionary<string, FileEntry>();
+            var result = new Dictionary<string, FileEntry>(StringComparer.OrdinalIgnoreCase);
             var textureGroups = ModConfig.Instance.TextureGroups;
             var textureExts = ModConfig.Instance.GetTextureExtensionSet();
 
@@ -64,6 +64,7 @@ namespace Cthangover.Core.Mods.Resolvers
                 return result;
             }
 
+            var priorities = fileListResolver.TextureProviderPriorities();
             foreach (var group in textureGroups)
             {
                 var files = fileListResolver.Collect(group);
@@ -73,7 +74,10 @@ namespace Cthangover.Core.Mods.Resolvers
                     if (textureExts.Contains(ext))
                     {
                         var textureName = Path.GetFileNameWithoutExtension(kvp.Key);
-                        if (result.ContainsKey(textureName))
+                        var previous = result.GetValueOrDefault(textureName);
+                        if (!TextureFileIndex.Prefers(kvp.Value, previous, priorities))
+                            continue;
+                        if (previous.ModId != null && previous.ModId != kvp.Value.ModId)
                         {
                             GameLogger.Log("MODS", $"texture conflict: '{textureName}' from mod '{kvp.Value.ModId}' overrides previous", LogLevel.Warning);
                             AppServices.Current.Conflicts.RecordConflict("texture", textureName, kvp.Value.ModId, result[textureName].ModId, false);
@@ -89,142 +93,104 @@ namespace Cthangover.Core.Mods.Resolvers
             return result;
         }
 
-        /// <summary>
-        /// Resolves a texture by logical name, decoding the raw image
-        /// bytes into a Godot <see cref="ImageTexture"/>. Supports PNG,
-        /// JPG, and WebP formats. Returns <c>null</c> on decode failure
-        /// or if the texture is not found in any mod.
-        ///
-        /// <see cref="Collect"/> keys textures by basename only, so an
-        /// ID with a directory prefix (e.g. <c>"prolog/cloak_ground"</c>)
-        /// would miss on the exact lookup. As a fallback the ID is also
-        /// matched against the full relative path without extension and
-        /// against the basename, letting callers address textures the same
-        /// way the editor's <c>BackgroundFactory</c> does.
-        /// </summary>
+        /// <summary>Resolves a logical texture or explicit filename and caches the renderer-ready resource.</summary>
         public Texture2D Resolve(string textureName)
         {
+            if (string.IsNullOrWhiteSpace(textureName))
+                return null;
             var cached = TryGetCached(textureName);
             if (cached != null)
                 return cached;
 
-            var textures = Collect();
-            if (!textures.TryGetValue(textureName, out var entry))
+            var entry = FindEntry(textureName);
+            if (entry.ModId == null)
             {
-                entry = FindByPathOrBasename(textures, textureName);
-                if (entry.ModId == null)
-                {
-                    GameLogger.Log("MODS", $"ResolveTexture: '{textureName}' not found in any mod", LogLevel.Error);
-                    return null;
-                }
+                GameLogger.Log("MODS", $"ResolveTexture: '{textureName}' not found in any mod", LogLevel.Error);
+                return null;
             }
 
             using var image = Decode(entry);
             if (image == null)
                 return null;
+
             var texture = ImageTexture.CreateFromImage(image);
-            if (texture != null)
-                _resolvedCache[textureName] = texture;
-            return texture;
+            if (texture == null)
+                return null;
+            var winner = _resolvedCache.GetOrAdd(textureName, (entry, texture));
+            if (winner.Texture != texture)
+                texture.Dispose();
+            return winner.Texture;
+        }
+
+        private FileEntry FindEntry(string name)
+        {
+            var normalized = ModPath.Normalize(name);
+            var explicitFile = ModConfig.Instance.GetTextureExtensionSet().Contains(Path.GetExtension(normalized));
+            if (!explicitFile && !normalized.Contains('/'))
+                return Collect().GetValueOrDefault(normalized);
+
+            var files = Context.GetResolver<FileListResolver>();
+            if (files == null)
+                return default;
+            var priorities = files.TextureProviderPriorities();
+            FileEntry selected = default;
+            foreach (var group in ModConfig.Instance.TextureGroups)
+            {
+                var prefix = group + "/";
+                var id = normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? normalized[prefix.Length..] : normalized;
+                var candidate = files.FindTexture(group, id);
+                if (candidate.ModId != null && TextureFileIndex.Prefers(candidate, selected, priorities))
+                    selected = candidate;
+            }
+
+            if (selected.ModId == null && !explicitFile)
+                return Collect().GetValueOrDefault(Path.GetFileName(normalized));
+            return selected;
         }
 
         private Image Decode(FileEntry entry)
         {
             var data = Context.ReadFileBinary(entry.ModId, entry.FullPath);
-            if (data == null)
-            {
-                GameLogger.Log("MODS", $"ResolveTexture: '{entry.FullPath}' could not be read from mod '{entry.ModId}'", LogLevel.Error);
-                return null;
-            }
-
-            var ext = Path.GetExtension(entry.FullPath)?.ToLowerInvariant();
-            var image = new Image();
-            Error loadError;
-            if (ext == ".png")
-                loadError = image.LoadPngFromBuffer(data);
-            else if (ext == ".jpg" || ext == ".jpeg")
-                loadError = image.LoadJpgFromBuffer(data);
-            else if (ext == ".webp")
-                loadError = image.LoadWebpFromBuffer(data);
-            else
-            {
-                image.Dispose();
-                GameLogger.Log("MODS", $"ResolveTexture: unsupported extension '{ext}' for '{entry.FullPath}'", LogLevel.Error);
-                return null;
-            }
-
-            if (loadError != Error.Ok)
-            {
-                image.Dispose();
-                GameLogger.Log("MODS", $"ResolveTexture: image decode failed for '{entry.FullPath}' ({loadError})", LogLevel.Error);
-                return null;
-            }
-
+            var image = TextureImages.Decode(data, entry.FullPath, out var error);
+            if (image == null)
+                GameLogger.Log("MODS", $"ResolveTexture: '{entry.FullPath}' from '{entry.ModId}' could not be decoded ({error})", LogLevel.Error);
             return image;
         }
 
         internal int RefreshImage(string mod, string path)
         {
-            var textures = Collect();
-            var live = new HashSet<ImageTexture>(ReferenceEqualityComparer.Instance);
+            var refreshed = 0;
             foreach (var pair in _resolvedCache)
             {
-                if (!textures.TryGetValue(pair.Key, out var entry))
-                    entry = FindByPathOrBasename(textures, pair.Key);
-                if (entry.ModId == mod && entry.FullPath == path && pair.Value is ImageTexture texture
-                    && GodotObject.IsInstanceValid(texture))
-                    live.Add(texture);
-            }
-            using var image = Decode(new FileEntry(mod, path));
-            if (image == null)
-                throw new InvalidOperationException("Image import failed: " + path);
-            foreach (var texture in live)
+                var previous = pair.Value.Source;
+                var selected = FindEntry(pair.Key);
+                if ((previous.ModId != mod || previous.FullPath != path)
+                    && (selected.ModId != mod || selected.FullPath != path))
+                    continue;
+                if (selected.ModId == null)
+                {
+                    _resolvedCache.TryRemove(pair);
+                    continue;
+                }
+
+                var texture = pair.Value.Texture;
+                if (!GodotObject.IsInstanceValid(texture))
+                    continue;
+                using var image = Decode(selected);
+                if (image == null)
+                    throw new InvalidOperationException("Image import failed: " + selected.FullPath);
                 texture.SetImage(image);
-            return live.Count;
+                _resolvedCache.TryUpdate(pair.Key, (selected, texture), pair.Value);
+                refreshed++;
+            }
+            return refreshed;
         }
 
         internal void RefreshIndex() => _fileCache = null;
 
-        /// <summary>
-        /// Locates a texture entry when the exact basename lookup misses.
-        /// First tries the full relative path without extension (so
-        /// <c>"prolog/cloak_ground"</c> matches <c>"prolog/cloak_ground.png"</c>),
-        /// then falls back to the bare filename (so a flat <c>"lamp"</c> ID keeps
-        /// working regardless of which texture group directory it lives in).
-        /// Matching is case-insensitive. Returns a default <see cref="FileEntry"/>
-        /// when nothing matches.
-        /// </summary>
-        private static FileEntry FindByPathOrBasename(Dictionary<string, FileEntry> textures, string textureName)
-        {
-            var normalized = textureName.Replace('\\', '/');
-
-            foreach (var kvp in textures)
-            {
-                var pathNoExt = Path.ChangeExtension(kvp.Key, null)?.TrimEnd('.');
-                if (string.Equals(pathNoExt, normalized, StringComparison.OrdinalIgnoreCase))
-                    return kvp.Value;
-            }
-
-            foreach (var kvp in textures)
-            {
-                var baseName = Path.GetFileNameWithoutExtension(kvp.Key);
-                if (string.Equals(baseName, textureName, StringComparison.OrdinalIgnoreCase))
-                    return kvp.Value;
-            }
-
-            return default;
-        }
-
-        /// <summary>
-        /// Returns a previously resolved texture from the in-memory cache,
-        /// validated with <c>GodotObject.IsInstanceValid</c>.
-        /// </summary>
+        /// <summary>Returns the borrowed cached texture without resolving a file or decoding bytes.</summary>
         public Texture2D TryGetCached(string textureName)
-        {
-            if (_resolvedCache.TryGetValue(textureName, out var cached) && GodotObject.IsInstanceValid(cached))
-                return cached;
-            return null;
-        }
+            => textureName != null && _resolvedCache.TryGetValue(textureName, out var cached) ? cached.Texture : null;
 
         /// <inheritdoc />
         public override void ClearCache()

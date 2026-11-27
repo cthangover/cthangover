@@ -61,16 +61,22 @@ namespace Cthangover.Core.Factories
 
         T ICacheLoader<string, T>.Load(string id)
         {
+            var result = LoadAsset(id);
+            if (result == null && (id == null || (!id.EndsWith("_albedo", StringComparison.OrdinalIgnoreCase)
+                && !id.EndsWith("_depth", StringComparison.OrdinalIgnoreCase))))
+                GameLogger.Log("FACTORY", $"resource from factory '{GetType().Name}' with id '{id}' - not found in group '{GroupName}'!", LogLevel.Error);
+            return result;
+        }
+
+        /// <summary>Loads the first matching representation by the factory's declared extension order.</summary>
+        protected virtual T LoadAsset(string id)
+        {
             foreach (var extension in Extensions)
             {
                 var result = LoadFromMods(id, extension);
                 if (result != null)
                     return result;
             }
-            
-            if(id == null || (!id.EndsWith("_albedo", StringComparison.OrdinalIgnoreCase) && !id.EndsWith("_depth", StringComparison.OrdinalIgnoreCase)))
-                GameLogger.Log("FACTORY", $"resource from factory '{GetType().Name}' with id '{id}' - not found in group '{GroupName}'!", LogLevel.Error);
-            
             return null;
         }
 

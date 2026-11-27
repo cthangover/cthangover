@@ -162,13 +162,14 @@ namespace Cthangover.Core.Mods
             var textures = GetResolver<TextureResolver>();
             var refreshed = 0;
             var image = path != null && ModConfig.Instance.GetTextureExtensionSet().Contains(Path.GetExtension(path));
-            if (image && registry.GetMod(modId)?.FileProvider?.FileExists(path) == true)
-                refreshed = textures?.RefreshImage(modId, path) ?? 0;
             GetResolver<FileListResolver>()?.ClearCache();
             GetResolver<PatchResolver>()?.ClearCache();
             GetResolver<EntityResolver>()?.ClearCache();
             if (image)
+            {
                 textures?.RefreshIndex();
+                refreshed = textures?.RefreshImage(modId, path) ?? 0;
+            }
             else
                 textures?.ClearCache();
             GetResolver<ShaderResolver>()?.ClearCache();

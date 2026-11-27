@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Linq;
 using Cthangover.Core.Bootstrap;
@@ -37,6 +39,26 @@ namespace Cthangover.Core.Mods.Resolvers
         /// when two threads collected the same group at once.
         /// </summary>
         private readonly ConcurrentDictionary<string, Dictionary<string, FileEntry>> _cache = new();
+        private readonly ConditionalWeakTable<Dictionary<string, FileEntry>, TextureFileIndex> _textureIndexes = new();
+
+        internal FileEntry FindTexture(string group, string id)
+        {
+            var files = Collect(group);
+            return _textureIndexes.GetValue(files, CreateTextureIndex).FindTexture(id, files);
+        }
+
+        private TextureFileIndex CreateTextureIndex(Dictionary<string, FileEntry> files)
+            => new(files, TextureProviderPriorities());
+
+        internal Dictionary<string, int> TextureProviderPriorities()
+        {
+            var priorities = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var mod in Context.GetOrderedModIds())
+                priorities[mod] = priorities.Count;
+            foreach (var overlay in ModOverlays.All)
+                priorities[overlay.Key] = priorities.Count;
+            return priorities;
+        }
 
         /// <summary>
         /// Collects all files under the given directory group (e.g.
