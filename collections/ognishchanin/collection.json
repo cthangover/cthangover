@@ -6,13 +6,14 @@
   "version": "0.1.0",
   "description": "A 3D game in development.",
   "entry": {
-    "scene": "proto_land_yard"
+    "scene": "ognishchanin_wilderness"
   },
   "settings": {
     "inventory.profile": "inventory/slots",
     "ui.barks_toolbar": "off",
     "ui.center_tools": "off",
-    "ui.editors": "alt"
+    "ui.editors": "alt",
+    "ui.panel_buttons": "off"
   },
   "tags": [
     "3d",
@@ -74,7 +75,7 @@
     {
       "id": "prototype_entry",
       "name": "Open countryside",
-      "description": "Explore a continuous terrain with a lakeside camp, wooded hills, meadows and coast.",
+      "description": "Explore the Lake River Valley, with three forests, long meadows, a river, a lake and a peat mire.",
       "role": "content",
       "mods": [
         "ognishchanin_game>=0.1.0"
@@ -83,7 +84,7 @@
         {
           "lang": "ru",
           "name": "Открытый мир",
-          "description": "Открытый ландшафт: лагерь у озера, лесистые холмы, луга и побережье."
+          "description": "Долина Озёрной реки. Сосновый, еловый и лиственный леса, луга, озеро и торфяное болото."
         }
       ]
     },
