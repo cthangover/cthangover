@@ -65,6 +65,29 @@ namespace Cthangover.TerrainPureTests
             brush.Erase=true;Apply(world,brush);Assert.Equal(0,world.Point(0,0).W2);Assert.Equal(178,world.Point(0,0).Density);Assert.True(world.Undo());Assert.Equal(after,TerrainTileBytes.Fingerprint(world.Tiles.Values));Assert.Equal(before,TerrainTileBytes.Fingerprint(input.Tiles));
         }
         [Fact]
+        public void CoverExclusionBrushPaintsBothSidesOfASeamAndUndoesIndependently()
+        {
+            var original = Data();
+            using var world = new TerrainEditableWorld(original, Path.Combine(directory, "cover-mask"));
+            var brush = new TerrainBrush { Mode = "cover_exclusion", Radius = 2, Strength = 1 };
+            Apply(world, brush);
+            Assert.Equal(1, world.Data.CoverExclusion(0, 0));
+            Assert.Equal(0, original.CoverExclusion(0, 0));
+            Assert.Equal(original.Density(0, 0), world.Data.Density(0, 0));
+            foreach (var tile in world.Tiles.Values)
+            {
+                var index = -tile.Z * (tile.Cells + 1) - tile.X;
+                Assert.Equal(255, tile.CoverExclusion[index]);
+            }
+            Assert.True(world.Undo());
+            Assert.Equal(0, world.Data.CoverExclusion(0, 0));
+            Assert.True(world.Redo());
+            brush.Erase = true;
+            Apply(world, brush);
+            Assert.Equal(0, world.Data.CoverExclusion(0, 0));
+        }
+
+        [Fact]
         public void ResetRetainsExactPerTileValuesWhenEncodingsDifferWithinSeamTolerance()
         {
             var input=Data();foreach(var tile in input.Tiles)if(tile.X==0&&tile.Z==0)tile.Heights[0]=.000001f;input.ValidateSeams();
@@ -93,6 +116,39 @@ namespace Cthangover.TerrainPureTests
             TerrainSaveTransaction.Execute(directory,writes);Assert.Equal("after",File.ReadAllText(Path.Combine(directory,"tile.json")));Assert.Equal(0,TerrainSaveTransaction.Recover(directory));Assert.Equal(new byte[]{1,2,3},File.ReadAllBytes(Path.Combine(directory,"new/mask")));
             TerrainSaveTransaction.Execute(directory,new Dictionary<string,byte[]>{{"tile.json",null}});Assert.False(File.Exists(Path.Combine(directory,"tile.json")));
         }
+        [Fact]
+        public void BiomeBrushRenormalizesItsMixAcrossATileSeamAndUndoRestoresTheRaster()
+        {
+            var land = new byte[] { 170, 85, 0, 170, 85, 0, 170, 85, 0, 170, 85, 0 };
+            var raster = new TerrainBiomeRaster(new Godot.Vector4(-16, -16, 32, 32), 2, 2, land, new byte[12], new byte[12]);
+            var original = Data();
+            using var world = new TerrainEditableWorld(original, Path.Combine(directory, "biome"), raster);
+            var baseline = TerrainTileBytes.Fingerprint(world.Tiles.Values);
+            var brush = new TerrainBrush { Mode = "biome", Biome = TerrainBiome.Marsh, Strength = .5f, Radius = 2 };
+            Apply(world, brush);
+
+            var values = raster.Sample(world.Data, 0, 0);
+            Assert.InRange(values[TerrainBiome.Marsh], .49f, .51f);
+            Assert.InRange(values[TerrainBiome.Meadow], .32f, .35f);
+            Assert.InRange(values[TerrainBiome.Deciduous], .15f, .18f);
+            var painted = world.Point(0, 0).BiomePaint;
+            foreach (var tile in world.Tiles.Values)
+            {
+                var index = -tile.Z * (tile.Cells + 1) - tile.X;
+                Assert.Equal(painted, TerrainPointValue.Read(tile, index).BiomePaint);
+            }
+            Assert.Equal(0f, raster.Sample(original, 0, 0)[TerrainBiome.Marsh]);
+            Assert.True(world.Undo(), "A biome stroke participates in normal terrain undo");
+            Assert.Equal(baseline, TerrainTileBytes.Fingerprint(world.Tiles.Values));
+            Assert.True(world.Redo(), "Redo restores the same packed weights on all copies of the shared vertex");
+            Assert.Equal(painted, world.Point(0, 0).BiomePaint);
+            brush.Erase = true;
+            Apply(world, brush);
+            Assert.Equal(baseline, TerrainTileBytes.Fingerprint(world.Tiles.Values));
+            Assert.True(world.Undo(), "Undoing brush erasure restores the per-vertex override");
+            Assert.Equal(painted, world.Point(0, 0).BiomePaint);
+        }
+
         private static void Apply(TerrainEditableWorld world,TerrainBrush brush){world.BeginStroke();brush.Dab(world,0,0);world.EndStroke();}
         private static TerrainData Data(){var definition=new TerrainWorld{ID="test/world",RegionCells=32,TileCells=16,PatchCells=8,Regions=new(){new(){Id="r",Asset="r"}}};var data=new TerrainData(definition){Hash="editor-test"};for(var z=-16;z<=0;z+=16)for(var x=-16;x<=0;x+=16)data.Add(Tile(x,z));return data;}
         private static TerrainTileData Tile(int x,int z)

@@ -3,6 +3,7 @@ namespace Cthangover.TerrainPureTests
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Text.Json;
     using System.Threading;
     using Cthangover.Mods.Terrain;
@@ -196,6 +197,309 @@ namespace Cthangover.TerrainPureTests
             var first=TerrainScatterPoints.GenerateArea(small,species,0,0,16,16);var second=TerrainScatterPoints.GenerateArea(large,species,0,0,16,16);
             Assert.NotEmpty(first);Assert.Equal(first,second);Assert.InRange(first.Count,1,species.MaxInstances);
         }
+        [Fact]
+        public void CoverGridKeepsDensityAboveGateAndAgreesAcrossNegativeBoundaries()
+        {
+            var data = Data();
+            var species = new TerrainScatter
+            {
+                PlacementMode = "cover", Model = "meadow/low", Seed = 1921, GroundCover = true, MeshOnly = true,
+                Density = 1.2f, EndDistance = 65, MaxInstances = 180000, ScaleMin = 1, ScaleMax = 1, CoverThreshold = .35f,
+                CoverModels = new[] { "meadow/low", "meadow/medium", "meadow/high", "meadow/tall" },
+                Coverage = new TerrainScatterCoverage { Map = "meadow/mask.png", Bounds = new float[] { -16, -16, 32, 32 } }
+            };
+            TerrainScatterPoints.Validate(species);
+            var full = TerrainCoverGrid.Generate(data, species, -16, -16, 16, 16, default, (_, _) => .36f);
+            Assert.InRange(full.Count / (32f * 32f), 1.16f, 1.24f);
+            Assert.Equal(full, TerrainCoverGrid.Generate(data, species, -16, -16, 16, 16, default, (_, _) => 1));
+            Assert.Empty(TerrainCoverGrid.Generate(data, species, -16, -16, 16, 16, default, (_, _) => .34f));
+            Assert.Equal(full.Where(point => point.Transform.Origin.X < 0),
+                TerrainCoverGrid.Generate(data, species, -16, -16, 0, 16, default, (_, _) => .35f));
+            Assert.Equal(full.Where(point => point.Transform.Origin.X >= 0),
+                TerrainCoverGrid.Generate(data, species, 0, -16, 16, 16, default, (_, _) => 1));
+            Assert.Equal(full.Count, full.Select(point => point.Transform.Origin).Distinct().Count());
+            Assert.All(full, point => Assert.InRange(point.Transform.Basis.X.Length(), .9999f, 1.0001f));
+
+            species.Seed++;
+            var changed = TerrainCoverGrid.Generate(data, species, -16, -16, 16, 16, default, (_, _) => 1);
+            Assert.NotEqual(full[0].Transform.Origin, changed[0].Transform.Origin);
+        }
+
+        [Fact]
+        public void LayeredCoverSharesOneGateAndKeepsPlantsOutOfPaintAndWater()
+        {
+            var data = Data();
+            var species = new TerrainScatter
+            {
+                PlacementMode = "cover", Model = "meadow/base", Seed = 1921, GroundCover = true, MeshOnly = true,
+                EndDistance = 65, MaxInstances = 180000, CoverThreshold = .35f,
+                CoverModels = new[] { "meadow/base", "meadow/tall", "meadow/edge" },
+                CoverLayers = new[]
+                {
+                    new TerrainCoverLayer { Density = 1.2f, Models = new[] { "meadow/base" } },
+                    new TerrainCoverLayer { Density = .7f, Models = new[] { "meadow/tall" }, EdgeModel = "meadow/edge" }
+                },
+                Coverage = new TerrainScatterCoverage { Map = "meadow/mask.png", Bounds = new float[] { -16, -16, 32, 32 } },
+                CoverExclusion = new TerrainCoverExclusion { ShoreClearance = .85f }
+            };
+            TerrainScatterPoints.Validate(species);
+            var waters = new[] { new TerrainCoverWaterBody(Vector2.Zero, new Vector2(6, 6), 10, false) };
+            var points = TerrainCoverGrid.Generate(data, species, -16, -16, 16, 16, default, (_, _) => 1,
+                (x, _) => x > 9 ? 1 : 0, waters);
+            Assert.Contains(points, point => point.Tier == 1);
+            Assert.Contains(points, point => point.Tier == 2);
+            var baseOrigins = points.Where(point => point.Tier == 0).Select(point => point.Transform.Origin).ToHashSet();
+            foreach (var point in points)
+            {
+                var origin = point.Transform.Origin;
+                Assert.True(origin.X <= 9);
+                Assert.False(waters[0].Contains(new Vector2(origin.X, origin.Z)));
+                Assert.Contains(origin, baseOrigins);
+            }
+        }
+
+        [Fact]
+        public void BiomeMapAndPaintReferencesSurviveDefinitionRoundTrip()
+        {
+            var map = new TerrainBiomeMap
+            {
+                ID = "test/biomes", Bounds = new[] { -512f, -512f, 1024f, 1024f },
+                Land = "test/land.png", Water = "test/water.png", NoPlants = "test/no-plants.png",
+                Biomes = new()
+                {
+                    [TerrainBiome.River] = new TerrainBiomeComposition
+                    {
+                        ExcludedMaterials = new[] { 1, 2 },
+                        Layers = new[] { new TerrainCoverLayer
+                        {
+                            Models = new[] { "plants/reed" }, Density = .17f, ShoreOnly = true,
+                            ClusterSpacing = 8, ClusterRadius = 3
+                        } }
+                    }
+                }
+            };
+            var restored = RoundTrip(map);
+            Assert.Equal(JsonSerializer.Serialize(map), JsonSerializer.Serialize(restored));
+            Assert.True(restored.Biomes[TerrainBiome.River].Layers[0].ShoreOnly, "A dry-bank population retains its shoreline gate");
+            var tile = new TerrainTile { ID = "test/tile", BiomePaint = "test/paint.bin" };
+            Assert.Equal(tile.BiomePaint, RoundTrip(tile).BiomePaint);
+            var world = World();
+            world.BiomeMap = map.ID;
+            Assert.Equal(map.ID, RoundTrip(world).BiomeMap);
+        }
+
+        [Fact]
+        public void BiomeRasterBlendsWeightsAndChoosesOnlyLocallyPresentBiomes()
+        {
+            var land = new byte[] { 255, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0 };
+            var water = new byte[] { 0, 0, 0, 0, 0, 250, 0, 0, 0, 0, 0, 250 };
+            var raster = new TerrainBiomeRaster(new Vector4(-16, -16, 32, 32), 2, 2, land, water, new byte[12]);
+            var center = raster.Sample(0, 0);
+            Assert.Equal(255f / 505, center[TerrainBiome.Meadow], 5);
+            Assert.Equal(250f / 505, center[TerrainBiome.River], 5);
+            Assert.Equal(TerrainBiome.Meadow, center.Select(.4f));
+            Assert.Equal(TerrainBiome.River, center.Select(.6f));
+            Assert.Equal(TerrainBiome.Meadow, raster.Sample(-16, 16).Select(.999f));
+            Assert.Equal(TerrainBiome.River, raster.Sample(16, 16).Select(0));
+        }
+
+        [Fact]
+        public void BiomeCoverKeepsSeededMixAcrossWindowsAndHonorsWaterAndPathMasks()
+        {
+            var data = Data();
+            var size = 33;
+            var land = new byte[size * size * 3];
+            var water = new byte[land.Length];
+            var masks = new byte[land.Length];
+            for (var z = 0; z < size; z++)
+            for (var x = 0; x < size; x++)
+            {
+                var index = (z * size + x) * 3;
+                land[index] = (byte)Math.Clamp((22 - x) * 22, 0, 255);
+                water[index + 2] = (byte)(255 - land[index]);
+                if (z <= 2) masks[index] = 255;
+                if (z is >= 13 and <= 15) masks[index + 1] = 255;
+            }
+            var raster = new TerrainBiomeRaster(new Vector4(-16, -16, 32, 32), size, size, land, water, masks);
+            var asset = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>())
+                asset.Biomes[biome] = new TerrainBiomeComposition
+                {
+                    Layers = new[] { new TerrainCoverLayer
+                    {
+                        Density = 2, Models = new[] { "cover/" + biome }, EdgeModel = "cover/" + biome
+                    } }
+                };
+            var profile = new TerrainScatter
+            {
+                Model = "cover/Meadow", GroundCover = true, MeshOnly = true, UseBiomes = true,
+                PlacementMode = "cover", MaxInstances = 180000, ScaleMin = 1, ScaleMax = 1,
+                EndDistance = 70, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var biomes = new TerrainBiomeCover(asset, raster, profile);
+            profile = profile.WithBiomeModels(biomes.Models);
+            var full = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null, biomes: biomes);
+            var west = TerrainCoverGrid.Generate(data, profile, -16, -16, 0, 16, default, null, biomes: biomes);
+            Assert.Equal(full.Where(site => site.Transform.Origin.X < 0), west);
+            Assert.Contains(full, point => point.Transform.Origin.X is > -4 and < 4 && point.Tier == 0);
+            Assert.Contains(full, point => point.Transform.Origin.X is > -4 and < 4 && point.Tier == (int)TerrainBiome.River);
+            foreach (var site in full)
+            {
+                var point = site.Transform.Origin;
+                Assert.True(point.Z > -14, "The red mask excludes open water from every composition");
+                Assert.False(point.Z is >= -3 and <= -1, "The green path core has no ground-cover plants");
+                if (point.X > 10) Assert.Equal((int)TerrainBiome.River, site.Tier);
+                if (point.X < -10) Assert.Equal(0, site.Tier);
+                if (point.Z is > -1 and < -.5f)
+                    Assert.InRange(site.Transform.Basis.Y.Length(), .4999f, .62f);
+            }
+            profile.Seed++;
+            var changed = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null, biomes: biomes);
+            Assert.NotEqual(full[0].Transform.Origin, changed[0].Transform.Origin);
+        }
+
+        [Fact]
+        public void ShoreGroupsCrossTheWaterlineWithoutLettingOrdinaryPlantsIntoWater()
+        {
+            var data = Data();
+            var size = 33;
+            var land = new byte[size * size * 3];
+            var water = new byte[land.Length];
+            var masks = new byte[land.Length];
+            for (var z = -16; z <= 16; z++)
+            for (var x = -16; x <= 16; x++)
+            {
+                var index = ((z + 16) * size + x + 16) * 3;
+                water[index + 1] = 255;
+                if (Math.Abs(x) <= 7 && Math.Abs(z) <= 7 && data.Height(x, z) < 0) masks[index] = 255;
+            }
+            var raster = new TerrainBiomeRaster(new Vector4(-16, -16, 32, 32), size, size, land, water, masks);
+            var composition = new TerrainBiomeComposition
+            {
+                Layers = new[]
+                {
+                    new TerrainCoverLayer { Density = 4, Models = new[] { "cover/sedge" } },
+                    new TerrainCoverLayer { Density = 4, Models = new[] { "cover/reed" }, ShoreOnly = true, ShoreDepth = .4f }
+                }
+            };
+            var map = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>()) map.Biomes[biome] = composition;
+            var profile = new TerrainScatter
+            {
+                Model = "cover/sedge", GroundCover = true, MeshOnly = true, UseBiomes = true,
+                PlacementMode = "cover", MaxInstances = 180000, ScaleMin = 1, ScaleMax = 1,
+                EndDistance = 70, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var cover = new TerrainBiomeCover(map, raster, profile);
+            profile = profile.WithBiomeModels(cover.Models);
+            var body = new TerrainCoverWaterBody(Vector2.Zero, new Vector2(14, 14), 0, false);
+            var result = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null,
+                waters: new[] { body }, biomes: cover);
+            Assert.Contains(result, site => site.Tier == 1 && site.Transform.Origin.Y is > -.4f and < 0
+                && body.Contains(new Vector2(site.Transform.Origin.X, site.Transform.Origin.Z)));
+            Assert.Contains(result, site => site.Tier == 1 && site.Transform.Origin.Y > .03f);
+            Assert.DoesNotContain(result, site => site.Transform.Origin.Y < (site.Tier == 1 ? -.4001f : -.0001f)
+                && body.Contains(new Vector2(site.Transform.Origin.X, site.Transform.Origin.Z)));
+        }
+
+        [Fact]
+        public void BiomePoolBandsFollowTheNamedBodyAndKeepDryPlantsOutOfShallowWater()
+        {
+            var data = Data();
+            var bounds = new Vector4(-16, -16, 32, 32);
+            var marsh = new byte[] { 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0 };
+            var raster = new TerrainBiomeRaster(bounds, 2, 2, new byte[12], marsh, new byte[12]);
+            var composition = new TerrainBiomeComposition
+            {
+                Pool = "bog",
+                Layers = new[]
+                {
+                    new TerrainCoverLayer { Density = 4, Models = new[] { "cover/bogbean" },
+                        PoolBand = "edge", ShoreOnly = true, ShoreDepth = .3f },
+                    new TerrainCoverLayer { Density = 4, Models = new[] { "cover/clubmoss" }, PoolBand = "margin" }
+                }
+            };
+            var map = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>()) map.Biomes[biome] = composition;
+            var profile = new TerrainScatter
+            {
+                Model = "cover/bogbean", GroundCover = true, MeshOnly = true, UseBiomes = true,
+                PlacementMode = "cover", MaxInstances = 180000, ScaleMin = 1, ScaleMax = 1,
+                EndDistance = 70, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var cover = new TerrainBiomeCover(map, raster, profile);
+            profile = profile.WithBiomeModels(cover.Models);
+            var pool = new TerrainCoverWaterBody(Vector2.Zero, new Vector2(14, 14), 0, false, "bog");
+            var result = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null,
+                waters: new[] { pool }, biomes: cover);
+            Assert.Contains(result, site => site.Tier == 0 && site.Transform.Origin.Y is > -.3f and < 0);
+            Assert.Contains(result, site => site.Tier == 1 && site.Transform.Origin.X > 12);
+            Assert.DoesNotContain(result, site => site.Tier == 1 && site.Transform.Origin.Y <= 0
+                && pool.Contains(new Vector2(site.Transform.Origin.X, site.Transform.Origin.Z)));
+
+            var unrelated = new TerrainCoverWaterBody(Vector2.Zero, new Vector2(14, 14), 0, false, "lake");
+            var withoutPool = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null,
+                waters: new[] { unrelated }, biomes: cover);
+            Assert.DoesNotContain(withoutPool, site => site.Tier == 0);
+        }
+
+        [Fact]
+        public void BiomeFlowerFamiliesRespectTheSurroundingGrassHeightAndTheirScaleRange()
+        {
+            var data = Data();
+            var land = new byte[] { 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0 };
+            var raster = new TerrainBiomeRaster(new Vector4(-16, -16, 32, 32), 2, 2, land, new byte[12], new byte[12]);
+            var composition = new TerrainBiomeComposition
+            {
+                Layers = new[] { new TerrainCoverLayer { Density = 2, Models = new[] { "cover/grass" } } },
+                FlowerCoverHeights = new[] { .7f },
+                Flowers = new[]
+                {
+                    new TerrainCoverLayer { Density = 2, Models = new[] { "cover/low" }, MaximumCoverHeight = .45f },
+                    new TerrainCoverLayer { Density = 2, Models = new[] { "cover/tall" }, MaximumCoverHeight = .7f,
+                        ClusterSpacing = 7, ClusterRadius = 2.4f, ScaleMin = .6f, ScaleMax = 1 }
+                }
+            };
+            var map = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>()) map.Biomes[biome] = composition;
+            map = RoundTrip(map);
+            var profile = new TerrainScatter
+            {
+                Model = "cover/short", GroundCover = true, MeshOnly = true, UseBiomes = true, UseBiomeFlowers = true,
+                PlacementMode = "cover", MaxInstances = 180000, ScaleMin = 1, ScaleMax = 1,
+                EndDistance = 70, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var cover = new TerrainBiomeCover(map, raster, profile);
+            profile = profile.WithBiomeModels(cover.Models);
+            var full = TerrainCoverGrid.Generate(data, profile, -16, -16, 16, 16, default, null, biomes: cover);
+            var west = TerrainCoverGrid.Generate(data, profile, -16, -16, 0, 16, default, null, biomes: cover);
+            Assert.NotEmpty(west);
+            Assert.Equal(full.Where(site => site.Transform.Origin.X < 0).Select(site => site.Transform),
+                west.Select(site => site.Transform));
+            Assert.All(full, site =>
+            {
+                Assert.Equal("cover/tall", cover.Models[site.Tier]);
+                Assert.InRange(site.Transform.Basis.X.Length(), .599f, 1.001f);
+            });
+        }
+
+        [Fact]
+        public void CoverTierZonesMixOnlyAtTheirBorders()
+        {
+            var tiers = new HashSet<int>();
+            var blended = 0;
+            for (var z = -60; z < 60; z++)
+            for (var x = -60; x < 60; x++)
+            {
+                var point = new Vector2(x, z);
+                var interior = TerrainCoverGrid.SelectTier(point, 1921, 4, .75f);
+                tiers.Add(interior);
+                if (TerrainCoverGrid.SelectTier(point, 1921, 4, .001f) != interior) blended++;
+            }
+            Assert.Equal(4, tiers.Count);
+            Assert.InRange(blended, 300, 4500);
+        }
+
         [Fact]
         public void BulkInstanceBufferPreservesRotationScaleAndCellRelativeOrigin()
         {
