@@ -24,4 +24,14 @@ The `settled` field says whether the ground-cover queues cleared before sampling
 
 Use the [named terrain view recipe](terrain-review.md) for the separate 42 m meadow walk. Compare repeats on the same renderer, resolution, preset and weather. The route does not launch a cold process or start the battle fixture. Those measurements belong in their own rows when comparing the full card.
 
+## Check checkpoint reloads
+
+```powershell
+py -3 -B DebugClient/wilderness_reload.py --pid $gamePid --log C:\captures\godot.log --output C:\captures\reloads.json --rebuild
+```
+
+The check runs three checkpoint reloads each for `vegetation3d_base`, `terrain_base` and `water3d_base`. It waits for the reconstructed wilderness to become playable in the same process, checks frame advancement, and reads only the new renderer log. Each iteration records the operation ID, reply, follow-up state, elapsed time and renderer errors. Use `--mods` to select specific mods or `--repeat` to change the number of cycles.
+
+`--rebuild` temporarily adds a comment to one C# source in each selected mod and restores the original contents after each request. It exercises real assembly replacement. Run it in a writable development workspace with no concurrent edits to those source files. Without `--rebuild`, unchanged assemblies may be retained and the check exercises checkpoint re-entry.
+
 [DebugHost](debug-host.md)
