@@ -85,14 +85,9 @@ MOD が `docs/<language>.md` を同梱している場合は、「MOD とコレ�
 
 次のコレクションは `collections/<id>/collection.json` に `kind: game` を指定しています。
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` はタイトル画面を提供し、`dev_tools` は制作ツールをまとめます。ソースを持たない互換パッケージ `editor_tools` は 7 つのツールをまとめます。コレクションは個別のツールも選べます。`tools_base` は共通 UI とファイルサービス、`scenario_tools_base` はシナリオファイルとグラフモデルを提供します。

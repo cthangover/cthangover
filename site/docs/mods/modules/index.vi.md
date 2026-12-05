@@ -85,14 +85,9 @@ Thẻ Tài liệu trong Mod và bộ sưu tập hiển thị `docs/<language>.md
 
 Các bộ sưu tập sau khai báo `kind: game` trong `collections/<id>/collection.json`.
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` cung cấp trình đơn chính, còn `dev_tools` nhóm công cụ biên soạn. Gói tương thích không có mã nguồn `editor_tools` ghép bảy công cụ. Bộ sưu tập cũng có thể chọn từng công cụ. `tools_base` cung cấp giao diện và dịch vụ tệp dùng chung. `scenario_tools_base` thêm mô hình tệp và đồ thị kịch bản.

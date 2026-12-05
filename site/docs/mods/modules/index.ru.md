@@ -85,14 +85,9 @@
 
 В файлах `collections/<id>/collection.json` следующих коллекций указано `kind: game`.
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` предоставляет главное меню, а `dev_tools` объединяет инструменты разработки. Пакет совместимости `editor_tools` подключает семь инструментов без собственных исходников. Коллекции могут выбрать их по отдельности. `tools_base` предоставляет общие интерфейс и файловые службы, а `scenario_tools_base` — модели файлов и графов сценариев.

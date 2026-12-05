@@ -85,14 +85,9 @@ Abre la pestaña Documentación en Mods y colecciones para consultar `docs/<lang
 
 Las siguientes colecciones declaran `kind: game` en `collections/<id>/collection.json`.
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` proporciona el menú principal y `dev_tools` agrupa herramientas de creación. `editor_tools` es un paquete de compatibilidad sin código fuente que reúne siete herramientas, disponibles también por separado. `tools_base` suministra interfaz y servicios de archivos comunes. `scenario_tools_base` añade modelos de archivos y grafos de guion.

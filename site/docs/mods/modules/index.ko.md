@@ -85,14 +85,9 @@
 
 다음 컬렉션은 `collections/<id>/collection.json`에서 `kind: game`을 선언합니다.
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend`는 메인 메뉴를 제공하고 `dev_tools`는 제작 도구를 묶습니다. 소스가 없는 호환 패키지 `editor_tools`는 도구 일곱 개를 묶으며 컬렉션은 개별 도구도 선택할 수 있습니다. `tools_base`는 공용 UI와 파일 서비스를, `scenario_tools_base`는 시나리오 파일과 그래프 모델을 제공합니다.

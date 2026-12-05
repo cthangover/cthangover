@@ -85,14 +85,9 @@ Use the Documentation tab in Mods & Collections for a mod’s bundled `docs/<lan
 
 The following collections declare `kind: game` in `collections/<id>/collection.json`.
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` provides the title screen and `dev_tools` groups authoring tools. The source-free `editor_tools` mod is a compatibility package for seven tools, which collections can also select individually. `tools_base` offers shared UI and file services, and `scenario_tools_base` adds scenario file and graph models.

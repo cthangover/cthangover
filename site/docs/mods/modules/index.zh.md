@@ -85,14 +85,9 @@
 
 下列合集在 `collections/<id>/collection.json` 中声明了 `kind: game`。
 
-- `aquatic_demo`
 - `cthangover`
-- `gloom_demo`
 - `junior_reaper_paper_grief`
-- `nature_biomes_demo`
-- `nature_demo`
 - `novel_template`
-- `ognishchanin`
 - `rpg_plus`
 
 `frontend` 提供主菜单，`dev_tools` 组合创作工具。无源代码的兼容包 `editor_tools` 组合七种工具，合集也可单独选择。`tools_base` 提供公共界面和文件服务，`scenario_tools_base` 添加脚本文件与图模型。
