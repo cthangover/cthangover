@@ -1,0 +1,19 @@
+{
+  "Kind": "model3d_asset",
+  "Items": [
+    {
+      "Id": "terrain_fixture/tree",
+      "Source": "terrain_fixture/tree.glb",
+      "Options": {
+        "GenerateLods": true
+      }
+    },
+    {
+      "Id": "terrain_fixture/grass",
+      "Source": "terrain_fixture/grass.glb",
+      "Options": {
+        "GenerateLods": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "Kind": "terrain_material",
+  "Items": [
+    {
+      "Id": "terrain_fixture/land",
+      "TextureSize": 128,
+      "Layers": [
+        {
+          "Id": "grass",
+          "Albedo": "terrain_fixture/grass.png",
+          "Normal": "terrain_fixture/grass_normal.png",
+          "Orm": "terrain_fixture/grass_orm.png"
+        },
+        {
+          "Id": "rock",
+          "Albedo": "terrain_fixture/rock.png",
+          "Normal": "terrain_fixture/rock_normal.png",
+          "Orm": "terrain_fixture/rock_orm.png"
+        },
+        {
+          "Id": "sand",
+          "Albedo": "terrain_fixture/sand.png",
+          "Normal": "terrain_fixture/sand_normal.png",
+          "Orm": "terrain_fixture/sand_orm.png"
+        },
+        {
+          "Id": "mud",
+          "Albedo": "terrain_fixture/mud.png",
+          "Normal": "terrain_fixture/mud_normal.png",
+          "Orm": "terrain_fixture/mud_orm.png"
+        }
+      ],
+      "TriplanarSlope": 0.9,
+      "FarDistance": 100
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "Kind": "location3d",
+  "Items": [
+    {
+      "Id": "terrain_fixture/location",
+      "Scene": "terrain_fixture_scene",
+      "Entry": "spawn",
+      "Camera": {
+        "Position": [
+          40,
+          30,
+          48
+        ],
+        "RotationDegrees": [
+          -28,
+          40,
+          0
+        ]
+      },
+      "Points": [
+        {
+          "Id": "spawn",
+          "Transform": {
+            "Position": [
+              0,
+              5,
+              0
+            ]
+          },
+          "Capacity": 100
+        }
+      ],
+      "Environment": {
+        "FogDensity": 0.003
+      }
+    },
+    {
+      "Id": "terrain_fixture/location_empty",
+      "Scene": "terrain_fixture_empty",
+      "Entry": "spawn",
+      "Points": [
+        {
+          "Id": "spawn",
+          "Capacity": 1
+        }
+      ]
+    }
+  ]
+}

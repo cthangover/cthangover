@@ -1,0 +1,27 @@
+{
+  "Kind": "terrain_scatter",
+  "Items": [
+    {
+      "Id": "terrain_fixture/trees",
+      "Model": "terrain_fixture/tree",
+      "Seed": 31,
+      "Density": 0.012,
+      "MaxInstances": 500,
+      "MeshDistance": 32,
+      "EndDistance": 130,
+      "Wind": 0.1,
+      "ImpostorSize": 128
+    },
+    {
+      "Id": "terrain_fixture/grass",
+      "Model": "terrain_fixture/grass.glb",
+      "Seed": 32,
+      "Density": 2,
+      "MaxInstances": 40000,
+      "MeshDistance": 22,
+      "EndDistance": 75,
+      "Wind": 0.12,
+      "ImpostorSize": 64
+    }
+  ]
+}
