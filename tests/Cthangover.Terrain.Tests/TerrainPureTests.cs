@@ -526,6 +526,42 @@ namespace Cthangover.TerrainPureTests
         }
 
         [Fact]
+        public void ASteepRiverFaceAdmitsBankPlantsWithoutExtendingMeadowCover()
+        {
+            var land = new byte[] { 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0 };
+            var raster = new TerrainBiomeRaster(new Vector4(0, 0, 16, 16), 2, 2, land, new byte[12], new byte[12]);
+            var composition = new TerrainBiomeComposition
+            {
+                MaxSlope = .20f,
+                Layers = new[]
+                {
+                    new TerrainCoverLayer { Density = 2, Models = new[] { "cover/meadow" } },
+                    new TerrainCoverLayer { Density = 2, Models = new[] { "cover/bank" }, CutBankFace = true }
+                }
+            };
+            var map = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>()) map.Biomes[biome] = composition;
+            var profile = new TerrainScatter
+            {
+                Model = "cover/meadow", GroundCover = true, MeshOnly = true, UseBiomes = true,
+                PlacementMode = "cover", MaxInstances = 180000, EndDistance = 70,
+                MaxSlope = .22f, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var cover = new TerrainBiomeCover(map, raster, profile);
+            profile = profile.WithBiomeModels(cover.Models);
+            var tile = Tile(0, 0);
+            for (var index = 0; index < tile.Heights.Length; index++) tile.Heights[index] = (index % 17) * .95f;
+            var data = new TerrainData(World());
+            data.Add(tile);
+            var water = new[] { new TerrainCoverWaterBody(new Vector2(8, 8), new Vector2(64, 64), 0, false) };
+            var sites = TerrainCoverGrid.Generate(data, profile, 2, 2, 14, 14, default, null, waters: water, biomes: cover);
+            Assert.True(sites.Count > 10, "A dry upper slope above the water supports the cut-bank population.");
+            Assert.All(sites, site =>
+                Assert.Equal("cover/bank", cover.Models[site.Tier]));
+            Assert.Empty(TerrainCoverGrid.Generate(data, profile, 2, 2, 14, 14, default, null, biomes: cover));
+        }
+
+        [Fact]
         public void CoverTierZonesMixOnlyAtTheirBorders()
         {
             var tiers = new HashSet<int>();
