@@ -484,6 +484,48 @@ namespace Cthangover.TerrainPureTests
         }
 
         [Fact]
+        public void WoodlandCoverLayersStayUprightAcrossSupportedSlopes()
+        {
+            var land = new byte[] { 36, 0, 219, 36, 0, 219, 36, 0, 219, 36, 0, 219 };
+            var raster = new TerrainBiomeRaster(new Vector4(0, 0, 16, 16), 2, 2, land, new byte[12], new byte[12]);
+            var map = new TerrainBiomeMap { Biomes = new Dictionary<TerrainBiome, TerrainBiomeComposition>() };
+            foreach (var biome in Enum.GetValues<TerrainBiome>())
+                map.Biomes[biome] = new TerrainBiomeComposition
+                {
+                    Layers = new[]
+                    {
+                        new TerrainCoverLayer { Density = 2, Models = new[] { "cover/" + biome + "/short" } },
+                        new TerrainCoverLayer { Density = 2, Models = new[] { "cover/" + biome + "/tall" } }
+                    }
+                };
+            var profile = new TerrainScatter
+            {
+                Model = "cover/Meadow/short", GroundCover = true, MeshOnly = true, UseBiomes = true,
+                PlacementMode = "cover", MaxInstances = 180000, EndDistance = 70, GroundAlignment = 1,
+                MaxSlope = .28f, CoverExclusion = new TerrainCoverExclusion()
+            };
+            var cover = new TerrainBiomeCover(map, raster, profile);
+            profile = profile.WithBiomeModels(cover.Models);
+            foreach (var degrees in new[] { 0, 12, 25, 40, 43 })
+            {
+                var tile = Tile(0, 0);
+                var grade = MathF.Tan(degrees * MathF.PI / 180);
+                for (var index = 0; index < tile.Heights.Length; index++) tile.Heights[index] = (index % 17) * grade;
+                var data = new TerrainData(World());
+                data.Add(tile);
+                var sites = TerrainCoverGrid.Generate(data, profile, 2, 2, 14, 14, default, null, biomes: cover);
+                foreach (var layer in new[] { "short", "tall" })
+                    Assert.Contains(sites, site => cover.Models[site.Tier] == "cover/Coniferous/" + layer);
+                Assert.All(sites, site =>
+                {
+                    Assert.StartsWith("cover/Coniferous/", cover.Models[site.Tier]);
+                    Assert.True(site.Transform.Basis.Y.Normalized().Dot(Vector3.Up) >= MathF.Cos(25 * MathF.PI / 180),
+                        $"A rooted {cover.Models[site.Tier]} card must stay within 25 degrees of vertical on a {degrees}-degree slope.");
+                });
+            }
+        }
+
+        [Fact]
         public void CoverTierZonesMixOnlyAtTheirBorders()
         {
             var tiers = new HashSet<int>();
