@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.Host;
+using Cthangover.Core.Settings;
+using Cthangover.Mods.Scene3d;
+using Cthangover.Mods.Sky3d;
+using Cthangover.Mods.Time;
+using Cthangover.Mods.Weather;
+using Cthangover.Mods.Graphics3d;
+using Cthangover.Mods.Interface.View;
+using Cthangover.Mods.Terrain;
+using Godot;
+
+public sealed class WildernessRoute : IDebugRuntimeScript
+{
+    private const string Tier = "__TIER__";
+    private const string Views = "__VIEWS__";
+    private const long ReviewTick = 720;
+    private const string WeatherOwner = "wilderness_route_review";
+    private const string Output = @"__OUTPUT__";
+
+    public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token)
+    {
+        var tree = context.Tree;
+        var terrain = TerrainLifetime.LiveSessions.Single(session => session.Ready && session.Data.World.ID == "ognishchanin/wilderness");
+        var viewport = tree.Root;
+        var original = viewport.GetCamera3D() ?? throw new InvalidOperationException("No playable camera");
+        var graphics = Graphics3dSession.Current ?? throw new InvalidOperationException("Graphics presets are unavailable");
+        var settings = Graphics3dSession.Preferences.Snapshot();
+        var camera = new Camera3D { Near = original.Near, Far = original.Far, Fov = original.Fov };
+        var rid = viewport.GetViewportRid();
+        using var process = Process.GetCurrentProcess();
+        using var clockHold = TimeTickController.Hold();
+        var clock = GameData.Instance.Runtime.Time;
+        var previousTick = clock.Tick;
+        var location = terrain.Data.World.ID;
+        var weather = WeatherService.Engine;
+        var previousWeather = System.Text.Json.JsonSerializer.Deserialize<WeatherStateData>(
+            System.Text.Json.JsonSerializer.Serialize(WeatherService.Data));
+        var sky = Sky3dWorld.All.Single(world => !world.Preview);
+        terrain.AddChild(camera);
+        camera.MakeCurrent();
+        RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+        Node3D scale = null;
+        try
+        {
+            Graphics3dSession.Preferences.Replace(new Graphics3dUserState { Preset = "graphics3d/" + Tier });
+            graphics.Apply();
+            await graphics.ApplyTask.WaitAsync(token);
+            clock.SetTime(ReviewTick);
+            weather.Force(WeatherOwner, "weather/clear", WeatherService.Clock, 0, location: location);
+            sky.Advance(0);
+            sky.Advance(sky.Preset.TransitionSeconds);
+            camera.Far = original.Far;
+            var views = new JsonArray();
+            var requested = Views.Split(',');
+            foreach (var station in new (string Name, Vector2 Eye, Vector2 Target, float Elevation, float Aim)[]
+                { ("arrival", new(69,137), new(62,115), 1.65f,.75f), ("forest-edge", new(-95,74), new(-111,62),1.65f,.75f),
+                  ("lake",new(46,-134),new(31,-117),1.65f,.75f), ("marsh",new(-270,-132),new(-288,-140),1.65f,.75f),
+                  ("meadow-along",new(40,110),new(40,102),1.65f,.65f),("meadow-across",new(40,110),new(47,110),1.65f,.65f),
+                  ("meadow-top",new(40,110),new(40,110),18f,0f),("meadow-scale",new(40,110),new(40,105),1.65f,.7f),("meadow-verge",new(67,132),new(68,125),1.25f,.2f),
+                  ("river-east",new(237,-259),new(207,-267),1.65f,2f),("river-west",new(209,-270),new(240,-262),1.65f,2f),
+                  ("river-top",new(229,-268),new(229,-268),58f,0f),("lake-top",new(38,-118),new(38,-118),54f,0f),
+                  ("marsh-top",new(-280,-140),new(-280,-140),30f,0f),
+                  ("deciduous-floor",new(-95,74),new(-100,69),.80f,.17f),("conifer-floor",new(-150,193),new(-154,189),.8f,.17f),
+                  ("slope-roots",new(237,-259),new(236,-260),.5f,.06f) })
+            {
+                if (!requested.Contains(station.Name)) continue;
+                var site = station.Eye;
+                var aim = station.Target;
+                camera.GlobalPosition = terrain.ToGlobal(new Vector3(site.X, terrain.Data.Sample(site.X, site.Y) + station.Elevation, site.Y));
+                camera.LookAt(terrain.ToGlobal(new Vector3(aim.X, terrain.Data.Sample(aim.X, aim.Y) + station.Aim, aim.Y)),
+                    site == aim ? Vector3.Forward : Vector3.Up);
+                scale = station.Name == "meadow-scale" ? AddScale(terrain) : null;
+                var settled = 0;
+                var settleStart = Stopwatch.GetTimestamp();
+                while (settled < 12 && Stopwatch.GetElapsedTime(settleStart).TotalSeconds < 3)
+                {
+                    await Frame(tree, token);
+                    settled = terrain.Scatter.Any(profile => profile.Updating) ? 0 : settled + 1;
+                }
+                var view = await Measure(viewport, tree, rid, process, station.Name, token);
+                view["settled"] = settled == 12;
+                view["tick"] = clock.Tick;
+                view["rain"] = sky.CurrentWeather.Rain;
+                view["instances"] = terrain.ScatterInstances;
+                views.Add(view);
+                scale?.QueueFree();
+                scale = null;
+            }
+            var effective = new JsonObject();
+            foreach (var change in graphics.Plan()) effective[change.Key] = System.Text.Json.JsonSerializer.SerializeToNode(change.Effective);
+            return new JsonObject { ["pid"] = System.Environment.ProcessId, ["preset"] = Tier, ["stations"] = views,
+                ["effective"] = effective, ["adapter"] = RenderingServer.GetVideoAdapterName(), ["cpu"] = System.Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"),
+                ["render_resolution"] = tree.Root.GetVisibleRect().Size.ToString() };
+        }
+        finally
+        {
+            scale?.QueueFree();
+            clock.SetTime(previousTick);
+            WeatherService.Restore(previousWeather);
+            RenderingServer.ViewportSetMeasureRenderTime(rid, false);
+            if (GodotObject.IsInstanceValid(original)) original.MakeCurrent();
+            if (GodotObject.IsInstanceValid(camera)) camera.QueueFree();
+            Graphics3dSession.Preferences.Replace(settings);
+            graphics.Apply();
+            await graphics.ApplyTask;
+        }
+    }
+
+    private static Node3D AddScale(TerrainSession terrain)
+    {
+        var root = new Node3D { Name = "MeadowScaleStaff" };
+        terrain.AddChild(root);
+        var baseZ = 105f;
+        var x = 40f;
+        var floor = terrain.Data.Sample(x, baseZ);
+        AddBar(root, new Vector3(x - .42f, floor + .9f, baseZ), new Vector3(.045f, 1.8f, .045f), Colors.White);
+        var cap = new Label3D { Text = "1.8 m", FontSize = 31, PixelSize = .007f, Position = new Vector3(x - .42f, floor + 1.94f, baseZ),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Modulate = Colors.White };
+        root.AddChild(cap);
+        for (var index = 0; index < 4; index++)
+        {
+            var y = (index + 1) * .25f;
+            AddBar(root, new Vector3(x + .35f, floor + y - .125f, baseZ), new Vector3(.06f,.25f,.055f), index % 2 == 0 ? Colors.Red : Colors.White);
+            var label = new Label3D { Text = FormattableString.Invariant($"{y:0.00} m"), FontSize = 27, PixelSize = .006f,
+                Position = new Vector3(x + .56f,floor+y,baseZ), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Modulate = Colors.White };
+            root.AddChild(label);
+        }
+        return root;
+    }
+
+    private static void AddBar(Node3D owner, Vector3 position, Vector3 size, Color color)
+    {
+        var node = new MeshInstance3D { Position = position, Mesh = new BoxMesh { Size = size },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } };
+        owner.AddChild(node);
+    }
+
+    private static async Task<JsonObject> Measure(Viewport viewport, SceneTree tree, Rid rid, Process process,
+        string name, CancellationToken token)
+    {
+        var memoryStart = Memory(process);
+        var frames = new double[60];
+        var cpu = new double[60];
+        var gpu = new double[60];
+        var physics = new double[60];
+        var alloc = new double[60];
+        var peak = new JsonArray();
+        var prior = Stopwatch.GetTimestamp();
+        var priorAlloc = GC.GetTotalAllocatedBytes(false);
+        var priorGc = GC.GetTotalPauseDuration();
+        var ticks = Engine.GetPhysicsFrames();
+        var maxRam = process.WorkingSet64;
+        long maxVideo = 0;
+        var priorPipelines = Pipelines();
+        for (var index = 0; index < frames.Length; index++)
+        {
+            await Frame(tree, token);
+            var stamp = Stopwatch.GetTimestamp();
+            var nowAlloc = GC.GetTotalAllocatedBytes(false);
+            var nowGc = GC.GetTotalPauseDuration();
+            var pipelines = Pipelines();
+            frames[index] = Stopwatch.GetElapsedTime(prior, stamp).TotalMilliseconds;
+            alloc[index] = nowAlloc - priorAlloc;
+            physics[index] = 1000 * Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess);
+            cpu[index] = RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid);
+            gpu[index] = RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+            if (frames[index] > 33.33)
+                peak.Add(new JsonObject { ["frame"] = index + 1, ["wall_ms"] = frames[index],
+                    ["gc_ms"] = (nowGc - priorGc).TotalMilliseconds, ["pipeline_delta"] = pipelines - priorPipelines,
+                    ["viewport_cpu_ms"] = cpu[index], ["gpu_ms"] = gpu[index] });
+            if (index % 10 == 0)
+            {
+                process.Refresh();
+                maxRam = Math.Max(maxRam, process.WorkingSet64);
+                maxVideo = Math.Max(maxVideo, (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
+            }
+            prior = stamp;
+            priorAlloc = nowAlloc;
+            priorGc = nowGc;
+            priorPipelines = pipelines;
+        }
+        var tickCount = Engine.GetPhysicsFrames() - ticks;
+        var file = Path.Combine(Output, $"{Tier}-{name}.png");
+        await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        token.ThrowIfCancellationRequested();
+        if (!ViewportCapture.SavePng(viewport, file)) throw new IOException(file);
+        return new JsonObject { ["station"] = name, ["capture"] = file,
+            ["frames"] = Stats(frames), ["cpu"] = Stats(cpu), ["gpu"] = Stats(gpu), ["physics_monitor"] = Stats(physics),
+            ["physics_ticks"] = tickCount, ["allocated_bytes_per_frame"] = Stats(alloc),
+            ["max_sampled_ram_mib"] = maxRam / 1048576d, ["max_sampled_vram_mib"] = maxVideo / 1048576d,
+            ["memory_start"] = memoryStart, ["memory_end"] = Memory(process), ["frames_over_33_33"] = peak };
+    }
+
+    private static long Pipelines() =>
+        (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh)
+        + (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface)
+        + (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw);
+
+    private static JsonObject Memory(Process process)
+    {
+        process.Refresh();
+        return new JsonObject { ["ram_mib"] = process.WorkingSet64 / 1048576d,
+            ["vram_mib"] = (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576d };
+    }
+
+    private static JsonObject Stats(double[] data)
+    {
+        Array.Sort(data);
+        return new JsonObject { ["mean"] = data.Average(), ["p50"] = data[(int)Math.Ceiling(data.Length * .5) - 1],
+            ["p95"] = data[(int)Math.Ceiling(data.Length * .95) - 1],
+            ["p99"] = data[(int)Math.Ceiling(data.Length * .99) - 1], ["max"] = data[^1] };
+    }
+
+    private static async Task Frame(SceneTree tree, CancellationToken token)
+    {
+        await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        token.ThrowIfCancellationRequested();
+    }
+}

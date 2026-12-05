@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Measure the named wilderness route in one running game process."""
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+
+
+def debug(pid, request):
+    request['operation_id'] = str(uuid.uuid4())
+    result = subprocess.run([sys.executable, '-B', str(HERE / 'dev_control.py'), '--pid', str(pid), 'raw', '-'],
+                            input=json.dumps(request), encoding='utf-8', stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, timeout=40, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    response = json.loads(result.stdout)
+    if not response['ok']:
+        raise RuntimeError(json.dumps(response, ensure_ascii=False))
+    return response['result']
+
+
+def spans(log):
+    if log is None:
+        return []
+    rows = []
+    for line in log.read_text(encoding='utf-8-sig', errors='replace').splitlines():
+        if '[LOAD_PROFILE] {' in line:
+            try:
+                rows.append(json.loads(line.split('[LOAD_PROFILE] ', 1)[1]))
+            except ValueError:
+                continue
+    return rows
+
+
+def recent(log, since, names):
+    rows = {}
+    for row in spans(log):
+        if row['phase'] in names and dt.datetime.fromisoformat(row['utc']) >= since:
+            rows[row['phase']] = row
+    return rows
+
+
+def station_results(passes):
+    return {(run['preset'], station['station']): station for run in passes for station in run['stations']}
+
+
+def tier_source(tier=None, restore=None):
+    action = ('return System.Text.Json.JsonSerializer.SerializeToNode(Graphics3dSession.Preferences.Snapshot());'
+              if tier is None and restore is None else
+              f'Graphics3dSession.Preferences.Replace(System.Text.Json.JsonSerializer.Deserialize<Graphics3dUserState>({json.dumps(json.dumps(restore))}));'
+              if restore is not None else
+              f'Graphics3dSession.Preferences.Replace(new Graphics3dUserState {{ Preset = "graphics3d/{tier}" }});')
+    refresh = ('' if tier is None and restore is None else
+               'var graphics = Graphics3dSession.Current; graphics.Apply(); await graphics.ApplyTask.WaitAsync(token); return null;')
+    return f"""using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.Host;
+using Cthangover.Mods.Graphics3d;
+public sealed class SelectReviewTier : IDebugRuntimeScript {{
+    public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token) {{
+        {action}
+        {refresh}
+    }}
+}}
+"""
+
+
+def reenter(pid, log):
+    since = dt.datetime.now(dt.timezone.utc)
+    debug(pid, {'command': 'scene.switch', 'scene': 'ognishchanin_wilderness'})
+    expires = time.monotonic() + 120
+    names = ('scene.loading_hidden', 'scene.entry_frames', 'terrain.background_scatter')
+    while time.monotonic() < expires:
+        stages = recent(log, since, names)
+        if all(name in stages for name in names):
+            return stages
+        time.sleep(.5)
+    raise TimeoutError('No complete profiled wilderness re-entry')
+
+
+def run(args):
+    state = None
+    if args.reenter_per_tier:
+        state = debug(args.pid, {'command': 'script.run', 'mods': ['graphics3d_base'], 'source': tier_source()})['value']
+    try:
+        measure(args)
+    finally:
+        if state is not None:
+            debug(args.pid, {'command': 'script.run', 'mods': ['graphics3d_base'], 'source': tier_source(restore=state)})
+
+
+def measure(args):
+    args.output.mkdir(parents=True, exist_ok=True)
+    source = (HERE / 'examples/WildernessRoute.cs.txt').read_text(encoding='utf-8')
+    log = args.log
+    stages = {}
+    since = dt.datetime.now(dt.timezone.utc)
+    if args.reenter and not args.reenter_per_tier:
+        debug(args.pid, {'command': 'scene.switch', 'scene': 'ognishchanin_wilderness'})
+        expires = time.monotonic() + 120
+        while time.monotonic() < expires:
+            names = ('scene.loading_hidden', 'scene.entry_frames', 'terrain.background_scatter')
+            stages = recent(log, since, names)
+            if all(name in stages for name in names):
+                break
+            time.sleep(.5)
+        else:
+            raise TimeoutError('No complete profiled wilderness re-entry')
+    passes = []
+    groups = args.views.split(';')
+    for tier in args.tiers.split(','):
+        if tier not in ('low', 'medium', 'high', 'ultra'):
+            raise ValueError(f'Unsupported tier {tier}')
+        tier_entry = {}
+        if args.reenter_per_tier:
+            debug(args.pid, {'command': 'script.run', 'mods': ['graphics3d_base'], 'source': tier_source(tier)})
+            tier_entry = reenter(args.pid, log)
+        pass_row = None
+        for group in groups:
+            body = (source.replace('__TIER__', tier).replace('__VIEWS__', group)
+                    .replace('__OUTPUT__', str(args.output.resolve()).replace('"', '""')))
+            result = debug(args.pid, {'command': 'script.run', 'mods': ['terrain_base', 'ui_base', 'graphics3d_base',
+                                                                       'time_base', 'weather_base', 'sky3d_base', 'scene3d_base'],
+                                      'timeout_ms': 30000, 'source': body})['value']
+            if result['pid'] != args.pid:
+                raise RuntimeError('Route switched game processes')
+            if pass_row is None:
+                pass_row = result
+            else:
+                pass_row['stations'].extend(result['stations'])
+        pass_row['entry'] = tier_entry
+        passes.append(pass_row)
+        (args.output / 'completed-passes.json').write_text(json.dumps(passes, indent=2)+'\n', encoding='utf-8')
+    result = {'pid': args.pid, 'budgets': {
+        'warm_high_entry_guard_ms': 20000, 'first_20s_max_ms': 50, 'frame_p95_ms': 33.33,
+        'cold_boot_ms': None, 'background_ms': None, 'ram_mib': None, 'vram_mib': None,
+        'repeat_p95_tolerance_percent': args.repeat_tolerance_percent}, 'entry': stages, 'route': passes}
+    budgets = result['budgets']
+    stations = station_results(passes)
+    result['checks'] = {
+        'in_process_entry_within_guard_reference': stages['scene.loading_hidden']['elapsedMs'] <= budgets['warm_high_entry_guard_ms'] if stages else None,
+        'in_process_first_20s_within_limit': stages['scene.entry_frames']['detail']['maxMs'] <= budgets['first_20s_max_ms'] if stages else None,
+        'high_station_p95': {name: sample['frames']['p95'] <= budgets['frame_p95_ms']
+                             for (tier, name), sample in stations.items() if tier == 'high'},
+    }
+    if args.baseline:
+        previous = json.loads(args.baseline.read_text(encoding='utf-8-sig'))
+        baseline = station_results(previous['route'])
+        result['comparison'] = []
+        for key in sorted(stations.keys() & baseline.keys()):
+            old_p95 = baseline[key]['frames']['p95']
+            new_p95 = stations[key]['frames']['p95']
+            percent = (new_p95 - old_p95) * 100 / old_p95
+            result['comparison'].append({'preset': key[0], 'station': key[1], 'previous_p95_ms': old_p95,
+                                         'p95_ms': new_p95, 'delta_percent': percent,
+                                         'within_tolerance': (abs(percent) <= args.repeat_tolerance_percent
+                                                              if args.repeat_tolerance_percent is not None else None)})
+    target = args.output / 'wilderness-route.json'
+    target.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+    print(target)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--pid', required=True, type=int)
+    p.add_argument('--output', required=True, type=Path)
+    p.add_argument('--log', type=Path)
+    p.add_argument('--tiers', default='low,medium,high')
+    p.add_argument('--reenter', action='store_true')
+    p.add_argument('--reenter-per-tier', action='store_true')
+    p.add_argument('--views', default='arrival,forest-edge,lake,marsh', help='Comma-separated ordered sets of views separated by semicolons')
+    p.add_argument('--baseline', type=Path, help='Compare p95 with the saved JSON from another pass')
+    p.add_argument('--repeat-tolerance-percent', type=float, help='Published tolerance for the p95 comparison')
+    args = p.parse_args()
+    if (args.reenter or args.reenter_per_tier) and args.log is None:
+        p.error('--reenter requires the game log')
+    if args.repeat_tolerance_percent is not None and (not args.baseline or args.repeat_tolerance_percent < 0):
+        p.error('--repeat-tolerance-percent requires a baseline and a nonnegative tolerance')
+    run(args)
+
+
+if __name__ == '__main__':
+    main()
