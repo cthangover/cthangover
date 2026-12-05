@@ -19,6 +19,8 @@ godot --path . -- --game=my_game --new --log-file="logs/dev run.log"
 | `--resource-atlas`, `--locale-atlas`, `--atlas-out=<path>` | Write resource or localization reports |
 | `--log-file=<path>`, `--wait-for-debugger` | Override the log path or offer debugger attachment before boot |
 
+`--scene=<name>` opens the target's registered shell through the normal scene service. With `--game=<id>`, the collection supplies the content and the requested scene supplies the entry. An unknown scene continues through the normal launcher.
+
 ## Read arguments from C#
 
 `GameLaunchArgs.Startup` is the original snapshot of engine and user arguments. `GameLaunchArgs.Current` is the effective snapshot. `Get<T>()` returns the typed parameter or its default, `Contains<T>()` checks for a valid occurrence, and `GetAll<T>()` reads repeated user arguments in order. For `--log-file`, the user argument takes priority over the native engine argument.

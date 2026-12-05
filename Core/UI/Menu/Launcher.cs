@@ -185,16 +185,11 @@ namespace Cthangover.Core.UI.Menu
             }
 
             // Direct scene navigation (--scene=<logical>): a first-class launch
-            // mode after a fully completed boot. Skips the launcher UI and the
-            // main menu, drops the player into the requested mod-defined scene
-            // through the same base-scene + deferred SwitchScene sequence every
-            // logical navigation uses. An unknown name logs an error and falls
-            // through to the normal launcher flow instead of crashing.
-            if (Boot.IsReady && SceneLaunchArgs.RequestedSceneName() is { } sceneTarget)
-            {
-                await LaunchRequestedSceneAsync(sceneTarget);
+            // mode after a fully completed boot. Use the same shell transition as
+            // a new game, including selection of the target scene's shell kind.
+            if (Boot.IsReady && SceneLaunchArgs.RequestedSceneName() is { } sceneTarget
+                && LaunchRequestedScene(sceneTarget))
                 return;
-            }
 
             // Game launch (--game=<id> [--new | --load=<save>]): the boot already
             // kept only that game's mods, so go straight into it. A failed load
@@ -249,46 +244,27 @@ namespace Cthangover.Core.UI.Menu
             return true;
         }
 
-        private async System.Threading.Tasks.Task LaunchRequestedSceneAsync(string sceneName)
+        private bool LaunchRequestedScene(string sceneName)
         {
             var sceneManager = GetNodeOrNull<SceneManager>("/root/SceneManager");
-            if (sceneManager == null)
+            var sceneService = GetNodeOrNull<GodotSceneService>("/root/GodotSceneService");
+            if (sceneManager == null || sceneService == null)
             {
-                GameLogger.Log("SCENE", "--scene: SceneManager autoload not found, continuing normal launch", LogLevel.Error);
-                return;
+                GameLogger.Log("SCENE", "--scene: Scene services not found, continuing normal launch", LogLevel.Error);
+                return false;
             }
 
             if (!sceneManager.HasScene(sceneName))
             {
                 GameLogger.Log("SCENE", $"--scene: logical scene '{sceneName}' not found, continuing normal launch", LogLevel.Error);
-                return;
+                return false;
             }
 
             GameLogger.Log("SCENE", $"--scene: launching logical scene '{sceneName}'");
 
-            var baseScenePath = GodotSceneService.GetScenePath(GodotSceneType.BaseScene);
-            var baseScene = TscnScenes.LoadAndBuild(baseScenePath);
-            if (baseScene == null)
-            {
-                GameLogger.Log("SCENE", $"--scene: failed to build base scene '{baseScenePath}', continuing normal launch", LogLevel.Error);
-                return;
-            }
-
-            GetTree().Root.AddChild(baseScene);
-
-            // Let the shell enter the tree (its _Ready wires the event chain and
-            // ViewBox) before the scene pipeline starts publishing events into it.
-            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
-
-            if (!GodotObject.IsInstanceValid(this))
-                return;
-
-            sceneManager.SwitchScene(sceneName);
-
-            // The launcher scene is no longer the front: free its UI so the
-            // base scene shell is the only thing on screen.
-            GetTree().CurrentScene = baseScene;
-            QueueFree();
+            sceneManager.PendingSceneName = sceneName;
+            sceneService.LoadShell();
+            return true;
         }
 
         /// <summary>
