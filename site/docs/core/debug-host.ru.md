@@ -62,6 +62,35 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 После изменения файлов текстур наблюдатель показывает кнопку перезагрузки на две минуты. Чтобы применить изменения, нажмите кнопку или `Ctrl+Shift+R`. Сравните `MODS_RELOAD`, экземпляр сцены и счётчики кадров. Готовый DebugHost и пустой журнал ошибок возможны, пока сцена ещё готовится. `terrain.species.refresh` с ID `world` и `species` перечитывает сохранённые ресурсы и заменяет только этот вид. Проверьте `updated_sessions` и совпадение ID сцены и рельефа. Показ кадров системой и видимость окна можно проверить отдельно от счётчиков Godot.
 
+### Живое обновление рельефа и растительности
+
+В готовой локации команды модов перечитывают сохранённые файлы. При изменении рецепта или атласа сначала вызовите `assets.refresh`, затем обновите профиль рассеивания. Ответ содержит `elapsed_ms` и число заменённых элементов.
+
+| Команда | Параметры и результат |
+|---|---|
+| `terrain.cover.refresh` | Обязателен `world`, необязателен `species`. Перечитывает составы биомов и карты суши, воды и исключений, включая пляжи в синем канале. Возвращает `updated_sessions`, `refreshed_profiles`, `replaced_cells`. При неизменных палитре моделей и правилах размещения совпадающие ячейки сохраняют буферы. Иначе профиль заменяется целиком. |
+| `terrain.material.refresh` | Обязателен `world`. Перечитывает параметры и текстуры материала и переназначает его на `rebound_patches` готовых участках. Сохраняет геометрию, коллизии и ID сцены. Общий внешний материал переназначает его владелец. |
+| `terrain.species.refresh` | Обязательны `world` и ID подключённого профиля `species`. Без `model` обновляет профиль и нужные рецепты. `model` выбирает загруженный одночастный вариант с совместимыми мешем и дальней ступенью. Буферы размещения сохраняются. Для общего атласа передайте модель-донор. Возвращает `updated_sessions`, `refreshed_profiles`, `replaced_cells`, `rebound_groups`. |
+| `water.presentation.refresh` | Обязателен `location`. Заменяет водоёмы и параметры их материалов, сохраняет ход часов воды. Возвращает `replaced_bodies` и `water_time`. Для плавучих опор и сухих объёмов используйте `mod.reload` с контрольной точкой. |
+| `aquatic.placement.refresh` | Обязателен `location`, поле водных растений должно быть готово. Перечитывает местообитания и подготавливает изменённые группы перед заменой. Возвращает `replaced_patches`, `resident_patches`, `resident_instances`. |
+| `graphics3d.presets.refresh` | Необязателен `preset`. Перечитывает каталог и временно применяет текущую или заданную ступень. Дистанции травы берутся из `terrain_base/definitions/grass_bands.json`. Возвращает `preset` и `effective_terrain_values`. |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+Для замера входа выйдите из локации и вернитесь через `scene.switch` в том же процессе. Дождитесь готовности и проверьте, что кадры обновляются. Для замены сборки, владеющей узлами сцены, используйте `mod.reload` с `checkpoint=true`. Проверьте `applied`, `elapsed_ms`, затронутые модули, утечки контекстов и готовность сцены после восстановления.
+
+Для осмотра берега или луга используйте [рецепт именованных видов](terrain-review.md). Один вызов `script.run` дожидается стабилизации окна, снимает кадр через `ViewportCapture` и возвращает статистику времени кадров.
+
+[Замер маршрута долины и бюджетов этапов](wilderness-route.md) использует тот же PID для повторного входа, трёх ступеней качества, снимков и статистики кадров.
+
 Оставьте `ui_base` активным, пока заменяете инструмент с `IToolDraftState`. Выполните `tool.draft.suspend`, перезагрузите мод инструмента и вызовите `tool.draft.reopen` с полученным `capture_id`. Для каждого запроса используйте новый UUID. Кеш хранит JSON и вложения черновика во временном каталоге `cthangover-tool-drafts`. `tool.draft.capture` сохраняет снимок открытого окна, `tool.draft.inspect` читает его, а `tool.draft.restore` восстанавливает в существующее окно по пути.
 
 ```jsonl
@@ -81,3 +110,5 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 - [Настройки экрана](display-settings.md)
 - [Конфигурация модов](../mods/configs/mod_config.md)
 - [Инструменты разработчика](../mods/editor_tools/)
+
+`terrain.cover.sample` возвращает число растений и перцентили масштаба по моделям в квадрате до 100 м. Передайте `world`, локальные `x`, `z` и при необходимости `size`. Параметр `composition` проверяет другой состав на действующих растрах. Ячейки сцены не заменяются.

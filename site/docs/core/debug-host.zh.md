@@ -62,6 +62,35 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 纹理文件有变动时，监视器会显示重载按钮，持续两分钟。点击按钮或按 `Ctrl+Shift+R` 应用更改。对比 `MODS_RELOAD`、场景实例和帧计数。DebugHost 就绪且没有错误时，场景仍可能在准备。`terrain.species.refresh` 接收 `world` 和 `species` ID，重读已保存资源并仅替换该物种。检查 `updated_sessions`，并确认场景和地形 ID 保持一致。还可独立核实实际呈现帧与窗口可见性。
 
+### 实时更新地形和植被
+
+在可游玩的地点重新读取已保存文件。植物配方或图集变化后，先调用 `assets.refresh`，再发布散布配置。响应包含 `elapsed_ms`。
+
+| 命令 | 参数和结果 |
+|---|---|
+| `terrain.cover.refresh` | 必填 `world`，可选 `species`。重读生态群系组成及陆地、水域和排除图，包括蓝色通道中的海滩。保留相同布置的单元缓冲区。模型组或散布规则发生变化时重建配置。返回 `updated_sessions`、`refreshed_profiles` 和 `replaced_cells`。 |
+| `terrain.material.refresh` | 必填 `world`。重读材质参数和纹理，重新绑定 `rebound_patches` 个区块，保留网格、碰撞和场景。共享外部材质由其所有者重新绑定。 |
+| `terrain.species.refresh` | 必填 `world` 和 `species`。`model` 可选择已加载的兼容单网格变体或图集供体，保留布置缓冲区。返回 `updated_sessions`、`refreshed_profiles`、`replaced_cells` 和 `rebound_groups`。 |
+| `water.presentation.refresh` | 必填 `location`。替换水体和材质，并保留水体时钟。返回 `replaced_bodies` 和 `water_time`。浮动支撑和干燥体积使用带检查点的 `mod.reload`。 |
+| `aquatic.placement.refresh` | 必填 `location`。预先准备变化的水生植物栖息区并替换。返回 `replaced_patches`、`resident_patches` 和 `resident_instances`。 |
+| `graphics3d.presets.refresh` | 可选 `preset`。重读并临时应用预设。草的距离读取自 `terrain_base/definitions/grass_bands.json`。返回 `preset` 和 `effective_terrain_values`。 |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+测量进入时间时，在同一进程通过 `scene.switch` 离开再返回。等待地点可游玩并验证帧继续更新。替换拥有场景节点的程序集时用 `checkpoint=true` 调用 `mod.reload`，检查 `applied`、`elapsed_ms`、泄漏及恢复后的场景状态。
+
+检查河岸或草地时可使用[命名视角脚本](terrain-review.md)。一次 `script.run` 会等待场景稳定，通过 `ViewportCapture` 保存画面，并返回帧时间统计。
+
+[荒野路线测量](wilderness-route.md)在同一 PID 中测量重进、三档画质及帧时间。
+
 替换实现 `IToolDraftState` 的工具时保持 `ui_base` 活跃。调用 `tool.draft.suspend`，重载工具模组，再用返回的 `capture_id` 调用 `tool.draft.reopen`。每次请求使用新 UUID。临时 `cthangover-tool-drafts` 保存 JSON 与附件。`tool.draft.capture` 捕获打开的窗口，`tool.draft.inspect` 读草稿，`tool.draft.restore` 按路径恢复到现有窗口。
 
 ```jsonl
@@ -81,3 +110,5 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 - [显示设置](display-settings.md)
 - [模组配置](../mods/configs/mod_config.md)
 - [开发者工具](../mods/editor_tools/)
+
+`terrain.cover.sample` 接受 `world`、地形局部坐标 `x`、`z` 和可选的 `size`（最大 100 米），返回各模型的数量和比例百分位。`composition` 可在不更改场景的情况下测量另一套配置。

@@ -62,6 +62,35 @@ For example, the Ognishchanin battle profiling fixture exposes `battle.status` a
 
 After texture files change, the watcher offers a reload button for up to two minutes. Use the button or press `Ctrl+Shift+R` to apply the changes. Compare `MODS_RELOAD`, the scene instance and the frame counters. A ready DebugHost and quiet error feed can coexist with a scene that is still preparing. `terrain.species.refresh` with a `world` and `species` ID reads the persisted terrain resources and replaces just that species. Verify `updated_sessions` and unchanged scene and terrain IDs. GPU presentation and visible windows can be checked separately from Godot counters.
 
+For terrain and vegetation experiments, use the commands from the owning mods in a playable location. Each request reloads saved mod files. Use `assets.refresh` first when a plant recipe or atlas changes, then republish the attached scatter profile. The commands report elapsed milliseconds and replacement counts.
+
+| Command | Parameters and result |
+|---|---|
+| `terrain.cover.sample` | Read-only placement measurement. Supply `world`, terrain-local `x` and `z`, and optional square `size` (1–100 m, default 100). Returns counts and scale percentiles per model and scatter profile, plus elapsed time. Optional `composition` evaluates another authored biome composition against the live raster and must carry the active biome map `Id`. No native cells are published. |
+| `terrain.cover.refresh` | Requires `world` and accepts an optional attached `species` ID. Rereads biome compositions and the land, water and exclusion images, including authored beach pixels in the blue channel. Reports `updated_sessions`, `refreshed_profiles` and `replaced_cells`. With the same model palette and scatter properties, resident cells whose placements match keep their native buffers. A changed palette or scatter contract uses the species replacement path. |
+| `terrain.material.refresh` | Requires `world`. Rereads material parameters and textures, then rebinds `rebound_patches` on ready sessions that own their material. Collision, mesh and scene identities are retained. Streamed sessions with a shared external material require their material owner to rebind it. |
+| `terrain.species.refresh` | Requires `world` and `species`, where `species` is the attached scatter profile. Without `model`, it stages the profile and its plant dependencies before replacement. Optional `model` selects an already loaded single-part mesh-only cover variant. Its cells keep their placement buffers, and only its groups are rebound. Pass the group’s material donor to update a shared atlas across its variants. This path requires the mesh layout and far-band shape to stay compatible. Reports `updated_sessions`, `refreshed_profiles`, `replaced_cells` and `rebound_groups`. |
+| `water.presentation.refresh` | Requires `location`. Rebuilds the authored water bodies and material parameters in the current scene. Reports `replaced_bodies` and `water_time`. Locations with bound floating supports or dry volumes use `mod.reload` with a checkpoint. |
+| `aquatic.placement.refresh` | Requires `location` and a settled aquatic field. Rereads habitat definitions and stages the changed patches before replacing them. Reports `replaced_patches`, `resident_patches` and `resident_instances`. |
+| `graphics3d.presets.refresh` | Accepts optional `preset`. Rereads the preset catalogue and applies the current requests or the selected temporary preset without persisting it. The selected grass tier reads its fade and shadow ranges from `terrain_base/definitions/grass_bands.json`. Reports `preset` and `effective_terrain_values`. |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.cover.sample","world":"ognishchanin/wilderness","x":40,"z":110,"size":100}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+For entry experiments, keep the same PID and use `scene.switch` to leave the location and return. A scene-switch reply can precede gameplay readiness. Wait for the new host to become playable, verify frame advancement, then compare the loading spans for the two host instances. A code edit that releases assemblies owning scene nodes needs `mod.reload` with `checkpoint=true`. The process stays alive while the checkpoint reconstructs the scene. The reply reports `applied`, `elapsed_ms`, the affected mod sets and any leaked contexts. Check playability again before sampling the next variant.
+
+For a shore or meadow review, use [the named terrain view recipe](terrain-review.md). It settles the live camera window and returns frame statistics and a `ViewportCapture` path in one `script.run` request.
+
+[Measure the wilderness route and stage budgets](wilderness-route.md). The route command uses the existing PID for re-entry, all four quality presets, pinned captures and frame statistics.
+
 Keep `ui_base` active while replacing a tool that supports `IToolDraftState`. Run `tool.draft.suspend`, reload the tool’s mod, then run `tool.draft.reopen` with the returned `capture_id`. Use a fresh UUID for every request. The cache stores JSON and draft attachments beneath the process account’s temporary `cthangover-tool-drafts` directory. `tool.draft.capture` can snapshot an open window, `tool.draft.inspect` reads the snapshot and `tool.draft.restore` restores to an existing window path.
 
 ```jsonl

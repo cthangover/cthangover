@@ -62,6 +62,35 @@ Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から
 
 テクスチャファイルが変わると、監視機能は再読み込みボタンを2分間表示します。変更を反映するには、ボタンを押すか `Ctrl+Shift+R` を押します。`MODS_RELOAD`、シーンのインスタンス、フレーム数を比較します。DebugHost が準備済みでもシーン準備中の場合があります。`terrain.species.refresh` に `world` と `species` の ID を渡すと保存資源を再読込してその種だけを交換します。`updated_sessions` とシーン、地形 ID が維持されたことを確認します。実際のフレーム表示やウィンドウの可視性は別に確認できます。
 
+### 地形と植生を実行中に更新
+
+プレイ可能なロケーションで保存済みファイルを再読込します。植物レシピやアトラスの変更後は `assets.refresh` を先に呼び、配置を再公開します。応答には `elapsed_ms` が含まれます。
+
+| コマンド | 引数と結果 |
+|---|---|
+| `terrain.cover.refresh` | `world` は必須、`species` は任意。バイオーム構成と陸地、水面、除外マップを更新します。青チャンネルの浜辺も対象です。同一配置のセルはバッファを保持します。パレットや配置条件の変更時はプロファイルを再構築します。結果は `updated_sessions`、`refreshed_profiles`、`replaced_cells`。 |
+| `terrain.material.refresh` | `world` は必須。テクスチャとマテリアル設定を更新し、メッシュと衝突形状を保持します。結果は `rebound_patches`。外部共有マテリアルの再割当はその所有者が行います。 |
+| `terrain.species.refresh` | `world` と `species` は必須。`model` でロード済みの互換単一メッシュまたはアトラス供給元を指定できます。配置バッファを保持します。結果は `updated_sessions`、`refreshed_profiles`、`replaced_cells`、`rebound_groups`。 |
+| `water.presentation.refresh` | `location` は必須。水域とマテリアルを置換し、水の時刻を保持します。結果は `replaced_bodies` と `water_time`。浮体や乾燥ボリュームはチェックポイント付き `mod.reload` を使用します。 |
+| `aquatic.placement.refresh` | `location` は必須。変更された水生植物の生育区画を準備してから置換します。結果は `replaced_patches`、`resident_patches`、`resident_instances`。 |
+| `graphics3d.presets.refresh` | `preset` は任意。プリセットを再読込し一時的に適用します。草の距離は `terrain_base/definitions/grass_bands.json` から読みます。結果は `preset` と `effective_terrain_values`。 |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+入場計測は同じプロセス内で `scene.switch` で出入りし、プレイ可能になってフレームが進むまで待ちます。シーンノードを所有するアセンブリの変更は `mod.reload` に `checkpoint=true` を指定します。`applied`、`elapsed_ms`、リーク、復元後の状態を確認します。
+
+河岸や草地の確認には [名前付きビューのレシピ](terrain-review.md) を使います。1 回の `script.run` で安定を待ち、`ViewportCapture` で保存し、フレーム統計を返します。
+
+[荒野ルートの計測](wilderness-route.md) は同じ PID で再入場と 3 段階の品質を測定します。
+
 `IToolDraftState` 対応のツールを入れ替える間は `ui_base` を有効にします。`tool.draft.suspend`、ツール MOD の再読み込み、返った `capture_id` を使う `tool.draft.reopen` の順です。要求ごとに新しい UUID を使います。一時 `cthangover-tool-drafts` に JSON と添付を保存します。`tool.draft.capture` は開いたウィンドウの下書きを保存し、`tool.draft.inspect` で読み、`tool.draft.restore` で既存ウィンドウへ戻せます。
 
 ```jsonl
@@ -81,3 +110,5 @@ Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から
 - [表示設定](display-settings.md)
 - [MOD 設定](../mods/configs/mod_config.md)
 - [開発者ツール](../mods/editor_tools/)
+
+`terrain.cover.sample` は `world`、ローカル座標 `x`、`z` と任意の `size`（最大 100 m）を受け取り、モデル別の配置数とスケールの百分位を返します。`composition` で別の構成をシーンを変更せず評価できます。

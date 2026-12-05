@@ -62,6 +62,35 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 텍스처 파일이 바뀌면 감시기가 2분 동안 다시 로드 버튼을 표시합니다. 변경 사항을 적용하려면 버튼을 누르거나 `Ctrl+Shift+R`을 누릅니다. `MODS_RELOAD`, 씬 인스턴스와 프레임 수를 비교합니다. DebugHost가 준비되어도 씬은 준비 중일 수 있습니다. `terrain.species.refresh`에 `world`, `species` ID를 주면 저장한 리소스를 다시 읽고 해당 종만 바꿉니다. `updated_sessions`와 씬·지형 ID가 유지되는지 확인합니다. 실제 표시 프레임과 창 가시성은 별도로 검사할 수 있습니다.
 
+### 지형과 식생 실시간 갱신
+
+플레이 가능한 위치에서 저장한 파일을 다시 읽습니다. 식물 레시피나 아틀라스를 바꾼 뒤에는 `assets.refresh`를 먼저 실행하고 배치 프로필을 다시 적용합니다. 응답에는 `elapsed_ms`가 포함됩니다.
+
+| 명령 | 매개변수와 결과 |
+|---|---|
+| `terrain.cover.refresh` | `world` 필수, `species` 선택. 생물군계 조합과 육지·물·제외 지도를 다시 읽습니다. 파란 채널의 해변도 포함됩니다. 같은 배치의 셀은 버퍼를 보존하며 팔레트나 배치 규약이 바뀌면 프로필을 다시 구성합니다. 반환값은 `updated_sessions`, `refreshed_profiles`, `replaced_cells`입니다. |
+| `terrain.material.refresh` | `world` 필수. 재질과 텍스처를 갱신해 `rebound_patches` 패치에 연결합니다. 메시와 충돌체는 유지됩니다. 공유 외부 재질은 소유자가 다시 연결합니다. |
+| `terrain.species.refresh` | `world`와 `species` 필수. `model`로 호환되는 단일 메시 변형 또는 아틀라스 제공 모델을 지정할 수 있습니다. 배치 버퍼를 유지하고 `updated_sessions`, `refreshed_profiles`, `replaced_cells`, `rebound_groups`를 반환합니다. |
+| `water.presentation.refresh` | `location` 필수. 수역과 재질을 교체하고 물 시계를 유지합니다. `replaced_bodies`와 `water_time`을 반환합니다. 부유 지지대와 건조 영역은 체크포인트가 있는 `mod.reload`를 사용합니다. |
+| `aquatic.placement.refresh` | `location` 필수. 변경된 수생 식물 서식지를 준비한 뒤 교체합니다. `replaced_patches`, `resident_patches`, `resident_instances`를 반환합니다. |
+| `graphics3d.presets.refresh` | `preset` 선택. 프리셋을 다시 읽고 임시로 적용합니다. 잔디 거리는 `terrain_base/definitions/grass_bands.json`에서 읽습니다. `preset`과 `effective_terrain_values`를 반환합니다. |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+같은 프로세스에서 `scene.switch`로 위치를 나갔다 돌아와 진입 시간을 측정합니다. 플레이와 프레임 진행을 확인합니다. 씬 노드 소유 어셈블리는 `mod.reload`에 `checkpoint=true`를 지정합니다. `applied`, `elapsed_ms`, 누수 및 복구 후 상태를 확인합니다.
+
+강변이나 초원을 확인하려면 [이름이 지정된 시점 레시피](terrain-review.md)를 사용합니다. `script.run` 한 번으로 안정화를 기다리고 `ViewportCapture`로 저장한 뒤 프레임 통계를 반환합니다.
+
+[야외 경로 측정](wilderness-route.md)은 같은 PID에서 재진입과 세 가지 품질을 측정합니다.
+
 `IToolDraftState`를 지원하는 도구를 교체하는 동안 `ui_base`를 켜 둡니다. `tool.draft.suspend`를 실행하고 도구 모드를 다시 로드한 뒤 반환된 `capture_id`로 `tool.draft.reopen`을 호출합니다. 요청마다 새 UUID를 씁니다. 임시 `cthangover-tool-drafts`는 JSON과 첨부를 저장합니다. `tool.draft.capture`는 열린 창을 캡처하고 `tool.draft.inspect`는 읽으며 `tool.draft.restore`는 기존 창에 복원합니다.
 
 ```jsonl
@@ -81,3 +110,5 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 - [화면 설정](display-settings.md)
 - [모드 구성](../mods/configs/mod_config.md)
 - [개발 도구](../mods/editor_tools/)
+
+`terrain.cover.sample`은 `world`, 로컬 좌표 `x`, `z`와 선택적 `size`(최대 100m)를 받아 모델별 배치 수와 크기 백분위수를 반환합니다. `composition`으로 씬을 변경하지 않고 다른 구성을 검증할 수 있습니다.

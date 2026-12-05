@@ -62,6 +62,35 @@ La prueba de combate de Ognishchanin ofrece `battle.status` y `battle.profile` m
 
 Cuando cambian los archivos de texturas, el observador muestra un botón de recarga durante dos minutos. Pulsa el botón o `Ctrl+Shift+R` para aplicar los cambios. Compara `MODS_RELOAD`, la instancia de escena y los fotogramas. DebugHost puede estar listo mientras la escena sigue preparándose. `terrain.species.refresh`, con ID `world` y `species`, relee recursos guardados y sustituye esa especie. Verifica `updated_sessions` y que los ID de escena y terreno se conserven. Se puede comprobar por separado la presentación real de fotogramas y la visibilidad de la ventana.
 
+### Actualizar terreno y vegetación en vivo
+
+En una ubicación jugable, estos comandos releen los archivos guardados. Si cambia un atlas o una receta, ejecuta `assets.refresh` y vuelve a publicar el perfil. Las respuestas incluyen `elapsed_ms`.
+
+| Comando | Parámetros y resultado |
+|---|---|
+| `terrain.cover.refresh` | `world` obligatorio, `species` opcional. Recarga composiciones y mapas de tierra, agua y exclusión, incluidas las playas del canal azul. Devuelve `updated_sessions`, `refreshed_profiles` y `replaced_cells`. Mantiene los búferes de las celdas idénticas. Si cambia la paleta o el contrato de dispersión, reconstruye el perfil. |
+| `terrain.material.refresh` | `world` obligatorio. Recarga parámetros y texturas. Reasigna `rebound_patches` conservando mallas y colisiones. El propietario debe reasignar un material externo compartido. |
+| `terrain.species.refresh` | `world` y `species` obligatorios. `model` selecciona una variante cargada de una sola pieza con geometría compatible, o el donante del atlas. Conserva los búferes de instancias. Devuelve `updated_sessions`, `refreshed_profiles`, `replaced_cells` y `rebound_groups`. |
+| `water.presentation.refresh` | `location` obligatorio. Sustituye masas de agua y materiales, conserva el reloj y devuelve `replaced_bodies` y `water_time`. Para soportes flotantes o volúmenes secos usa `mod.reload` con punto de control. |
+| `aquatic.placement.refresh` | `location` obligatorio. Prepara y sustituye los hábitats acuáticos modificados. Devuelve `replaced_patches`, `resident_patches` y `resident_instances`. |
+| `graphics3d.presets.refresh` | `preset` opcional. Relee el catálogo y aplica temporalmente el ajuste. Los rangos de hierba proceden de `terrain_base/definitions/grass_bands.json`. Devuelve `preset` y `effective_terrain_values`. |
+
+```jsonl
+{"provider":"terrain_base","command":"terrain.cover.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.material.refresh","world":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"command":"assets.refresh","mod":"temperate_plants_pack","path":"models3d/temperate_plants/cornflower.plant","operation_id":"<UUID>"}
+{"provider":"terrain_base","command":"terrain.species.refresh","world":"ognishchanin/wilderness","species":"ognishchanin/wilderness/biome_flowers","model":"temperate_plants/cornflower","operation_id":"<UUID>"}
+{"provider":"water3d_base","command":"water.presentation.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"vegetation3d_base__water","command":"aquatic.placement.refresh","location":"ognishchanin/wilderness","operation_id":"<UUID>"}
+{"provider":"graphics3d_base","command":"graphics3d.presets.refresh","preset":"graphics3d/high","operation_id":"<UUID>"}
+```
+
+Para medir la entrada, sal y vuelve con `scene.switch` en el mismo proceso. Espera el estado jugable y el avance de los fotogramas. Usa `mod.reload` con `checkpoint=true` cuando cambie un ensamblado propietario de nodos de la escena. Revisa `applied`, `elapsed_ms`, las fugas y el estado jugable tras la restauración.
+
+Para revisar el río, el lago o el prado, usa [la receta de vistas](terrain-review.md). Una llamada a `script.run` espera la estabilización, captura con `ViewportCapture` y devuelve los tiempos de fotograma.
+
+[Medición de la ruta del valle](wilderness-route.md) con el mismo PID, tres ajustes y métricas de fotogramas.
+
 Mantén `ui_base` cargado al sustituir una herramienta que implemente `IToolDraftState`. Ejecuta `tool.draft.suspend`, recarga su mod y llama a `tool.draft.reopen` con el `capture_id` obtenido. Usa un UUID nuevo en cada solicitud. La caché temporal `cthangover-tool-drafts` guarda JSON y adjuntos. `tool.draft.capture` captura una ventana abierta, `tool.draft.inspect` lee la captura y `tool.draft.restore` la aplica a una ventana existente.
 
 ```jsonl
@@ -81,3 +110,5 @@ Comprueba `mapping_complete`, `unmapped` y `preview_succeeded`. Una solicitud co
 - [Ajustes de pantalla](display-settings.md)
 - [Configuración de mods](../mods/configs/mod_config.md)
 - [Herramientas de desarrollo](../mods/editor_tools/)
+
+`terrain.cover.sample` mide una superficie de hasta 100 m y devuelve conteos y percentiles de escala por modelo. Usa `world`, `x`, `z` y `size` opcional. `composition` permite evaluar datos alternativos sin cambiar la escena.
