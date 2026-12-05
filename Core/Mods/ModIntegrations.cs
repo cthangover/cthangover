@@ -16,8 +16,8 @@ namespace Cthangover.Core.Mods
     /// (<c>ModBootPipeline</c>) and on an in-process game switch (<c>ModSetReloader</c>) alike. An
     /// integration becomes the virtual mod <c>&lt;host&gt;__&lt;id&gt;</c> (like a test suite) that depends on
     /// its host and its partners, so it compiles against both and loads after them. It is never part
-    /// of a collection, the disabled list or the mod manager's cards, so a player cannot toggle it, and
-    /// it holds glue only — no content, no save data.
+    /// of a collection, the disabled list or the mod manager's cards. It can supply code or conditional
+    /// data for the mounted mod set. Save data belongs to the owning mod.
     /// </para>
     /// </summary>
     public static class ModIntegrations

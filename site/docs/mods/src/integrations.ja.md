@@ -12,6 +12,8 @@
 
 `rpg__battles` はRPGワールドにターン制バトルとランダムエンカウントを追加します。`turn_battle_base__quests` は戦闘結果をクエストに反映します。RPGワールドは戦闘なし、戦闘はクエストなしでも使えます。テスト用には別に `test_suites` があります。
 
+連携は、所有Modと相手Modが読み込まれたときに使用するコードや条件付きデータを提供できます。セーブデータは、それを管理するModに属します。
+
 ## 拡張の検出
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)` は読み込んだアセンブリを `AssemblyConsumerRegistry` に渡します。カーネルの処理クラスはアクション、初期化、セーブ・設定、検出、ツール、シーンイベント、TSCN組み立て、リソース解決を登録します。Modは `ModTypeConsumer<T>` の公開サブクラスを宣言できます。引数なしのコンストラクター、固有の `Id`、`Add` と `Remove` を用意します。

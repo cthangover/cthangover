@@ -12,6 +12,8 @@
 
 `rpg__battles`는 RPG 세계에 턴제 전투와 무작위 조우를 추가합니다. `turn_battle_base__quests`는 전투 결과를 퀘스트에 반영합니다. RPG 맵과 전투, 전투와 퀘스트는 각각 독립적으로 쓸 수 있습니다. 테스트 모음은 별도의 `test_suites`를 사용합니다.
 
+연동은 소유 모드와 파트너가 로드될 때 사용할 코드나 조건부 데이터를 제공할 수 있습니다. 저장 데이터는 이를 관리하는 모드에 속합니다.
+
 ## 확장 발견
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)`는 로드된 어셈블리를 `AssemblyConsumerRegistry`로 보냅니다. 커널 처리기는 동작, 초기화 코드, 저장 및 설정, 검색, 도구, 씬 이벤트, TSCN 구성과 리소스 해석을 등록합니다. 모드는 매개변수 없는 생성자, 고유한 `Id`, `Add`와 `Remove`가 있는 `ModTypeConsumer<T>` 공개 하위 클래스를 선언할 수 있습니다.

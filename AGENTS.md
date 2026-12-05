@@ -326,8 +326,8 @@ Glue that works only together with partner mods lives in `mods/<host>/integratio
 `sources`; its own `depends` may be left out). The host declares it in its manifest:
 `"integrations": [{"id": "battles", "with": ["turn_battle_base"]}]`. `Core/Mods/ModIntegrations.cs` mounts it as the
 virtual mod `<host>__<id>` only when the host and every `with` partner are in the mod set; otherwise it is left out
-(log `MODS_REGISTRY`). An integration is never part of a collection, the disabled list or a mod manager card, and holds
-no content and no save data.
+(log `MODS_REGISTRY`). An integration is never part of a collection, the disabled list or a mod manager card.
+It may supply code or conditional data used when its host and partners are loaded. Save data belongs to the owning mod.
 
 | Integration | Mounted when | Gives |
 |---|---|---|
@@ -614,6 +614,8 @@ Publishing (`sync_mods.py`, `sync_mod_repos.py`, `build_mod_releases.py`,
 `site/build-mods-catalog.py`, `build_release.sh`) deliberately reads only `mods/`, preventing accidental
 publication of private mods.
 
+The root folder determines whether a mod is private. A `PRIVATE` file is informational.
+
 Each game-directory mod folder may supply `tests.manifest.json` with `integration` and `manualSuites`
 entries; the runner merges these with `tests/tests.manifest.json` before validation and copies every mod
 folder into its isolated workspace. To add a folder, update `Core/Mods/ModRootFolders.cs`, the runner's
@@ -648,7 +650,7 @@ folder into its isolated workspace. To add a folder, update `Core/Mods/ModRootFo
 | `rpg` | RPG Maker style tile world over the 2D shell, model v2: `rpg_object` (surfaces, segments, sprites, actors), `rpg_placement` (one object on one map, id `<map>/<local id>`), `rpg_map` (legend, ground and structure rows, collision, strokes, encounters), pictures in `rpg_images`; grid walking (WASD), interactions on E/F or by stepping, states and `self.` flags, teleports (`rpg.teleport`); a map is a logical scene (`docs/concepts/rpg.md`). No battles here and no dependency on `turn_battle_base`: battles, random encounters and `rpg.battle` come with the integration `rpg__battles`. The map editors are `rpg_editor` and `rpg_object_editor` (see their `docs/en.md`) |
 | `rpg_object_editor` | editor of RPG objects (`rpg_object`, model v2): a form by shape (surface, segment, sprite, actor), the first picture, footprint, anchor, interaction, extends, other fields as JSON; a preview in the top-down and the isometric projection drawn by the game's own renderer; a foreign object is edited as a patch in the own mod (`patches/rpg_object/<mod>.json`); documentation `mods/rpg_object_editor/docs/en.md` |
 | `tile_render_base`, `tile_topdown_base`, `tile_isometric_base` | Tile maps: `tile_render_base` turns a prepared map description into a picture (depends on `ui_base`, `effects_base`); its two views are `tile_topdown_base` (square grid, from above) and `tile_isometric_base` (2:1 diamonds). The view is the game's `tile.renderer` setting, overridden by `--tile-renderer=` |
-| `rpg__battles`, `turn_battle_base__quests` | Integrations (virtual mods `<host>__<id>`, see "Integrations" under the test suites): `rpg` + `turn_battle_base` gives battles on the map; `turn_battle_base` + `quests_base` makes a won battle tag a quest. Neither holds content or save data |
+| `rpg__battles`, `turn_battle_base__quests` | Integrations (virtual mods `<host>__<id>`, see "Integrations" under the test suites): `rpg` + `turn_battle_base` gives battles on the map; `turn_battle_base` + `quests_base` makes a won battle tag a quest |
 | `rpg_editor` | map editor of the `rpg` mod for model v2 (plan section 12.4): the document of a map (grids with an automatic legend, placements, strokes, patches of foreign maps and placements, undo, byte-stable save) and the window: a palette by shape, the map in the game's own top-down and isometric projections, selection and moves, collision, spawn, teleport links, the encounters panel when `rpg__battles` is mounted; user docs `mods/rpg_editor/docs/en.md` (7 languages) |
 | `items_editor`, `characters_editor` | data editors of items and characters on the `tools_base` `EntityEditorWindow` base: searchable list, form with texts in every language of the mod, pictures, other fields as JSON, live update, entries of other mods edited as patches in the own mod (`docs/concepts/tools.md`; user docs `mods/items_editor/docs/en.md`, `mods/characters_editor/docs/en.md`). `characters_editor` shows the party leader and the computed battle numbers (`stats_base`); `items_editor` has "Place on map" (`IMapPickupEditor`, implemented by `rpg_editor`) |
 | `village_pack` | reusable art for RPG maps, model v2: objects (`objects/*.json`, `rpg_object`), pictures in `rpg_images`, charsets, battle art, atmosphere profiles (`atmospheres/`); the White Pass scene in `rpg_plus_game` exercises winter art |

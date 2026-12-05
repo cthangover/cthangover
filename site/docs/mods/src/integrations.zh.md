@@ -12,6 +12,8 @@
 
 `rpg__battles` 为 RPG 世界添加回合制战斗和随机遭遇。`turn_battle_base__quests` 让战斗结果影响任务。RPG 地图可以独立于战斗系统使用，战斗也可独立于任务。测试套件由单独的 `test_suites` 机制管理。
 
+集成可提供代码或条件数据，供所有者和伙伴模组加载时使用。存档数据由管理该数据的模组持有。
+
 ## 发现扩展
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)` 将已加载程序集交给 `AssemblyConsumerRegistry`。内核使用方注册动作、初始化器、存档、设置、发现策略、工具、场景事件、TSCN 构建器和资源解析器。模组可声明 `ModTypeConsumer<T>` 的公开无参子类，提供唯一的 `Id` 及 `Add`、`Remove` 方法。

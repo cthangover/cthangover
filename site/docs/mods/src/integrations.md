@@ -12,6 +12,8 @@ An integration is glue that joins the loaded mod set only when its host and ever
 
 For example, `rpg__battles` connects the RPG world to turn-based battles and random encounters. `turn_battle_base__quests` applies battle results to quests. The `rpg` host can therefore be used without any battle engine, and the battle platform without quests. These are production integrations; `test_suites` are a separate opt-in test mechanism.
 
+An integration can supply code or conditional data used when its host and partners are loaded. Save data belongs to the owning mod.
+
 ## Discovering extensions
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)` sends loaded assemblies through `AssemblyConsumerRegistry`. Kernel consumers cover actions, initializers, save/settings handlers, discovery, tools, scene events, TSCN building and asset resolvers. A subsystem owned by a mod can declare a public parameterless subclass of `ModTypeConsumer<T>` with a unique `Id`, `Add` and `Remove` methods.

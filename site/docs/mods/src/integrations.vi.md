@@ -12,6 +12,8 @@ Tích hợp chỉ tham gia bộ mod khi có cả mod chủ và mọi mod đối 
 
 `rpg__battles` thêm chiến đấu theo lượt và đụng độ ngẫu nhiên vào thế giới RPG. `turn_battle_base__quests` chuyển kết quả chiến đấu cho nhiệm vụ. Có thể dùng thế giới RPG độc lập với chiến đấu và dùng chiến đấu độc lập với nhiệm vụ. `test_suites` dành cho ca thử tùy chọn.
 
+Tích hợp có thể cung cấp mã hoặc dữ liệu có điều kiện để sử dụng khi mod chủ và các mod đối tác được tải. Dữ liệu lưu thuộc về mod quản lý dữ liệu đó.
+
 ## Khám phá phần mở rộng
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)` chuyển assembly đã nạp cho `AssemblyConsumerRegistry`. Các bộ xử lý của lõi đăng ký hành động, trình khởi tạo, lưu, cài đặt, khám phá, công cụ, sự kiện cảnh, tạo TSCN và giải quyết tài nguyên. Mod có thể khai báo lớp con công khai của `ModTypeConsumer<T>` với hàm tạo không đối số, `Id` duy nhất cùng `Add` và `Remove`.

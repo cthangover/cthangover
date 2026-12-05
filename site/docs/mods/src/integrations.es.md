@@ -12,6 +12,8 @@ Una integración entra en el conjunto cargado solo si están presentes su mod pr
 
 `rpg__battles` añade combates por turnos y encuentros aleatorios al RPG. `turn_battle_base__quests` aplica resultados de combate a las misiones. El RPG puede usarse sin motor de combate y el combate sin misiones. Para pruebas se usa el mecanismo independiente `test_suites`.
 
+Una integración puede aportar código o datos condicionales que se usan cuando se cargan el mod propietario y sus socios. Los datos de guardado pertenecen al mod que los gestiona.
+
 ## Descubrimiento de extensiones
 
 `ModAssemblyLoader.RegisterAssembly(assembly, modId)` pasa los ensamblados por `AssemblyConsumerRegistry`. Los consumidores del núcleo registran acciones, inicializadores, guardado, ajustes, descubrimiento, herramientas, eventos, construcción TSCN y carga de recursos. Un mod puede declarar una subclase pública de `ModTypeConsumer<T>` con constructor sin argumentos, `Id` único y métodos `Add` y `Remove`.
