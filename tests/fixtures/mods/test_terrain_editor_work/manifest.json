@@ -1,0 +1,11 @@
+{
+  "id": "test_terrain_editor_work",
+  "name": "Terrain editor work fixture",
+  "version": "0.1.0",
+  "fixture": true,
+  "depends": [
+    "terrain_editor>=0.1.0",
+    "test_terrain_editor_content>=0.1.0",
+    "test_terrain_editor_patch>=0.1.0"
+  ]
+}

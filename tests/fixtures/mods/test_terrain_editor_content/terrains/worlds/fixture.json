@@ -1,0 +1,45 @@
+{
+  "Kind": "terrain_world",
+  "Items": [
+    {
+      "Id": "terrain_fixture/world",
+      "Location": "terrain_fixture/location",
+      "Material": "terrain_fixture/land",
+      "RegionCells": 64,
+      "TileCells": 32,
+      "PatchCells": 16,
+      "MaxLod": 2,
+      "ViewDistance": 100,
+      "CollisionRadius": 12,
+      "Regions": [
+        {
+          "Id": "terrain_fixture/r_-1_-1",
+          "Asset": "terrain_fixture/r_-1_-1"
+        },
+        {
+          "Id": "terrain_fixture/r_0_-1",
+          "Asset": "terrain_fixture/r_0_-1"
+        },
+        {
+          "Id": "terrain_fixture/r_-1_0",
+          "Asset": "terrain_fixture/r_-1_0"
+        },
+        {
+          "Id": "terrain_fixture/r_0_0",
+          "Asset": "terrain_fixture/r_0_0"
+        }
+      ],
+      "Scatter": [
+        {
+          "Id": "trees",
+          "Asset": "terrain_fixture/trees"
+        },
+        {
+          "Id": "grass",
+          "Asset": "terrain_fixture/grass"
+        }
+      ],
+      "BiomeMap": "terrain_fixture/biomes"
+    }
+  ]
+}

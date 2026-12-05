@@ -1,0 +1,261 @@
+{
+  "Kind": "terrain_tile",
+  "Items": [
+    {
+      "Id": "terrain_fixture/t_-64_-64",
+      "Heights": "terrain_fixture/t_-64_-64.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-64_-64.holes",
+      "Weights": "terrain_fixture/t_-64_-64.weights",
+      "Density": "terrain_fixture/t_-64_-64.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-32_-64",
+      "Heights": "terrain_fixture/t_-32_-64.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-32_-64.holes",
+      "Weights": "terrain_fixture/t_-32_-64.weights",
+      "Density": "terrain_fixture/t_-32_-64.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-64_-32",
+      "Heights": "terrain_fixture/t_-64_-32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-64_-32.holes",
+      "Weights": "terrain_fixture/t_-64_-32.weights",
+      "Density": "terrain_fixture/t_-64_-32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-32_-32",
+      "Heights": "terrain_fixture/t_-32_-32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-32_-32.holes",
+      "Weights": "terrain_fixture/t_-32_-32.weights",
+      "Density": "terrain_fixture/t_-32_-32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_0_-64",
+      "Heights": "terrain_fixture/t_0_-64.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_0_-64.holes",
+      "Weights": "terrain_fixture/t_0_-64.weights",
+      "Density": "terrain_fixture/t_0_-64.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_32_-64",
+      "Heights": "terrain_fixture/t_32_-64.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_32_-64.holes",
+      "Weights": "terrain_fixture/t_32_-64.weights",
+      "Density": "terrain_fixture/t_32_-64.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_0_-32",
+      "Heights": "terrain_fixture/t_0_-32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_0_-32.holes",
+      "Weights": "terrain_fixture/t_0_-32.weights",
+      "Density": "terrain_fixture/t_0_-32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_32_-32",
+      "Heights": "terrain_fixture/t_32_-32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_32_-32.holes",
+      "Weights": "terrain_fixture/t_32_-32.weights",
+      "Density": "terrain_fixture/t_32_-32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-64_0",
+      "Heights": "terrain_fixture/t_-64_0.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-64_0.holes",
+      "Weights": "terrain_fixture/t_-64_0.weights",
+      "Density": "terrain_fixture/t_-64_0.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-32_0",
+      "Heights": "terrain_fixture/t_-32_0.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-32_0.holes",
+      "Weights": "terrain_fixture/t_-32_0.weights",
+      "Density": "terrain_fixture/t_-32_0.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-64_32",
+      "Heights": "terrain_fixture/t_-64_32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-64_32.holes",
+      "Weights": "terrain_fixture/t_-64_32.weights",
+      "Density": "terrain_fixture/t_-64_32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_-32_32",
+      "Heights": "terrain_fixture/t_-32_32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_-32_32.holes",
+      "Weights": "terrain_fixture/t_-32_32.weights",
+      "Density": "terrain_fixture/t_-32_32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_0_0",
+      "Heights": "terrain_fixture/t_0_0.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_0_0.holes",
+      "Weights": "terrain_fixture/t_0_0.weights",
+      "Density": "terrain_fixture/t_0_0.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_32_0",
+      "Heights": "terrain_fixture/t_32_0.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_32_0.holes",
+      "Weights": "terrain_fixture/t_32_0.weights",
+      "Density": "terrain_fixture/t_32_0.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_0_32",
+      "Heights": "terrain_fixture/t_0_32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_0_32.holes",
+      "Weights": "terrain_fixture/t_0_32.weights",
+      "Density": "terrain_fixture/t_0_32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "Id": "terrain_fixture/t_32_32",
+      "Heights": "terrain_fixture/t_32_32.r16",
+      "Encoding": "r16",
+      "Origin": -16,
+      "Step": 0.001,
+      "Holes": "terrain_fixture/t_32_32.holes",
+      "Weights": "terrain_fixture/t_32_32.weights",
+      "Density": "terrain_fixture/t_32_32.density",
+      "EditorProbeUnknown": {
+        "keep": [
+          1,
+          2
+        ]
+      }
+    }
+  ]
+}

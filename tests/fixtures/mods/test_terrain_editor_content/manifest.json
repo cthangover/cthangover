@@ -1,0 +1,10 @@
+{
+  "id": "test_terrain_editor_content",
+  "name": "Terrain editor content fixture",
+  "version": "0.1.0",
+  "fixture": true,
+  "depends": [
+    "terrain_base>=0.1.0",
+    "scene3d_base>=0.1.0"
+  ]
+}

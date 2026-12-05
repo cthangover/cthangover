@@ -1,0 +1,17 @@
+{
+  "Kind": "terrain_biome_map",
+  "Items": [
+    {
+      "Id": "terrain_fixture/biomes",
+      "Bounds": [
+        -64,
+        -64,
+        128,
+        128
+      ],
+      "Land": "terrain_fixture/biome_land.png",
+      "Water": "terrain_fixture/biome_water.png",
+      "NoPlants": "terrain_fixture/biome_exclude.png"
+    }
+  ]
+}
