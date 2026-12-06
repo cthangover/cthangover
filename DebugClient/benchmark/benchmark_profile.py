@@ -6,6 +6,8 @@ and closes the owned game through DebugHost before leaving the profile.
 
 from __future__ import annotations
 
+import filecmp
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,9 +16,11 @@ import shutil
 import stat
 import subprocess
 import tempfile
+from benchmark_native_cache import detach_readonly_link
 
 
-CACHE_DIRECTORIES = ("assemblies", "test_assemblies", "assets3d", "assets3d-pages")
+CACHE_DIRECTORIES = ("assemblies", "test_assemblies", "assets3d", "assets3d-pages", "terrain")
+NATIVE_DIRECTORIES = ("shader_cache", "vulkan")
 DEFAULT_WARM_PROFILE = "cthangover-ognishchanin-startup-profile-20261202"
 GRAPHICS_PRESETS = ("low", "medium", "high", "ultra")
 TEST_REPORT_MODES = ("all", "errors", "off")
@@ -72,6 +76,7 @@ class BenchmarkProfile:
         warm_profile: Path | None = None,
         preset: str = "high",
         cache_directories: tuple[str, ...] = CACHE_DIRECTORIES,
+        condition_native: bool = False,
     ) -> None:
         self.lease_marker = lease_marker
         self.warm_profile = warm_profile
@@ -83,12 +88,15 @@ class BenchmarkProfile:
         ):
             raise ValueError(f"Only these cache directories may be shared: {CACHE_DIRECTORIES}")
         self.cache_directories = cache_directories
+        self.condition_native = condition_native
         self.mounts: list[tuple[Path, Path]] = []
         self.root: Path | None = None
         self.data: Path | None = None
         self.process: subprocess.Popen | None = None
         self.receipt: Path | None = None
         self.seed: Path | None = None
+        self.native_seed: Path | None = None
+        self.native_links: dict[Path, Path] = {}
 
     def _lease(self) -> str:
         # Keep ownership with the caller; this wrapper never creates/releases the host lease.
@@ -218,6 +226,7 @@ class BenchmarkProfile:
             TMP=str(self.root / "temp"),
             TMPDIR=str(self.root / "temp"),
         )
+        self._mount_native_seed(Path(executable))
         receipt = self.lease_marker.with_name(self.lease_marker.name + ".benchmark-process.json")
         # A pending record fences the gap between creating the game and publishing
         # its PID. The lease verifier retains the lock on an uncertain live process.
@@ -227,6 +236,55 @@ class BenchmarkProfile:
         self.process = subprocess.Popen(command, cwd=project, env=environment, stdout=stdout, stderr=stderr)
         receipt.write_text(json.dumps({"state": "started", "pid": self.process.pid}), encoding="utf-8")
         return self.process
+
+    def _mount_native_seed(self, executable: Path) -> None:
+        if self.seed is None or not executable.is_file() or (os.name != "nt" and os.geteuid() == 0):
+            return
+        binary = executable.resolve()
+        signature = binary.stat()
+        revision = (str(binary), signature.st_size, signature.st_mtime_ns)
+        # Godot also validates the Vulkan blob against its device, driver and pipeline UUID.
+        key = hashlib.sha256(repr(revision).encode()).hexdigest()[:24]
+        self.native_seed = self.seed / "native-rd" / key
+        if self.condition_native or not self.native_seed.exists():
+            return
+        real_directory(self.native_seed.parent)
+        real_directory(self.native_seed)
+        for category in NATIVE_DIRECTORIES:
+            directory = self.native_seed / category
+            for entry in native_entries(directory):
+                if entry.stat().st_mode & stat.S_IWRITE:
+                    continue
+                private = self.data / category / entry.relative_to(directory)
+                private.parent.mkdir(parents=True, exist_ok=True)
+                os.link(entry, private)
+                self.native_links[private] = entry
+
+    def _populate_native_seed(self) -> int:
+        if self.native_seed is None:
+            return 0
+        count = 0
+        for category in NATIVE_DIRECTORIES:
+            directory = self.data / category
+            for entry in native_entries(directory):
+                if entry in self.native_links:
+                    continue
+                destination = self.native_seed / category / entry.relative_to(directory)
+                store = self.seed
+                for part in destination.parent.relative_to(self.seed).parts:
+                    store /= part
+                    store.mkdir(exist_ok=True)
+                    real_directory(store)
+                if destination.exists():
+                    if (is_reparse(destination) or not destination.is_file()
+                            or filecmp.cmp(entry, destination, shallow=False)):
+                        continue
+                    detach_readonly_link(destination)
+                size = entry.stat().st_size
+                entry.rename(destination)
+                destination.chmod(stat.S_IREAD if os.name == "nt" else 0o400)
+                count += size
+        return count
 
     def populate_seed(self) -> int:
         """Teach the seed new immutable keys after an explicitly requested conditioning run."""
@@ -262,7 +320,7 @@ class BenchmarkProfile:
                     size = item.stat().st_size
                     item.rename(target)
                     count += size
-        return count
+        return count + self._populate_native_seed()
 
     def overlay_usage(self) -> dict[str, int]:
         """Count private files only, leaving the shared caches out of the scan."""
@@ -270,13 +328,17 @@ class BenchmarkProfile:
             raise RuntimeError("The benchmark profile has already been removed.")
         totals = {"files": 0, "bytes": 0, "native_log_bytes": 0, "managed_log_bytes": 0, "report_bytes": 0,
                   "capture_bytes": 0, "assembly_cache_bytes": 0, "model_cache_bytes": 0, "page_cache_bytes": 0,
-                  "terrain_cache_bytes": 0, "shader_cache_bytes": 0, "vulkan_cache_bytes": 0}
+                  "terrain_cache_bytes": 0, "shader_cache_bytes": 0, "vulkan_cache_bytes": 0,
+                  "shader_seed_bytes": 0, "vulkan_seed_bytes": 0}
+        for path, target in self.native_links.items():
+            field = "shader_seed_bytes" if "shader_cache" in path.relative_to(self.data).parts else "vulkan_seed_bytes"
+            totals[field] += target.stat().st_size
         for path, folders, files in os.walk(self.root):
             directory = Path(path)
             folders[:] = [name for name in folders if not is_reparse(directory / name)]
             for name in files:
                 file = directory / name
-                if is_reparse(file):
+                if file in self.native_links or is_reparse(file):
                     continue
                 size = file.stat().st_size
                 totals["files"] += 1
@@ -314,6 +376,11 @@ class BenchmarkProfile:
         while self.mounts:
             detach_junction(*self.mounts[-1])
             self.mounts.pop()
+        for path, target in self.native_links.items():
+            if is_reparse(path) or not path.samefile(target):
+                raise RuntimeError(f"Refusing to delete an unexpected native cache link: {path}")
+            detach_readonly_link(path)
+        self.native_links.clear()
         shutil.rmtree(self.root)
         self.root = None
 
@@ -338,4 +405,22 @@ def cache_artifacts(category: str, path: Path) -> tuple[Path, ...]:
         return path.with_suffix(".scn.json"), path
     if category == "assets3d-pages" and re.fullmatch(r"[a-f0-9]{64}", path.name, re.IGNORECASE):
         return (path,)
+    if category == "terrain" and re.fullmatch(r"[a-f0-9]{64}\.(bin|mask|png)", path.name, re.IGNORECASE):
+        if path.parent.name == "biome_surface" and path.suffix == ".mask":
+            return (path,)
+        if (path.parent.name, path.suffix) in (("meshes", ".bin"), ("impostors", ".png")):
+            return path.with_suffix(path.suffix + ".sha256"), path
     return ()
+
+
+def native_entries(directory: Path):
+    if not directory.exists():
+        return
+    real_directory(directory)
+    for path, folders, files in os.walk(directory):
+        current = Path(path)
+        folders[:] = [name for name in folders if not is_reparse(current / name)]
+        for name in files:
+            entry = current / name
+            if name.endswith(".cache") and not is_reparse(entry) and entry.is_file():
+                yield entry

@@ -142,7 +142,7 @@ def run_once(args, selection, run_timeout):
 
     directories = () if args.cold else CACHE_DIRECTORIES
     with BenchmarkProfile(args.lease_marker, warm_profile=args.warm_profile, preset=args.preset,
-                          cache_directories=directories) as profile:
+                          cache_directories=directories, condition_native=args.populate_cache) as profile:
         if args.snapshot:
             profile.mount_snapshots(args.snapshot)
         process = profile.launch(

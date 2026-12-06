@@ -1,6 +1,7 @@
 """Filesystem contracts for the external shared benchmark profile."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -123,6 +124,40 @@ class BenchmarkProfileTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "lease no longer"):
                     profile.launch("godot.exe", self.temp, ())
                 start.assert_not_called()
+
+    def test_native_entries_are_protected_and_do_not_count_as_private_writes(self):
+        if os.name != "nt" and os.geteuid() == 0:
+            self.skipTest("Root is not subject to read-only file permissions")
+        engine = self.temp / "godot.exe"
+        engine.write_bytes(b"engine")
+        with patch("benchmark_profile.subprocess.Popen") as start:
+            start.return_value.poll.return_value = 0
+            start.return_value.pid = 29184
+            with BenchmarkProfile(self.marker, condition_native=True) as prime:
+                prime.launch(engine, self.temp, ())
+                native = prime.data / "vulkan" / "pipelines.forward_plus.test.cache"
+                native.parent.mkdir()
+                native.write_bytes(b"driver")
+                terrain = prime.data / "mod_cache" / "terrain" / "meshes" / ("a" * 64 + ".bin")
+                terrain.parent.mkdir(parents=True)
+                terrain.write_bytes(b"mesh")
+                terrain.with_suffix(".bin.sha256").write_bytes(b"receipt")
+                self.assertEqual(prime.populate_seed(), 17)
+                cached = prime.native_seed / "vulkan" / native.name
+                before = cached.stat().st_mtime_ns
+            with BenchmarkProfile(self.marker) as warm:
+                warm.launch(engine, self.temp, ())
+                mounted = warm.data / "vulkan" / cached.name
+                self.assertTrue(mounted.samefile(cached))
+                with self.assertRaises(PermissionError):
+                    mounted.write_bytes(b"driver refused")
+                self.assertEqual(warm.overlay_usage()["vulkan_cache_bytes"], 0)
+                self.assertEqual(warm.overlay_usage()["vulkan_seed_bytes"], 6)
+            self.assertFalse(mounted.exists())
+            self.assertEqual(cached.stat().st_mtime_ns, before)
+            self.assertEqual(cached.read_bytes(), b"driver")
+            self.assertTrue((self.store / "terrain" / "meshes" / terrain.name).is_file())
+            cached.chmod(0o600)
 
     def test_only_cache_directories_can_be_mounted(self):
         with self.assertRaisesRegex(ValueError, "Only these cache"):
