@@ -132,3 +132,5 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+在 Ognishchanin 的 Wilderness 区域，激活游戏轨道相机并指定 `mod: "ognishchanin_game"`。游戏保留相机角度、缩放和镜头设置，校验地形数据签名，并在加载画面后准备视野。调用前退出自由飞行或拍照模式，然后等待区域恢复可操作状态。

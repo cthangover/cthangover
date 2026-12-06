@@ -132,3 +132,5 @@ El núcleo transporta un paquete JSON de hasta 128 MiB sin escribir un archivo. 
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+En la zona Wilderness de Ognishchanin, use `mod: "ognishchanin_game"` con la cámara orbital de juego activa. Se conservan sus ángulos, zoom y lente, y se verifica la firma del terreno antes de preparar la vista bajo la pantalla de carga. Salga del vuelo libre o del modo foto y espere a que la zona vuelva a estar lista.

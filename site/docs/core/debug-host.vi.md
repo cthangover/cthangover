@@ -132,3 +132,5 @@ Lõi truyền tối đa 128 MiB JSON mà không ghi tệp. Chủ sở hữu dùn
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+Trong khu Wilderness của Ognishchanin, dùng `mod: "ognishchanin_game"` khi máy quay quỹ đạo đang hoạt động. Trò chơi giữ góc, độ thu phóng và thiết lập ống kính, kiểm tra chữ ký dữ liệu địa hình và chuẩn bị góc nhìn sau màn hình tải. Thoát chế độ bay tự do hoặc chụp ảnh và chờ khu vực sẵn sàng điều khiển.

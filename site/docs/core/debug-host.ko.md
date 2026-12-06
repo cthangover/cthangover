@@ -132,3 +132,5 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+Ognishchanin의 Wilderness에서는 게임 플레이용 궤도 카메라를 활성화하고 `mod: "ognishchanin_game"`을 지정합니다. 카메라의 각도, 줌, 렌즈를 유지하고 지형 데이터의 서명을 확인한 뒤 로딩 화면 뒤에서 시야를 준비합니다. 자유 비행이나 사진 모드를 종료하고 조작이 가능할 때까지 기다리세요.

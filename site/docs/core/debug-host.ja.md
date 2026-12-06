@@ -132,3 +132,5 @@ Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+Ognishchanin の Wilderness では、プレイ用の軌道カメラを有効にして `mod: "ognishchanin_game"` を指定します。角度、ズーム、レンズ設定を保存し、地形データの署名を照合してロード画面の裏で視界を準備します。フリーカメラや撮影モードを終了し、操作できる状態になるまで待ちます。

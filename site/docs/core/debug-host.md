@@ -130,3 +130,9 @@ The core owns a temporary JSON package up to 128 MiB and writes no save file. Mo
 ```json
 {"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
 ```
+
+In Ognishchanin Wilderness, target `ognishchanin_game` while the gameplay orbit camera is active. The game keeps the orbit angles, zoom and lens, verifies the terrain's source signature, and prepares terrain coverage for the transferred view under the loading cover. Exit free flight or photo mode before requesting the transfer. Wait for Wilderness to become playable before comparing the view. This example replaces the game's assembly and supports a code-only iteration with unchanged terrain inputs.
+
+```json
+{"command":"mod.reload","mod":"ognishchanin_game","transfer_live_state":true,"operation_id":"<UUID>"}
+```
