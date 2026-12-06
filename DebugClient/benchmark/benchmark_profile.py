@@ -9,16 +9,17 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import tempfile
 
 
-CACHE_DIRECTORIES = ("assemblies", "assets3d", "assets3d-pages")
+CACHE_DIRECTORIES = ("assemblies", "test_assemblies", "assets3d", "assets3d-pages")
 DEFAULT_WARM_PROFILE = "cthangover-ognishchanin-startup-profile-20261202"
 GRAPHICS_PRESETS = ("low", "medium", "high", "ultra")
-TEST_REPORT_MODES = ("errors", "off")
+TEST_REPORT_MODES = ("all", "errors", "off")
 
 
 def is_reparse(path: Path) -> bool:
@@ -87,6 +88,7 @@ class BenchmarkProfile:
         self.data: Path | None = None
         self.process: subprocess.Popen | None = None
         self.receipt: Path | None = None
+        self.seed: Path | None = None
 
     def _lease(self) -> str:
         # Keep ownership with the caller; this wrapper never creates/releases the host lease.
@@ -116,8 +118,8 @@ class BenchmarkProfile:
             store = real_directory(store)
             for name in self.cache_directories:
                 shared = store / name
-                shared.mkdir(exist_ok=True)
-                real_directory(shared)
+                if shared.exists():
+                    real_directory(shared)
 
         self.root = Path(tempfile.mkdtemp(prefix="cthangover-benchmark-run-", dir=home))
         self.data = self.root / "roaming" / "cthangover"
@@ -131,10 +133,7 @@ class BenchmarkProfile:
                 json.dumps({"preset": preset, "state": json.dumps({"Preset": preset})}),
                 encoding="utf-8",
             )
-            for name in self.cache_directories:
-                mount, shared = caches / name, store / name
-                junction(mount, shared)
-                self.mounts.append((mount, shared))
+            self.seed = store
             (self.root / "local").mkdir()
             (self.root / "temp").mkdir()
             return self
@@ -205,7 +204,10 @@ class BenchmarkProfile:
         # Windows and Linux Godot both attach the project custom user directory
         # to their platform-specific base. Clear the inherited TestRunner context:
         # partial test metadata incorrectly binds this standalone launch.
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("CTHANGOVER_TEST_")}
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.startswith("CTHANGOVER_TEST_") and key != "CTHANGOVER_READONLY_CACHE"}
+        if self.seed is not None:
+            environment["CTHANGOVER_READONLY_CACHE"] = str(self.seed)
         environment.update(
             APPDATA=str(self.root / "roaming"),
             LOCALAPPDATA=str(self.root / "local"),
@@ -226,11 +228,48 @@ class BenchmarkProfile:
         receipt.write_text(json.dumps({"state": "started", "pid": self.process.pid}), encoding="utf-8")
         return self.process
 
+    def populate_seed(self) -> int:
+        """Teach the seed new immutable keys after an explicitly requested conditioning run."""
+        if self.seed is None or self.data is None or self.process is None or self.process.poll() is None:
+            raise RuntimeError("Cache conditioning requires a stopped process and an active warm profile.")
+        if self._lease() != self._lease_token:
+            raise RuntimeError("The host lease no longer belongs to this run.")
+        source = self.data / "mod_cache"
+        count = 0
+        for category in self.cache_directories:
+            local = source / category
+            if not local.is_dir() or is_reparse(local):
+                continue
+            for path in local.rglob("*"):
+                if path.is_symlink() or not path.is_file() or is_reparse(path):
+                    continue
+                if any(is_reparse(parent) for parent in path.parents if parent != local and local in parent.parents):
+                    continue
+                pair = cache_artifacts(category, path)
+                if not pair or any(not item.is_file() or is_reparse(item) for item in pair):
+                    continue
+                targets = [self.seed / category / item.relative_to(local) for item in pair]
+                # An existing payload is immutable. A leftover unpublished sidecar
+                # is also left for the owner to inspect instead of being overwritten.
+                if any(item.exists() or item.is_symlink() for item in targets):
+                    continue
+                for item, target in zip(pair, targets):
+                    directory = self.seed
+                    for part in target.parent.relative_to(self.seed).parts:
+                        directory /= part
+                        directory.mkdir(exist_ok=True)
+                        real_directory(directory)
+                    size = item.stat().st_size
+                    item.rename(target)
+                    count += size
+        return count
+
     def overlay_usage(self) -> dict[str, int]:
         """Count private files only, leaving the shared caches out of the scan."""
         if self.root is None:
             raise RuntimeError("The benchmark profile has already been removed.")
-        totals = {"files": 0, "bytes": 0, "native_log_bytes": 0}
+        totals = {"files": 0, "bytes": 0, "native_log_bytes": 0, "managed_log_bytes": 0, "report_bytes": 0,
+                  "capture_bytes": 0, "assembly_cache_bytes": 0, "model_cache_bytes": 0, "page_cache_bytes": 0}
         for path, folders, files in os.walk(self.root):
             directory = Path(path)
             folders[:] = [name for name in folders if not is_reparse(directory / name)]
@@ -241,8 +280,23 @@ class BenchmarkProfile:
                 size = file.stat().st_size
                 totals["files"] += 1
                 totals["bytes"] += size
+                parts = file.relative_to(self.root).parts
                 if name.startswith("godot") and name.endswith(".log") and directory.name == "logs":
                     totals["native_log_bytes"] += size
+                elif name.startswith("cthangover") and ".log" in name:
+                    totals["managed_log_bytes"] += size
+                elif "mod_tests" in parts:
+                    totals["report_bytes"] += size
+                elif "mod_cache" in parts[:-1]:
+                    category = parts[parts.index("mod_cache") + 1]
+                    if category in ("assemblies", "test_assemblies"):
+                        totals["assembly_cache_bytes"] += size
+                    elif category == "assets3d":
+                        totals["model_cache_bytes"] += size
+                    elif category == "assets3d-pages":
+                        totals["page_cache_bytes"] += size
+                elif file.suffix.lower() in (".png", ".jpg", ".jpeg") and "mod_test_sandbox" in parts:
+                    totals["capture_bytes"] += size
         return totals
 
     def _cleanup(self) -> None:
@@ -265,3 +319,16 @@ class BenchmarkProfile:
         if self.receipt is not None and self._lease() == self._lease_token:
             self.receipt.unlink()
             self.receipt = None
+
+
+def cache_artifacts(category: str, path: Path) -> tuple[Path, ...]:
+    if category in ("assemblies", "test_assemblies") and path.suffix == ".dll":
+        if re.search(r"_[a-f0-9]{16}\.dll$", path.name, re.IGNORECASE):
+            return path.with_suffix(".pdb"), path
+        if category == "assemblies" and re.search(r"_dll_[a-f0-9]{16}_.*\.dll$", path.name, re.IGNORECASE):
+            return (path,)
+    if category == "assets3d" and re.fullmatch(r"[a-f0-9]{64}\.scn", path.name, re.IGNORECASE):
+        return path.with_suffix(".scn.json"), path
+    if category == "assets3d-pages" and re.fullmatch(r"[a-f0-9]{64}", path.name, re.IGNORECASE):
+        return (path,)
+    return ()

@@ -24,18 +24,21 @@ class BenchmarkProfileTests(unittest.TestCase):
         patch("benchmark_profile.tempfile.gettempdir", return_value=str(self.temp)).start()
 
     def test_isolate_outputs_and_keep_the_same_cache_next_run(self):
+        (self.store / "assets3d" / "sample").write_text("shared")
         first = BenchmarkProfile(self.marker, preset="ultra")
         with first:
-            for name in CACHE_DIRECTORIES:
-                self.assertEqual((first.data / "mod_cache" / name).resolve(), self.store / name)
+            self.assertEqual(first.seed, self.store)
+            private_cache = first.data / "mod_cache" / "assets3d"
+            private_cache.mkdir()
             preset = json.loads((first.data / "mod_settings" / "graphics3d_base.json").read_text())
             self.assertEqual(preset["preset"], "graphics3d/ultra")
             (first.data / "report-scratch.json").write_text("private")
-            (first.data / "mod_cache" / "assets3d" / "sample").write_text("shared")
+            (private_cache / "sample").write_text("private")
             first_run = first.root
             totals = first.overlay_usage()
-            self.assertEqual(totals["files"], 2)
+            self.assertEqual(totals["files"], 3)
             self.assertEqual(totals["native_log_bytes"], 0)
+            self.assertEqual(totals["model_cache_bytes"], 7)
         self.assertFalse(first_run.exists())
         self.assertEqual((self.store / "assets3d" / "sample").read_text(), "shared")
         original = self.store.parent / "saves" / "existing-save.json"
@@ -45,7 +48,8 @@ class BenchmarkProfileTests(unittest.TestCase):
         with BenchmarkProfile(self.marker) as second:
             self.assertNotEqual(first_run, second.root)
             self.assertFalse((second.data / "report-scratch.json").exists())
-            self.assertEqual((second.data / "mod_cache" / "assets3d" / "sample").read_text(), "shared")
+            self.assertFalse((second.data / "mod_cache" / "assets3d" / "sample").exists())
+            self.assertEqual((second.seed / "assets3d" / "sample").read_text(), "shared")
             self.assertFalse((second.data / "saves").exists())
         self.assertEqual(original.read_text(), "existing benchmark fixture")
 
@@ -65,6 +69,7 @@ class BenchmarkProfileTests(unittest.TestCase):
                     self.assertIn("--development-control", command)
                     self.assertIn("--test-log-files=off", command)
                     self.assertEqual(start.call_args.kwargs["env"]["APPDATA"], str(private / "roaming"))
+                    self.assertEqual(start.call_args.kwargs["env"]["CTHANGOVER_READONLY_CACHE"], str(self.store))
                     self.assertEqual(start.call_args.kwargs["stdout"], subprocess.DEVNULL)
         self.assertTrue(private.exists())
         receipt = self.marker.with_name(self.marker.name + ".benchmark-process.json")
@@ -82,6 +87,34 @@ class BenchmarkProfileTests(unittest.TestCase):
             (cache / "sample").write_text("private")
         self.assertFalse(private.exists())
         self.assertFalse((self.store / "assets3d" / "sample").exists())
+
+    def test_explicit_conditioning_moves_complete_pairs_and_leaves_existing_keys(self):
+        with BenchmarkProfile(self.marker) as profile:
+            local = profile.data / "mod_cache"
+            assembly = local / "assemblies" / "mod_0123456789abcdef.dll"
+            assembly.parent.mkdir()
+            assembly.write_bytes(b"assembly")
+            assembly.with_suffix(".pdb").write_bytes(b"symbols")
+            (assembly.parent / "other_0123456789abcdef.dll").write_bytes(b"incomplete")
+            page = local / "assets3d-pages" / ("a" * 64)
+            page.parent.mkdir()
+            page.write_bytes(b"new")
+            old_page = self.store / "assets3d-pages" / page.name
+            old_page.parent.mkdir()
+            old_page.write_bytes(b"old")
+            with patch("benchmark_profile.subprocess.Popen") as start:
+                process = start.return_value
+                process.pid = 29183
+                process.poll.return_value = None
+                profile.launch("godot.exe", self.temp, ())
+                with self.assertRaisesRegex(RuntimeError, "stopped process"):
+                    profile.populate_seed()
+                process.poll.return_value = 0
+                self.assertEqual(profile.populate_seed(), 15)
+            self.assertEqual(old_page.read_bytes(), b"old")
+            self.assertFalse(assembly.exists())
+            self.assertEqual((self.store / "assemblies" / assembly.name).read_bytes(), b"assembly")
+            self.assertFalse((self.store / "assemblies" / "other_0123456789abcdef.dll").exists())
 
     def test_changed_lease_never_launches(self):
         with BenchmarkProfile(self.marker) as profile:
