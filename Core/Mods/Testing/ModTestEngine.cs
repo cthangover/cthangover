@@ -41,6 +41,9 @@ namespace Cthangover.Core.Mods.Testing
         /// <summary>Results accumulated by the last (or current) run; kept for Report Viewer / diagnostics.</summary>
         public static ModTestLedger Ledger => ModTestRuns.Latest?.Ledger ?? idleLedger;
 
+        /// <summary>Whether this launch requested process-owned reports and opted out of ordinary file export.</summary>
+        public static bool ReportsInMemory => GameLaunchArgs.Startup.Contains<TestResultsInMemoryParameter>();
+
         /// <summary>True when <c>--run-tests</c> is present in the user command-line arguments.</summary>
         public static bool IsRequestedByArgs()
         {
@@ -291,7 +294,8 @@ namespace Cthangover.Core.Mods.Testing
                 GameLogger.Log("MODTEST", $"ModTestEngine: run aborted after {run.Ledger.SnapshotSuites().Count}/{eligible.Count} suite(s)", LogLevel.Error);
             }
             run.PlanComplete = !aborted;
-            var success = ModTestReportWriter.Write(run.Ledger.SnapshotSuites(), "author");
+            var export = !ReportsInMemory || GameLaunchArgs.Startup.Contains<TestReportExportParameter>();
+            var success = ModTestReportWriter.Write(run.Ledger.SnapshotSuites(), "author", export, run.Id);
             return success && !aborted;
         }
 

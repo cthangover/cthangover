@@ -130,6 +130,8 @@ namespace Cthangover.Core.Utils
                     }
 
                     var context = TestExecutionContextRuntime.Current;
+                    var inMemoryTests = context == null && GameLaunchArgs.Startup.Contains<TestResultsInMemoryParameter>();
+                    var errorsOnly = inMemoryTests && GameLaunchArgs.Startup.Get<TestLogFilesParameter>().Value == "errors";
                     if (context != null)
                     {
                         _logPath = context.MainLogPath;
@@ -157,14 +159,15 @@ namespace Cthangover.Core.Utils
                         _logPath = GameLaunchArgs.Startup.Get<LogFileParameter>().Value ?? _logPath;
                     }
 
-                    if (_enabled || context != null)
+                    if (_enabled || context != null || errorsOnly)
                     {
                         _enabled = true;
                         var maxBytes = (long)config.MaxFileSizeMb * 1024 * 1024;
                         _fileWriter?.Dispose();
                         _errorWriter?.Dispose();
-                        _fileWriter = new RollingLogWriter(_logPath, maxBytes, config.MaxFiles);
-                        _errorWriter = new RollingLogWriter(_errorLogPath, maxBytes, config.MaxFiles);
+                        _fileWriter = inMemoryTests ? null : new RollingLogWriter(_logPath, maxBytes, config.MaxFiles);
+                        _errorWriter = !inMemoryTests || errorsOnly
+                            ? new RollingLogWriter(_errorLogPath, maxBytes, config.MaxFiles) : null;
                         AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
                     }
 
@@ -178,7 +181,7 @@ namespace Cthangover.Core.Utils
 #endif
                     }
 
-                    Log("LOGGER", $"Logger initialized, path={_logPath}, console={_consoleAllocated}, "
+                    Log("LOGGER", $"Logger initialized, path={(_fileWriter == null ? "(none)" : _logPath)}, console={_consoleAllocated}, "
                         + $"redirected={Console.IsOutputRedirected}");
                 }
                 catch (Exception error)

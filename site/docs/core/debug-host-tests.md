@@ -19,3 +19,9 @@ Use the development endpoint to inspect runs without opening a report file. The 
 A test case can publish [typed evidence](debug-host-test-data.md) independently of the [journal](debug-host-log.md). Use the same run, case and step identifiers to find diagnostics. The runner retains up to four outcome ledgers. Test report payloads have separate quotas and may be evicted sooner.
 
 Live execution relies on author opt-in. Use a dedicated test launch for tests that replace the scene, change settings globally, create a save or use suite-wide reset. The launcher continues to support such tests.
+
+## File output
+
+Launch dedicated tests with `--run-tests --test-results-in-memory --development-control` to skip the ordinary report files. Pass `--test-report-export` to write the usual JSON and JSONL files from the same run ledger. Existing unattended launches without the in-memory flag retain the file report and `[TEST_RESULT]` lines.
+
+In the in-memory launch, `--test-log-files=off` is the default for managed log files. Use `--test-log-files=errors` for the managed error file. This selection keeps the journal and protocol results available. The separate execution-context CI runner retains its private sink contract. Godot's native desktop file logger is independent. A disposable project can disable it in its own project override. Otherwise keep its native log in the temporary user directory and remove that directory after the run. [Godot native file logging](https://docs.godotengine.org/en/4.6/classes/class_projectsettings.html#class-projectsettings-property-debug-file-logging-enable-file-logging-pc)

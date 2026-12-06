@@ -52,11 +52,9 @@ namespace Cthangover.Core.Mods.Testing
         }
 
         /// <summary>Writes every channel and prints the console report; returns the aggregate pass/fail of the run.</summary>
-        public static bool Write(IReadOnlyList<ModTestSuiteSummary> suites, string mode)
+        public static bool Write(IReadOnlyList<ModTestSuiteSummary> suites, string mode, bool export = true, string runId = null)
         {
-            var runId = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture) + "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            var root = ReportRoot;
-            Directory.CreateDirectory(root);
+            runId ??= DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture) + "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
             // Console: per-suite block + итоги
             foreach (var suite in suites)
@@ -91,12 +89,17 @@ namespace Cthangover.Core.Mods.Testing
             foreach (var s in suites)
                 GameLogger.Log("MODTEST", $"  {s.ModId,-20} {StatusTag(s.Status),-7} {s.Passed}/{s.Passed + s.Failed + s.Skipped + s.Errors,-4} {s.DurationMs / 1000.0:0.0#}s");
             GameLogger.Log("MODTEST", $"Модов: {greenMods}/{suites.Count} зелёных; тестов: {totalPassed}/{totalTests} прошедших, {totals.Failed} упавших, {totals.Skipped} пропущенных");
-            GameLogger.Log("MODTEST", $"Отчёт: {root}last-report.json");
+            if (export)
+                GameLogger.Log("MODTEST", $"Отчёт: {ReportRoot}last-report.json");
 
             // Unified CI contract lines
             foreach (var s in suites)
                 GameLogger.Log("MODTEST", $"[TEST_RESULT] name=mod_units:{s.ModId} passed={s.Passed} failed={s.Failed + s.Errors} skipped={s.Skipped}");
             GameLogger.Log("MODTEST", $"[TEST_RESULT] name=mod_units passed={totals.Passed} failed={totals.Failed} skipped={totals.Skipped}");
+            if (!export) return totals.Success;
+
+            var root = ReportRoot;
+            Directory.CreateDirectory(root);
 
             // JSON report
             var report = new ReportFile
