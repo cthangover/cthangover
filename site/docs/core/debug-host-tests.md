@@ -36,6 +36,8 @@ Set `--test-report-wait=60` to leave the completed process available for 60 seco
 
 By default the wrapper reads immutable artifacts from a shared benchmark profile under the OS temporary directory. The private overlay receives misses, usage markers and invalidations. Use `--populate-cache` only for conditioning. It publishes new cache keys after the process has stopped while the exclusive lease is still held. Use `--cold` for a completely private cache or `--warm-profile` to select a dedicated shared profile. The native log stays in the disposable profile unless `--native-log` requests an export. Request `--sheet <review.jpg>` and selected `--shot <attachment-name>` to compose a single JPEG before acknowledging the report.
 
+The shared base covers mod and test assemblies, model scenes and model pages. Terrain and native GPU caches remain in the private profile. The launcher reports their sizes separately.
+
 A timed-out test retains its timeout outcome. The engine allows up to 500 ms for the cancelled task to unwind. If it returns, the normal recovery runs and the next case starts. A callback that keeps running can still mutate the global scene, so the engine reports the blocked remainder and ends the run when it cannot guarantee isolation.
 
 On a dedicated benchmark launch, `--resume-blocked` can run those blocked cases in a fresh process after the original one has exited. It preserves the original timeout result and reports the continuation runs. The same wall-time budget applies across the attempts. Collect a review sheet from a single run without this option.

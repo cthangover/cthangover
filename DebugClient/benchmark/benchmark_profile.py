@@ -269,7 +269,8 @@ class BenchmarkProfile:
         if self.root is None:
             raise RuntimeError("The benchmark profile has already been removed.")
         totals = {"files": 0, "bytes": 0, "native_log_bytes": 0, "managed_log_bytes": 0, "report_bytes": 0,
-                  "capture_bytes": 0, "assembly_cache_bytes": 0, "model_cache_bytes": 0, "page_cache_bytes": 0}
+                  "capture_bytes": 0, "assembly_cache_bytes": 0, "model_cache_bytes": 0, "page_cache_bytes": 0,
+                  "terrain_cache_bytes": 0, "shader_cache_bytes": 0, "vulkan_cache_bytes": 0}
         for path, folders, files in os.walk(self.root):
             directory = Path(path)
             folders[:] = [name for name in folders if not is_reparse(directory / name)]
@@ -295,8 +296,14 @@ class BenchmarkProfile:
                         totals["model_cache_bytes"] += size
                     elif category == "assets3d-pages":
                         totals["page_cache_bytes"] += size
+                    elif category == "terrain":
+                        totals["terrain_cache_bytes"] += size
                 elif file.suffix.lower() in (".png", ".jpg", ".jpeg") and "mod_test_sandbox" in parts:
                     totals["capture_bytes"] += size
+                elif "shader_cache" in parts:
+                    totals["shader_cache_bytes"] += size
+                elif "vulkan" in parts:
+                    totals["vulkan_cache_bytes"] += size
         return totals
 
     def _cleanup(self) -> None:
