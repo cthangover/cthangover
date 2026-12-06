@@ -48,6 +48,9 @@ def main():
     parser.add_argument("--scene", default="ognishchanin_wilderness")
     parser.add_argument("--preset", default="high", choices=GRAPHICS_PRESETS)
     parser.add_argument("--warm-profile", type=Path)
+    parser.add_argument("--cold", action="store_true", help="Run without the shared cache base.")
+    parser.add_argument("--snapshot", type=Path, help="Mount pinned mod providers into this disposable run.")
+    parser.add_argument("--with-mods", help="Add comma-separated mod identities to the selected game.")
     parser.add_argument("--driver", type=Path, required=True)
     parser.add_argument("--ready-timeout", type=int, default=120)
     parser.add_argument("--driver-timeout", type=int, default=120)
@@ -57,11 +60,18 @@ def main():
     parser.add_argument("driver_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
 
+    if args.cold and args.populate_cache:
+        parser.error("A cold run has no shared cache to populate")
     client = args.project / "DebugClient" / "dev_control.py"
+    directories = () if args.cold else CACHE_DIRECTORIES
     with BenchmarkProfile(args.lease_marker, warm_profile=args.warm_profile, preset=args.preset,
-                          cache_directories=CACHE_DIRECTORIES) as profile:
-        game = (f"--game={args.game}", "--new", "--no-hot-reload", "--development-control", "--allow-debug-scripts",
-                "--test-results-in-memory", "--test-log-files=off")
+                          cache_directories=directories, condition_native=args.populate_cache) as profile:
+        if args.snapshot:
+            profile.mount_snapshots(args.snapshot)
+        game = [f"--game={args.game}", "--new", "--no-hot-reload", "--development-control", "--allow-debug-scripts",
+                "--test-results-in-memory", "--test-log-files=off"]
+        if args.with_mods:
+            game.append(f"--with-mods={args.with_mods}")
         process = profile.launch(args.engine, args.project, game,
                                  engine_arguments=("--windowed", "--resolution", "1440x900", "res://scenes/menu/launcher.tscn"))
         try:

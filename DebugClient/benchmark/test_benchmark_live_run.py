@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -16,3 +17,20 @@ class BenchmarkLiveRunTests(unittest.TestCase):
             wrapper.return_to_menu(Path("client"), process)
         self.assertEqual(request.call_args_list[1].args[2], "scene.switch")
         self.assertEqual(request.call_args_list[1].kwargs["scene"], "mainmenu")
+
+    def test_pins_providers_and_passes_additional_mods_to_the_game(self):
+        argv = ["benchmark", "--lease-marker", "marker", "--project", ".", "--engine", "godot",
+                "--driver", "route.py", "--cold", "--snapshot", "pinned", "--with-mods", "flora,terrain"]
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(wrapper, "BenchmarkProfile") as profile,
+            patch.object(wrapper, "wait_scene"),
+            patch.object(wrapper, "close_owned_after_report", return_value=0),
+            patch.object(wrapper.subprocess, "run", return_value=Mock(returncode=0)),
+        ):
+            active = profile.return_value.__enter__.return_value
+            active.overlay_usage.return_value = {"bytes": 0}
+            self.assertEqual(wrapper.main(), 0)
+        self.assertEqual(profile.call_args.kwargs["cache_directories"], ())
+        active.mount_snapshots.assert_called_once_with(Path("pinned"))
+        self.assertIn("--with-mods=flora,terrain", active.launch.call_args.args[2])
