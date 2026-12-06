@@ -55,6 +55,16 @@ class BenchmarkReportTests(unittest.TestCase):
                 wrapper.close_owned_after_report(Path("fake.py"), process)
         process.kill.assert_called_once_with()
 
+    def test_deadline_reports_the_case_that_was_still_running(self):
+        process = Mock(pid=17)
+        process.poll.return_value = None
+        progress = {"state": "running", "current": {"test": "lake/optics"}}
+        with patch.object(wrapper, "request", return_value=progress), \
+                patch.object(wrapper.time, "monotonic", side_effect=[0, 0, 2]), \
+                patch.object(wrapper.time, "sleep"):
+            with self.assertRaisesRegex(TimeoutError, "lake/optics"):
+                wrapper.wait_for_report(Path("fake.py"), process, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

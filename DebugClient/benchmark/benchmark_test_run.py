@@ -35,6 +35,7 @@ def request(client, pid, command, **arguments):
 
 def wait_for_report(client, process, seconds):
     deadline = time.monotonic() + seconds
+    status = None
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(f"Godot exited {process.returncode} before delivering a test report.")
@@ -48,7 +49,8 @@ def wait_for_report(client, process, seconds):
         if status["state"] == "completed":
             return status
         time.sleep(1)
-    raise TimeoutError("No completed in-memory test report within the host block.")
+    last_progress = json.dumps(status, ensure_ascii=True) if status is not None else "unavailable"
+    raise TimeoutError(f"No completed in-memory test report within the host block. Last progress: {last_progress}")
 
 
 def report_pages(client, pid, run_id, view, rows, cursor_key):
