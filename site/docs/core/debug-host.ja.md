@@ -112,3 +112,13 @@ Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から
 - [開発者ツール](../mods/editor_tools/)
 
 `terrain.cover.sample` は `world`、ローカル座標 `x`、`z` と任意の `size`（最大 100 m）を受け取り、モデル別の配置数とスケールの百分位を返します。`composition` で別の構成をシーンを変更せず評価できます。
+
+## 未保存データを破棄して再読み込み
+
+この呼び出しに対する人間の明示的な同意が必要です。エージェントの判断でフラグを指定してはいけません。任意の JSON 真偽値 `destroy_unsaved_data_and_accept_loss` は現在の `mod.reload` からだけ読み取り、`checkpoint=true` と併用できません。省略または `false` の場合、対象ノードを持つシーンは従来どおり保護されます。
+
+同じ論理シーンに入り直し、削除済みならゲームの入口に戻ります。既存のセーブファイルは残ります。応答の `lost` に破棄した状態、MCP の `human_consent_warning` に警告が入ります。プレイ可能になるまで別途待機してください。
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```

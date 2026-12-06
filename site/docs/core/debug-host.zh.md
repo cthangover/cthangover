@@ -112,3 +112,13 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 - [开发者工具](../mods/editor_tools/)
 
 `terrain.cover.sample` 接受 `world`、地形局部坐标 `x`、`z` 和可选的 `size`（最大 100 米），返回各模型的数量和比例百分位。`composition` 可在不更改场景的情况下测量另一套配置。
+
+## 丢弃未保存数据并重新加载
+
+本次调用必须取得人的明确同意，代理不得自行启用。可选 JSON 布尔值 `destroy_unsaved_data_and_accept_loss` 只从当前 `mod.reload` 请求读取，仅在替换活动游戏场景时有效，且不能与 `checkpoint=true` 同用。省略或设为 `false` 会保留原来的拒绝行为，当前场景不受影响。
+
+游戏重置未保存的状态并重新进入同一逻辑场景。若该场景已删除，则进入游戏入口。已有存档文件保留。响应的 `lost` 列出丢弃的状态，MCP 响应还包含 `human_consent_warning`。另行确认场景已可操作。
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```

@@ -15,20 +15,23 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         public IReadOnlyCollection<string> Commands { get; } = new[] { "mod.attach", "mod.reload" };
 
         /// <summary>Explains affected dependencies and the optional live-scene checkpoint.</summary>
-        public string Description { get; } = "mod.attach / mod.reload: stages and applies one development mod and its affected dependencies; attach adds it to the active game's mod set, checkpoint=true saves and restores the live scene.";
+        public string Description { get; } = "mod.attach / mod.reload: stages one development mod and its affected dependencies; checkpoint=true saves and restores the live scene. For mod.reload only, destroy_unsaved_data_and_accept_loss=true requests a fresh runtime in the same scene without saving; set it only with explicit human consent.";
 
         /// <summary>Applies and verifies the change, then reports the files the active mod context runs.</summary>
         public async Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
         {
             var checkpoint = context.Request["checkpoint"]?.GetValue<bool>() == true;
+            var discard = context.Request["destroy_unsaved_data_and_accept_loss"]?.GetValue<bool>() == true;
+            if (discard && (checkpoint || command != "mod.reload"))
+                throw new ArgumentException("destroy_unsaved_data_and_accept_loss is only valid for mod.reload without a checkpoint.");
             var mod = context.ModId();
             var watch = Stopwatch.StartNew();
             var reload = await ModHotReloadService.ReloadDevelopmentAsync(context.Tree, mod,
-                command == "mod.attach", checkpoint, token);
+                command == "mod.attach", checkpoint, discard, token);
             if (reload.Applied)
                 context.MarkChanged();
             context.Succeeded = reload.Applied && reload.Leaked.Count == 0;
-            return new JsonObject
+            var reply = new JsonObject
             {
                 ["applied"] = reload.Applied,
                 ["mod"] = mod,
@@ -40,6 +43,9 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 ["leaked"] = JsonSerializer.SerializeToNode(reload.Leaked),
                 ["errors"] = JsonSerializer.SerializeToNode(reload.Errors)
             };
+            if (discard)
+                reply["lost"] = JsonSerializer.SerializeToNode(reload.DiscardedState);
+            return reply;
         }
     }
 }

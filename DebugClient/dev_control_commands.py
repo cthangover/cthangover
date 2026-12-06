@@ -121,6 +121,11 @@ CHECKPOINT = (
     {"type": checkpoint_flag, "nargs": "?", "const": True, "metavar": "BOOL",
      "help": "Restore the scene from a checkpoint. Accepts true or false."},
 )
+DISCARD = (
+    "--destroy-unsaved-data-and-accept-loss",
+    {"action": "store_true", "default": None,
+     "help": "Destroy unsaved game data and accept loss. Use only with explicit human consent."},
+)
 
 BUILTIN_STRATEGIES = (
     CommandStrategy("status", "Show the active game, scene, process and mods."),
@@ -152,7 +157,7 @@ BUILTIN_STRATEGIES = (
         ("--path", {"type": nonempty, "help": "Path within the mod."}),
     )),
     CommandStrategy("mod.attach", "Load an installed folder mod into the current game.", (MOD, CHECKPOINT)),
-    CommandStrategy("mod.reload", "Reload a mod and affected dependents.", (MOD, CHECKPOINT)),
+    CommandStrategy("mod.reload", "Reload a mod and affected dependents.", (MOD, CHECKPOINT, DISCARD)),
     CommandStrategy("invoke", "Call a command strategy published by a mod.", (
         ("--provider", {"required": True, "type": nonempty, "help": "Mod publishing the command."}),
         ("--command", {"required": True, "type": nonempty, "help": "Published command name."}),

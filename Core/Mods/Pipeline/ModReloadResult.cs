@@ -1,5 +1,6 @@
 namespace Cthangover.Core.Mods.Pipeline
 {
+    using System;
     using System.Collections.Generic;
     using Cthangover.Core.Mods.Unload;
 
@@ -35,5 +36,7 @@ namespace Cthangover.Core.Mods.Pipeline
 
         /// <summary>Mods whose released context is still alive after verification.</summary>
         public IReadOnlyList<string> Leaked { get; internal set; } = new List<string>();
+
+        internal IReadOnlyList<string> DiscardedState { get; set; } = Array.Empty<string>();
     }
 }

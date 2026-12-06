@@ -110,3 +110,13 @@ Check `mapping_complete`, `unmapped`, and `preview_succeeded`. A completed reque
 - [Display settings](display-settings.md)
 - [Mod configuration](../mods/configs/mod_config.md)
 - [Developer tools](../mods/editor_tools/)
+
+## Reload a scene and discard unsaved data
+
+Use only with explicit human consent for this request. An agent must never set the flag on its own. `mod.reload` accepts the optional JSON boolean `destroy_unsaved_data_and_accept_loss` only from the current request. Omit it or use `false` for the usual refusal when the scene owns nodes from the affected assembly. `true` is accepted only when the reload replaces a live gameplay scene, and cannot be combined with `checkpoint=true` or used for `mod.attach`.
+
+Once the new assemblies are installed, the game resets its unsaved runtime and scene-local state and enters the same logical scene again (the game entry if that scene was removed). Existing save files are retained. The response adds `lost`, a list of the discarded state categories and owners. The MCP `run` result includes `human_consent_warning` for the destructive request. As with other transitions, wait for gameplay readiness separately.
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```

@@ -32,7 +32,7 @@ using Godot;
 public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
 {
     public IReadOnlyCollection<string> Commands { get; } =
-        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "read-locale", EXTRA };
+        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "attach-scene-probe", "read-locale", EXTRA };
     private static int state;
     private static bool failSave;
     private Texture2D texture;
@@ -70,6 +70,17 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
         }
         if (command == "read-state")
             return Task.FromResult<JsonNode>(JsonValue.Create(state));
+        if (command == "attach-scene-probe")
+        {
+            var node = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
+            if (node?.GetType().Assembly != typeof(ProbeCommand).Assembly)
+            {
+                node?.Free();
+                return Task.FromResult<JsonNode>(JsonValue.Create(false));
+            }
+            context.Tree.CurrentScene.AddChild(node);
+            return Task.FromResult<JsonNode>(JsonValue.Create(true));
+        }
         if (command == "build-scene")
         {
             var node = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
@@ -335,7 +346,37 @@ def verify_checkpoint(process, before, code, home):
     assert command(process, "read-state", provider=MOD) == 42
     assert session.read_bytes() == continue_entry
     assert not list(saves.glob("__hot_reload*"))
+    verify_discard(process, status, code, saves, session, continue_entry)
     command(process, "finish", provider=MOD)
+
+
+def verify_discard(process, before, code, saves, session, continue_entry):
+    flag = "destroy_unsaved_data_and_accept_loss"
+    assert command(process, "attach-scene-probe", provider=MOD) is True
+    write_probe(code, "new-runtime", "discard-routine")
+    for args in ({}, {flag: False}, {flag: "true"}, {flag: True, "checkpoint": True}):
+        rejected = request(process.pid, {"command": "mod.reload", "mod": MOD, **args})
+        assert not rejected["ok"], rejected
+        assert command(process, "status")["scene_instance"] == before["scene_instance"]
+        assert command(process, "read-state", provider=MOD) == 42
+
+    # This process has an isolated profile created solely for the test.
+    accepted = cli(process, "mod.reload", f"--mod={MOD}", "--destroy-unsaved-data-and-accept-loss")
+    assert accepted["applied"] and not accepted["leaked"], accepted
+    assert accepted["lost"] and before["scene"] in accepted["lost"][0], accepted
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        status = command(process, "status")
+        if status["scene_instance"] != before["scene_instance"] and status["scene"] == before["scene"]:
+            break
+        time.sleep(0.1)
+    else:
+        raise RuntimeError("The scene did not restart after the explicit discard.")
+    assert status["pid"] == before["pid"]
+    assert command(process, "discard-routine", provider=MOD) == "new-runtime"
+    assert command(process, "read-state", provider=MOD) == 0
+    assert session.read_bytes() == continue_entry
+    assert not list(saves.glob("__hot_reload*"))
 
 
 if __name__ == "__main__":

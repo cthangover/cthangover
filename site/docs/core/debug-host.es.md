@@ -112,3 +112,13 @@ Comprueba `mapping_complete`, `unmapped` y `preview_succeeded`. Una solicitud co
 - [Herramientas de desarrollo](../mods/editor_tools/)
 
 `terrain.cover.sample` mide una superficie de hasta 100 m y devuelve conteos y percentiles de escala por modelo. Usa `world`, `x`, `z` y `size` opcional. `composition` permite evaluar datos alternativos sin cambiar la escena.
+
+## Recarga con pérdida explícita de datos sin guardar
+
+Solo con consentimiento humano explícito para esta solicitud. Un agente nunca debe activar el indicador por iniciativa propia. El booleano JSON opcional `destroy_unsaved_data_and_accept_loss` solo se lee de `mod.reload` y solo permite reemplazar una escena de juego activa sin `checkpoint=true`. Al omitirlo o usar `false`, se conserva el rechazo si la escena contiene nodos afectados.
+
+El juego reinicia el estado no guardado y vuelve a entrar en la escena lógica (o en la entrada del juego si fue retirada). Conserva los archivos guardados. La respuesta incluye `lost` y, mediante MCP, `human_consent_warning`. Compruebe por separado si la escena está lista.
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```

@@ -22,15 +22,15 @@ namespace Cthangover.Core.Mods.HotReload
     /// (<c>PrepareDevelopment</c>), the plan diffs against the live set (load/unload/keep), and unchanged
     /// dependents are kept. A scene that owns nodes of an unloaded assembly cannot be hot-swapped in place,
     /// so the caller asks for a checkpoint: the game saves a hidden slot, shows the transition screen,
-    /// applies the plan and reloads the save. That is why an engine-level edit requires
-    /// <c>checkpoint=true</c> while attaching a fresh, self-contained mod does not — and why the command
-    /// refuses to run while any other transition is in progress.
+    /// applies the plan and reloads the save. Replacing a scene without preserving it requires an explicit
+    /// discard request. Attaching a fresh, self-contained mod leaves the live scene alone. The reload refuses
+    /// to run while another transition is in progress.
     /// </para>
     /// </summary>
     public partial class ModHotReloadService
     {
         internal static async Task<ModReloadResult> ReloadDevelopmentAsync(SceneTree tree, string id, bool attach,
-            bool checkpoint, CancellationToken token)
+            bool checkpoint, bool discard, CancellationToken token)
         {
             var manager = ModManager.Instance;
             var reloader = ModRegistry.Instance.Reloader;
@@ -49,17 +49,25 @@ namespace Cthangover.Core.Mods.HotReload
 
                 var plan = reloader.Preview(prep);
                 var current = tree.CurrentScene;
-                var inGame = !string.IsNullOrEmpty(SceneManager.GetCurrentSceneName())
+                var scene = SceneManager.GetCurrentSceneName();
+                var inGame = !string.IsNullOrEmpty(scene)
                     && (current?.HasMeta("shell_kind") == true || current?.IsInGroup("main_event_chain") == true);
                 if (checkpoint && !inGame)
                     throw new InvalidOperationException("A live gameplay scene is required for a checkpoint.");
-                if (!checkpoint && SceneUses(current, plan.Unload))
+                var sceneUsesAffectedMods = !checkpoint && SceneUses(current, plan.Unload);
+                if (!checkpoint && !discard && sceneUsesAffectedMods)
                     throw new InvalidOperationException("The current scene owns nodes of affected mods. Retry with checkpoint=true.");
+                var anchor = checkpoint || discard ? tree.Root.GetNode<SceneManager>("SceneManager") : null;
+                if (discard && (!inGame || !sceneUsesAffectedMods || !anchor.HasScene(scene)
+                    || GameData.Instance == null))
+                    throw new InvalidOperationException("A reload that replaces a live gameplay scene is required to discard unsaved data.");
+                var discarded = discard ? DescribeDiscardedState(scene) : null;
 
                 string slot = null;
                 if (checkpoint)
-                {
                     slot = SaveService.SaveHotReloadCheckpoint();
+                if (checkpoint || discard)
+                {
                     Cthangover.Core.UI.Menu.ModSetTransitionScreen.Show(tree);
                     await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                 }
@@ -67,12 +75,21 @@ namespace Cthangover.Core.Mods.HotReload
                 var prepared = prep;
                 prep = null;
                 var result = manager.ApplyReload(prepared, tree);
+                if (discard && result.Applied)
+                {
+                    GameData.Instance.StartNewGame();
+                    result.DiscardedState = discarded;
+                }
                 await manager.VerifyReloadAsync(result, tree);
                 if (slot != null && !ApplicationExit.IsQuitting)
                 {
-                    if (!GameSession.LoadAndEnter(tree.Root.GetNode("SceneManager"), slot))
+                    if (!GameSession.LoadAndEnter(anchor, slot))
                         throw new InvalidOperationException($"Could not restore hot reload checkpoint '{slot}'. The save remains available.");
                     SaveService.DeleteSave(slot);
+                }
+                else if (discard && result.Applied && !ApplicationExit.IsQuitting)
+                {
+                    GameSession.EnterScene(anchor, anchor.HasScene(scene) ? scene : ActiveGame.EntryScene);
                 }
                 return result;
             }
@@ -82,6 +99,19 @@ namespace Cthangover.Core.Mods.HotReload
                     reloader.Discard(prep);
                 IsReloadRunning = false;
             }
+        }
+
+        private static string[] DescribeDiscardedState(string scene)
+        {
+            var lost = new List<string>
+            {
+                scene + ": live scene instances (including the current camera and scene-local changes)",
+                "Unsaved runtime progress",
+                "Dormant gameplay state held in memory"
+            };
+            foreach (var owner in AppServices.Current.Resettables)
+                lost.Add("Unsaved state owned by " + owner.Id);
+            return lost.ToArray();
         }
 
         private static bool SceneUses(Node scene, IReadOnlyList<string> mods)

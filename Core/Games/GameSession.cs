@@ -274,7 +274,7 @@ namespace Cthangover.Core.Games
                 OpenMainMenu(tree);
         }
 
-        private static void EnterScene(Node host, string scene)
+        internal static void EnterScene(Node host, string scene)
         {
             StopWarmUp();
             var sceneManager = host.GetNodeOrNull<SceneManager>("/root/SceneManager");

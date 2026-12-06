@@ -112,3 +112,13 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 - [개발 도구](../mods/editor_tools/)
 
 `terrain.cover.sample`은 `world`, 로컬 좌표 `x`, `z`와 선택적 `size`(최대 100m)를 받아 모델별 배치 수와 크기 백분위수를 반환합니다. `composition`으로 씬을 변경하지 않고 다른 구성을 검증할 수 있습니다.
+
+## 저장하지 않은 데이터를 폐기하고 다시 불러오기
+
+이 호출에 대한 사람의 명시적 동의가 필요하며 에이전트가 임의로 활성화해서는 안 됩니다. 선택적 JSON 불리언 `destroy_unsaved_data_and_accept_loss`는 현재 `mod.reload` 요청에서만 읽습니다. 활성 게임 장면을 대체할 때만 사용할 수 있으며 `checkpoint=true`와 함께 사용할 수 없습니다. 생략 또는 `false`이면 영향받는 노드가 있는 장면은 기존처럼 보호됩니다.
+
+저장하지 않은 상태를 초기화하고 같은 논리 장면에 다시 진입합니다. 장면이 삭제되면 게임 진입점을 사용합니다. 저장 파일은 유지되며 응답에 `lost`, MCP 응답에 `human_consent_warning`가 포함됩니다. 조작 가능 여부는 별도로 확인합니다.
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```

@@ -112,3 +112,13 @@ Kiểm tra `mapping_complete`, `unmapped` và `preview_succeeded`. Yêu cầu đ
 - [Công cụ phát triển](../mods/editor_tools/)
 
 `terrain.cover.sample` nhận `world`, tọa độ địa hình `x`, `z` và `size` tùy chọn (tối đa 100 m), rồi trả về số lượng và các phân vị tỷ lệ cho từng mô hình. `composition` cho phép kiểm tra một cấu hình khác mà không đổi cảnh.
+
+## Tải lại và hủy dữ liệu chưa lưu
+
+Chỉ thực hiện khi có sự đồng ý rõ ràng của con người cho chính yêu cầu này. Tác nhân không được tự bật cờ. Giá trị boolean JSON tùy chọn `destroy_unsaved_data_and_accept_loss` chỉ được đọc từ yêu cầu `mod.reload` hiện tại. Chỉ dùng khi thay thế cảnh đang chơi và không kết hợp với `checkpoint=true`. Bỏ qua hoặc dùng `false` để giữ hành vi từ chối cũ.
+
+Trò chơi đặt lại trạng thái chưa lưu rồi vào lại cảnh logic hoặc điểm vào nếu cảnh đã bị xóa. Các tệp lưu được giữ nguyên. Phản hồi chứa `lost`, còn MCP có thêm `human_consent_warning`. Kiểm tra khả năng điều khiển riêng.
+
+```json
+{"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
+```
