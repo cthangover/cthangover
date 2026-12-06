@@ -28,6 +28,14 @@ namespace Cthangover.Core.Autotest
                 ModAssert.Equal(0, cleanup.Failed, "next case sees no stray node");
                 ModAssert.Equal(1, cleanup.Tests[0].Artifacts.Count, "first case keeps its file artifact");
                 passed++;
+                ModRuntimeCases.CooperativeCleanupFinished = false;
+                var cooperative = await ModTestRunner.RunSuiteAsync("runtime_contracts", assembly, new ModTestLedger(),
+                    CancellationToken.None, testFilter: "cooperative/*");
+                ModAssert.Equal(1, cooperative.Failed, "the cancelled case retains its timeout outcome");
+                ModAssert.Equal(ModTestStatus.Timeout, cooperative.Tests[0].Status);
+                ModAssert.Equal(1, cooperative.Passed, "the next case runs once cancelled work has settled");
+                ModAssert.Equal(0, cooperative.Errors, "cooperation preserves test isolation");
+                passed++;
                 var timeout = await ModTestRunner.RunSuiteAsync("runtime_contracts", assembly, new ModTestLedger(), CancellationToken.None, testFilter: "timeout/*");
                 ModAssert.True(timeout.Tests.Any(test => test.Status == ModTestStatus.Timeout), "uncooperative task times out");
                 ModAssert.False(ModRuntimeCases.LaterTestRan, "next case did not start");

@@ -2,6 +2,7 @@
 namespace Cthangover.Core.Autotest
 {
     using System.Threading.Tasks;
+    using System.Threading;
     using System.IO;
     using Cthangover.Core.Mods.Testing;
     using Godot;
@@ -11,6 +12,7 @@ namespace Cthangover.Core.Autotest
     {
         public static bool LaterTestRan { get; set; }
         public static bool LateTaskFinished { get; set; }
+        public static bool CooperativeCleanupFinished { get; set; }
 
         [ModTest("cleanup/create")]
         public static void A_CreateRootNode(ModTestContext context)
@@ -39,6 +41,19 @@ namespace Cthangover.Core.Autotest
 
         [ModTest("timeout/must_not_run")]
         public static void D_AfterTimeout(ModTestContext context) => LaterTestRan = true;
+
+        [ModTest("cooperative/a_timeout", TimeoutSeconds = 1)]
+        public static async Task E_CooperativeTimeout(ModTestContext context)
+        {
+            try { await Task.Delay(Timeout.Infinite, context.CancellationToken); }
+            finally { CooperativeCleanupFinished = true; }
+        }
+
+        [ModTest("cooperative/b_next")]
+        public static void F_AfterCooperativeTimeout(ModTestContext context)
+        {
+            ModAssert.True(CooperativeCleanupFinished, "the cancelled case released its resources before the next case");
+        }
     }
 }
 #endif

@@ -280,7 +280,7 @@ namespace Cthangover.Core.Mods.Testing
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var summary = await RunModuleAsync(run, mod, testFilter, cancellationToken);
-                    if (summary.Tests.Any(test => test.Status == ModTestStatus.Timeout || test.TestName.EndsWith(" [recovery]", StringComparison.Ordinal)))
+                    if (summary.IsolationLost)
                     {
                         aborted = true;
                         GameLogger.Log("MODTEST", "stopping run: test isolation was lost", LogLevel.Error);

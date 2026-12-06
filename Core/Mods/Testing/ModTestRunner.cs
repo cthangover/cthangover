@@ -133,14 +133,16 @@ namespace Cthangover.Core.Mods.Testing
                 cancellationToken.ThrowIfCancellationRequested();
 
                 ModTestProgress.Publish(new ModTestProgress(modId, test.Name, ++caseIndex, tests.Count, swTotal.Elapsed.TotalSeconds));
-                var entry = await RunOneAsync(modId, test, CaseSandbox(sandboxDir, test.Name), run?.Id, cancellationToken);
+                var (entry, settled) = await RunOneAsync(modId, test, CaseSandbox(sandboxDir, test.Name), run?.Id, cancellationToken);
                 ModTestProgress.Publish(null);
                 summary.Tests.Add(entry);
                 ledger.Add(entry);
 
-                // A timed-out task can still be alive. Never let it overlap another test.
-                if (entry.Status == ModTestStatus.Timeout || entry.Message?.StartsWith("test run aborted", StringComparison.Ordinal) == true)
+                // A cancelled test that has returned can undergo the same reset as a failed test.
+                // Never overlap tests while a previous callback can still touch the scene.
+                if (!settled || cancellationToken.IsCancellationRequested)
                 {
+                    summary.IsolationLost = true;
                     foreach (var remaining in tests.SkipWhile(candidate => candidate != test).Skip(1))
                     {
                         var blocked = new ModTestEntry { ModId = modId, TestName = remaining.Name, Status = ModTestStatus.Error,
@@ -162,6 +164,7 @@ namespace Cthangover.Core.Mods.Testing
                     };
                     summary.Tests.Add(err);
                     ledger.Add(err);
+                    summary.IsolationLost = true;
                     break;
                 }
             }
@@ -181,7 +184,7 @@ namespace Cthangover.Core.Mods.Testing
             return summary;
         }
 
-        private static async Task<ModTestEntry> RunOneAsync(string modId, DiscoveredModTest test, string sandboxDir,
+        private static async Task<(ModTestEntry Entry, bool Settled)> RunOneAsync(string modId, DiscoveredModTest test, string sandboxDir,
             string runId, CancellationToken cancellationToken)
         {
             var entry = new ModTestEntry { ModId = modId, TestName = test.Name };
@@ -190,7 +193,7 @@ namespace Cthangover.Core.Mods.Testing
             {
                 entry.Status = ModTestStatus.Skipped;
                 entry.Message = test.Skip;
-                return entry;
+                return (entry, true);
             }
 
             var logBuffer = new List<string>();
@@ -199,27 +202,16 @@ namespace Cthangover.Core.Mods.Testing
             var sandboxRoot = new Node { Name = $"ModTestSandbox_{modId}" };
             using var diagnostics = DiagnosticScope.Enter(sourceMod: modId, runId: runId, testId: test.Name);
             var reports = runId == null ? null : ModTestDataStore.Shared.OpenCase(runId, modId, test.Name);
+            Task execution = null;
+            var settled = true;
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var ctx = new ModTestContext(modId, logBuffer, sandboxDir, sandboxRoot, cts.Token, reports);
-                var result = Invoke(test.Method, ctx);
-
-                if (result is Task task)
-                {
-                    var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
-                    if (completed != task)
-                    {
-                        // The linked token fires for both the per-test timeout
-                        // and an aborted run; only the former is a TIMEOUT.
-                        cancellationToken.ThrowIfCancellationRequested();
-                        throw new TimeoutException($"test exceeded {test.TimeoutSeconds}s timeout");
-                    }
-                    await task; // surface aggregate exceptions
-                    if (task.IsFaulted)
-                        throw task.Exception?.GetBaseException() ?? new Exception("task faulted");
-                }
+                execution = Invoke(test.Method, ctx) as Task;
+                if (execution != null)
+                    await execution.WaitAsync(cts.Token);
 
                 cts.Token.ThrowIfCancellationRequested();
                 entry.Status = ModTestStatus.Passed;
@@ -254,16 +246,41 @@ namespace Cthangover.Core.Mods.Testing
             }
             finally
             {
+                if (execution is { IsCompleted: false })
+                {
+                    // Let cooperative tests unwind their finally blocks on the game thread.
+                    await Task.WhenAny(execution, Task.Delay(TimeSpan.FromMilliseconds(500)));
+                    settled = execution.IsCompleted;
+                }
+                if (settled)
+                {
+                    _ = execution?.Exception;
+                    FreeSandboxRoot(sandboxRoot);
+                }
+                else
+                {
+                    _ = ReleaseLateSandboxAsync(execution, sandboxRoot);
+                }
                 cts.Dispose();
                 reports?.Complete();
                 entry.DurationMs = sw.Elapsed.TotalMilliseconds;
                 lock (logBuffer)
                     entry.Log = new List<string>(logBuffer);
                 CollectArtifacts(entry, sandboxDir);
-                FreeSandboxRoot(sandboxRoot);
             }
 
-            return entry;
+            return (entry, settled);
+        }
+
+        private static async Task ReleaseLateSandboxAsync(Task execution, Node sandboxRoot)
+        {
+            try { await execution; }
+            catch (Exception error)
+            {
+                GameLogger.Log("MODTEST", "Cancelled test returned after the isolation deadline: " + error.Message, LogLevel.Debug);
+            }
+            if (GodotObject.IsInstanceValid(sandboxRoot))
+                FreeSandboxRoot(sandboxRoot);
         }
 
         /// <summary>

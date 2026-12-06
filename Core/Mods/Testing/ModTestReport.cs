@@ -50,6 +50,8 @@ namespace Cthangover.Core.Mods.Testing
     /// </summary>
     public class ModTestSuiteSummary
     {
+        internal bool IsolationLost { get; set; }
+
         /// <summary>Mod id.</summary>
         public string ModId { get; set; }
         /// <summary>Aggregate status: the worst of the individual outcomes (or Error for compile failure).</summary>
