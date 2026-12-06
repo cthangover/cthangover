@@ -4,8 +4,8 @@ namespace Cthangover.Core.Games.LaunchParameters
     public sealed class TestLogFilesParameter : StringLaunchParameter
     {
         public TestLogFilesParameter() { }
-        public TestLogFilesParameter(string value) : base(value, value is "off" or "errors") { }
+        public TestLogFilesParameter(string value) : base(value, value is "off" or "errors" or "all") { }
         public override string Key => "test-log-files";
-        public override string Documentation => "In in-memory test mode, write errors only or no managed log files (errors|off).";
+        public override string Documentation => "Managed logging for in-memory test runs (all|errors|off).";
     }
 }

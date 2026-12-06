@@ -130,8 +130,10 @@ namespace Cthangover.Core.Utils
                     }
 
                     var context = TestExecutionContextRuntime.Current;
-                    var inMemoryTests = context == null && GameLaunchArgs.Startup.Contains<TestResultsInMemoryParameter>();
-                    var errorsOnly = inMemoryTests && GameLaunchArgs.Startup.Get<TestLogFilesParameter>().Value == "errors";
+                    var testLogFiles = GameLaunchArgs.Startup.Get<TestLogFilesParameter>().Value;
+                    var inMemoryTests = context == null && GameLaunchArgs.Startup.Contains<TestResultsInMemoryParameter>()
+                        && testLogFiles != "all";
+                    var errorsOnly = inMemoryTests && testLogFiles == "errors";
                     if (context != null)
                     {
                         _logPath = context.MainLogPath;

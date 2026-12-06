@@ -98,6 +98,8 @@ def arguments():
     cache = parser.add_mutually_exclusive_group()
     cache.add_argument("--warm-profile", type=Path)
     cache.add_argument("--cold", action="store_true", help="Use private caches and delete them after exit.")
+    parser.add_argument("--populate-cache", action="store_true", help="Publish new immutable keys after this conditioning run.")
+    parser.add_argument("--export-report", action="store_true", help="Enable temporary file export for a paired measurement.")
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--preset", default="high", choices=GRAPHICS_PRESETS)
     parser.add_argument("--game", required=True)
@@ -111,7 +113,14 @@ def arguments():
     parser.add_argument("--logs", default="off", choices=TEST_REPORT_MODES)
     parser.add_argument("--native-log", type=Path)
     parser.add_argument("--toc", action="store_true", help="Include attachment metadata, without blobs.")
-    return parser.parse_args()
+    parser.add_argument("--sheet", type=Path, help="Build one JPEG from selected report attachments.")
+    parser.add_argument("--shot", action="append", default=[], help="Exact name of an image attachment for --sheet.")
+    args = parser.parse_args()
+    if args.cold and args.populate_cache:
+        parser.error("--populate-cache requires a shared seed")
+    if args.sheet and not 1 <= len(args.shot) <= 12 or args.shot and not args.sheet:
+        parser.error("--sheet requires 1–12 --shot selections")
+    return args
 
 
 def main():
@@ -123,6 +132,8 @@ def main():
     selection = args.filter_file.read_text(encoding="utf-8-sig").strip() if args.filter_file else args.filter
     if selection:
         game.append(f"--test-filter={selection}")
+    if args.export_report:
+        game.append("--test-report-export")
     client = args.project / "DebugClient" / "dev_control.py"
     if not client.is_file():
         raise ValueError(f"Missing DebugHost client: {client}")
@@ -149,6 +160,14 @@ def main():
             report = {"status": status, "outcomes": outcomes}
             if args.toc:
                 report["toc"] = list(report_pages(client, process.pid, run_id, "toc", "entries", "after"))
+            if args.sheet:
+                from report_sheet import image_attachments, write_sheet
+                pictures = list(image_attachments(lambda pid, fields: request(
+                    client, pid, fields["command"], **{key: value for key, value in fields.items() if key != "command"}),
+                    process.pid, run_id, set(args.shot)))
+                if {name for name, _ in pictures} != set(args.shot):
+                    raise ValueError("The report does not contain every selected image")
+                write_sheet(pictures, args.sheet)
             # The caller-side copy survives acknowledging the process-local report.
             acknowledgement = request(
                 client, process.pid, "tests.results.ack", run_id=run_id, operation_id=str(uuid.uuid4())
@@ -160,9 +179,13 @@ def main():
                 code = close_owned_after_report(client, process)
             finally:
                 if report is not None:
+                    summary = {"status": report.pop("status")}
                     if process.poll() is not None:
-                        report["private_profile_before_cleanup"] = profile.overlay_usage()
-                    print(json.dumps(report, ensure_ascii=True), flush=True)
+                        summary["private_profile_before_cleanup"] = profile.overlay_usage()
+                        summary["process_exit"] = process.returncode
+                        if args.populate_cache and process.returncode == 0:
+                            summary["seed_published_bytes"] = profile.populate_seed()
+                    print(json.dumps({**summary, **report}, ensure_ascii=True), flush=True)
         return 0 if status["success"] and code == 0 else 1
 
 
