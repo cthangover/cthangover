@@ -23,6 +23,16 @@ namespace Cthangover.Core.Mods
     /// </summary>
     public static class ResumableDownload
     {
+        /// <summary>Keeps resumable archive staging on the profile drive, beside the installed user content.</summary>
+        internal static string StagingDirectory()
+        {
+            var directory = GameEnvironment.IsRuntime
+                ? Godot.ProjectSettings.GlobalizePath("user://mod_cache/downloads")
+                : Path.Combine(Path.GetTempPath(), "cthangover_downloads");
+            Directory.CreateDirectory(directory);
+            return directory;
+        }
+
         /// <summary>
         /// Downloads into <paramref name="path"/>, continuing what is already there.
         /// Returns false only after <see cref="TransferRetry.TransferFailures"/>

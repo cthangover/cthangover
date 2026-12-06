@@ -17,7 +17,7 @@ namespace Cthangover.Core.Mods
             if (release?.ArchiveSha256 is not { Length: 64 } || release.SizeBytes > CollectionPackage.MaxArchiveBytes) return false;
             CollectionPackage.ValidateId(collection.Id);
             if (Directory.Exists(Path.Combine(ModCollectionStore.UserPath, collection.Id))) return true;
-            var path = Path.Combine(Path.GetTempPath(), "collection-" + release.ArchiveSha256 + ".part");
+            var path = Path.Combine(ResumableDownload.StagingDirectory(), "collection-" + release.ArchiveSha256 + ".part");
             using var client = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
             if (!await ResumableDownload.RunAsync(client, release, path, () => Renew(collection, release), null)) return false;
             try

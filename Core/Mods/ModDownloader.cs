@@ -268,10 +268,9 @@ namespace Cthangover.Core.Mods
         /// </summary>
         private static string PartialPath(string modId, CatalogEntryDownload download)
         {
+            var directory = ResumableDownload.StagingDirectory();
             if (!IsResumable(download))
-                return Path.Combine(Path.GetTempPath(), $"cthangover_dl_{modId}_{Guid.NewGuid():N}.package");
-            var directory = Path.Combine(Path.GetTempPath(), "cthangover_downloads");
-            Directory.CreateDirectory(directory);
+                return Path.Combine(directory, $"{modId}_{Guid.NewGuid():N}.package");
             return Path.Combine(directory, download.ArchiveSha256.ToLowerInvariant() + ".part");
         }
 
