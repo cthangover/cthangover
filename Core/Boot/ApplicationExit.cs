@@ -2,6 +2,7 @@ namespace Cthangover.Core.Bootstrap
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Threading.Tasks;
     using Cthangover.Core.Utils;
     using Cthangover.Core.Games;
@@ -47,19 +48,10 @@ namespace Cthangover.Core.Bootstrap
                 // A short startup scene may quit before service nodes enter the tree.
                 // Close their owner before taking the Preparing handler snapshot.
                 ModRoot.DiscardPending();
-                pending.Add(GameSession.StopWarmUpAsync());
+                pending.Add(PrepareAsync(StopWarmUp, tree));
                 if (Preparing != null)
                     foreach (Func<SceneTree, Task> handler in Preparing.GetInvocationList())
-                    {
-                        try
-                        {
-                            pending.Add(handler(tree) ?? Task.CompletedTask);
-                        }
-                        catch (Exception error)
-                        {
-                            pending.Add(Task.FromException(error));
-                        }
-                    }
+                        pending.Add(PrepareAsync(handler, tree));
                 await Task.WhenAll(pending);
             }
             catch (Exception error)
@@ -67,9 +59,29 @@ namespace Cthangover.Core.Bootstrap
                 requestedCode = 1;
                 GameLogger.Log("BOOT", "Application cleanup failed: " + error.Message, LogLevel.Error);
             }
+            GameLogger.Log("BOOT", "Shutdown: stop animations", LogLevel.Debug);
             GodotLifetime.StopAnimations(tree);
+            GameLogger.Log("BOOT", "Shutdown: drain managed finalizers", LogLevel.Debug);
             GodotLifetime.DrainFinalizers();
+            GameLogger.Log("BOOT", $"Shutdown: request SceneTree exit with code {requestedCode}", LogLevel.Debug);
             tree.Quit(requestedCode);
+        }
+
+        private static Task StopWarmUp(SceneTree tree) => GameSession.StopWarmUpAsync();
+
+        private static async Task PrepareAsync(Func<SceneTree, Task> handler, SceneTree tree)
+        {
+            var label = handler.Method.DeclaringType?.FullName + "." + handler.Method.Name;
+            var started = Stopwatch.GetTimestamp();
+            GameLogger.Log("BOOT", "Shutdown: start " + label, LogLevel.Debug);
+            try
+            {
+                await (handler(tree) ?? Task.CompletedTask);
+            }
+            finally
+            {
+                GameLogger.Log("BOOT", $"Shutdown: settled {label} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F1} ms", LogLevel.Debug);
+            }
         }
     }
 }

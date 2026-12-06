@@ -35,10 +35,10 @@ public sealed class QuitProbe : IDebugRuntimeScript
         return Task.FromResult<JsonNode>(Describe(probe));
     }
 
-    private static Task MarkCleanup(SceneTree tree)
+    private static async Task MarkCleanup(SceneTree tree)
     {
+        await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         GameLogger.Log("QUIT_TEST", "Normal application cleanup reached");
-        return Task.CompletedTask;
     }
 
     private static JsonObject Describe(Node node) => new()
