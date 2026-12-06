@@ -33,13 +33,13 @@ namespace Cthangover.Core.Mods.Testing
     /// </summary>
     public static class ModTestEngine
     {
-        private static readonly ModTestLedger ledger = new();
+        private static readonly ModTestLedger idleLedger = new();
 
         /// <summary>Roslyn errors of the last failed test compilation per mod, carried into the report's &lt;compile&gt; entry.</summary>
         private static readonly Dictionary<string, string> lastCompileErrors = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Results accumulated by the last (or current) run; kept for Report Viewer / diagnostics.</summary>
-        public static ModTestLedger Ledger => ledger;
+        public static ModTestLedger Ledger => ModTestRuns.Latest?.Ledger ?? idleLedger;
 
         /// <summary>True when <c>--run-tests</c> is present in the user command-line arguments.</summary>
         public static bool IsRequestedByArgs()
@@ -242,65 +242,41 @@ namespace Cthangover.Core.Mods.Testing
         /// </summary>
         public static async Task<bool> RunAllAsync(string modFilter, CancellationToken cancellationToken)
         {
-            ledger.Clear();
-            var testFilter = GameLaunchArgs.Current.Get<ModTestFilterParameter>().Value;
-            var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var run = ModTestRuns.Start("author");
             try
             {
-                foreach (var id in ModConfig.Instance.ModTestExclude ?? new List<string>())
-                    excluded.Add(id);
+                var success = await RunAuthorAsync(run, modFilter, cancellationToken);
+                run.Complete(success);
+                return success;
             }
-            catch { /* config not loaded — no exclusions */ }
+            catch (Exception error)
+            {
+                run.Complete(false, error.Message);
+                throw;
+            }
+        }
 
-            var eligible = ModManager.Instance.Mods.Values
-                .OfType<ModInfo>()
-                .Where(m => m.Manifest?.TestSources != null && m.Manifest.TestSources.Count > 0)
-                .Where(m => modFilter == null || string.Equals(m.Id, modFilter, StringComparison.OrdinalIgnoreCase))
-                .Where(m => !excluded.Contains(m.Id))
-                .OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
+        private static async Task<bool> RunAuthorAsync(ModTestRun run, string modFilter, CancellationToken cancellationToken)
+        {
+            var testFilter = GameLaunchArgs.Current.Get<ModTestFilterParameter>().Value;
+            var eligible = EligibleModules(modFilter);
             if (eligible.Count == 0)
             {
-                // An explicit --mod= that matches nothing is a mistake (typo,
-                // mod disabled, test_sources missing), not a green run.
-                if (modFilter != null)
-                {
-                    GameLogger.Log("MODTEST", $"ModTestEngine: --mod={modFilter} matched no enabled mod with test_sources (excluded: {(excluded.Count == 0 ? "none" : string.Join(", ", excluded))})", LogLevel.Error);
-                    GameLogger.Log("MODTEST", $"[TEST_RESULT] name=mod_units passed=0 failed=1");
-                    return false;
-                }
-                GameLogger.Log("MODTEST", "ModTestEngine: no mods with test_sources found", LogLevel.Error);
+                var reason = modFilter == null ? "no mods with test_sources found" : $"--mod={modFilter} matched no enabled mod with test_sources";
+                GameLogger.Log("MODTEST", "ModTestEngine: " + reason, LogLevel.Error);
                 GameLogger.Log("MODTEST", "[TEST_RESULT] name=mod_units passed=0 failed=1");
                 return false;
             }
 
             GameLogger.Log("MODTEST", $"ModTestEngine: running mod tests, mode=author, mods: {string.Join(", ", eligible.Select(m => m.Id))}");
-
             await ModTestRunner.CaptureRootBaselineAsync();
-
-            var summaries = new List<ModTestSuiteSummary>();
             var aborted = false;
             try
             {
                 foreach (var mod in eligible)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    Assembly testAssembly = null;
-                    lastCompileErrors.Remove(mod.Id);
-                    try
-                    {
-                        testAssembly = CompileTestAssembly(mod, cancellationToken);
-                    }
-                    catch (Exception ex)
-                    {
-                        lastCompileErrors[mod.Id] = ex.Message;
-                        GameLogger.Log("MODTEST", $"compile of '{mod.Id}__tests' threw: {ex.Message}", LogLevel.Error);
-                    }
-
-                    lastCompileErrors.TryGetValue(mod.Id, out var compileErrors);
-                    var summary = await ModTestRunner.RunSuiteAsync(mod.Id, testAssembly, ledger, cancellationToken, compileErrors, testFilter);
-                    summaries.Add(summary);
+                    var summary = await RunModuleAsync(run, mod, testFilter, cancellationToken);
                     if (summary.Tests.Any(test => test.Status == ModTestStatus.Timeout || test.TestName.EndsWith(" [recovery]", StringComparison.Ordinal)))
                     {
                         aborted = true;
@@ -311,14 +287,83 @@ namespace Cthangover.Core.Mods.Testing
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                // Keep what already ran: a partial report is the debugging
-                // material for why the run was aborted.
                 aborted = true;
-                GameLogger.Log("MODTEST", $"ModTestEngine: run aborted after {summaries.Count}/{eligible.Count} suite(s); writing partial report", LogLevel.Error);
+                GameLogger.Log("MODTEST", $"ModTestEngine: run aborted after {run.Ledger.SnapshotSuites().Count}/{eligible.Count} suite(s)", LogLevel.Error);
             }
-
-            var success = ModTestReportWriter.Write(summaries, "author");
+            run.PlanComplete = !aborted;
+            var success = ModTestReportWriter.Write(run.Ledger.SnapshotSuites(), "author");
             return success && !aborted;
+        }
+
+        internal static List<ModInfo> EligibleModules(string modFilter)
+        {
+            var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var id in ModConfig.Instance.ModTestExclude ?? new List<string>())
+                    excluded.Add(id);
+            }
+            catch { /* config not loaded — no exclusions */ }
+
+            return ModManager.Instance.Mods.Values
+                .OfType<ModInfo>()
+                .Where(m => m.Manifest?.TestSources != null && m.Manifest.TestSources.Count > 0)
+                .Where(m => modFilter == null || string.Equals(m.Id, modFilter, StringComparison.OrdinalIgnoreCase))
+                .Where(m => !excluded.Contains(m.Id))
+                .OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        internal static ModTestRun StartLive(string suite, string filter, string operationId)
+        {
+            var mod = EligibleModules(suite).SingleOrDefault()
+                ?? throw new ArgumentException("No enabled test suite: " + suite);
+            if (ModTestRuns.IsRunning)
+                throw new InvalidOperationException("A test run is already active.");
+            var assembly = CompileTestAssembly(mod, CancellationToken.None);
+            if (assembly == null) throw new InvalidOperationException("The selected test suite did not compile: " + suite);
+            var tests = ModTestDiscovery.Discover(assembly)
+                .Where(test => ModTestFilter.Matches(test.Name, filter)).ToArray();
+            if (tests.Length == 0 || tests.Any(test => !test.LiveSafe))
+                throw new InvalidOperationException("Select at least one test and only tests that declare LiveSafe.");
+            var run = ModTestRuns.Start("live");
+            _ = RunLiveAsync(run, mod.Id, assembly, filter, operationId);
+            return run;
+        }
+
+        private static async Task RunLiveAsync(ModTestRun run, string suite, Assembly assembly, string filter,
+            string operationId)
+        {
+            await Task.Yield();
+            using var diagnostics = DiagnosticScope.Enter(sourceMod: suite, operationId: operationId, runId: run.Id);
+            try
+            {
+                await ModTestRunner.RunSuiteAsync(suite, assembly, run.Ledger, CancellationToken.None, null, filter, run);
+                run.Complete(ModTestReportWriter.ComputeTotals(run.Ledger.SnapshotSuites()).Success);
+            }
+            catch (Exception error)
+            {
+                run.Complete(false, error.Message);
+                GameLogger.Log("MODTEST", $"Live run {run.Id} failed: {error.Message}", LogLevel.Error);
+            }
+        }
+
+        private static Task<ModTestSuiteSummary> RunModuleAsync(ModTestRun run, ModInfo mod, string filter,
+            CancellationToken cancellationToken)
+        {
+            Assembly assembly = null;
+            lastCompileErrors.Remove(mod.Id);
+            try
+            {
+                assembly = CompileTestAssembly(mod, cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                lastCompileErrors[mod.Id] = error.Message;
+                GameLogger.Log("MODTEST", $"compile of '{mod.Id}__tests' threw: {error.Message}", LogLevel.Error);
+            }
+            lastCompileErrors.TryGetValue(mod.Id, out var compileErrors);
+            return ModTestRunner.RunSuiteAsync(mod.Id, assembly, run.Ledger, cancellationToken, compileErrors, filter, run);
         }
     }
 }

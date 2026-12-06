@@ -31,6 +31,9 @@ namespace Cthangover.Core.Mods.Testing
         /// <summary>Optional skip reason; when non-empty the test is reported as Skipped without running.</summary>
         public string Skip { get; set; }
 
+        /// <summary>Allows explicit execution in an existing session without resetting its scene or registries.</summary>
+        public bool LiveSafe { get; set; }
+
         /// <summary>Declares a test with the given report name.</summary>
         public ModTestAttribute(string name)
         {

@@ -16,6 +16,8 @@ namespace Cthangover.Core.Mods.Testing
         public int TimeoutSeconds { get; init; }
         /// <summary>Skip reason; non-empty means the test is reported Skipped without running.</summary>
         public string Skip { get; init; }
+        /// <summary>True only for a test whose author opted in to execution in an existing session.</summary>
+        public bool LiveSafe { get; init; }
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ namespace Cthangover.Core.Mods.Testing
                         Method = method,
                         TimeoutSeconds = attr.TimeoutSeconds > 0 ? attr.TimeoutSeconds : 30,
                         Skip = attr.Skip,
+                        LiveSafe = attr.LiveSafe,
                     });
                 }
             }

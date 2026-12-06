@@ -51,13 +51,18 @@ namespace Cthangover.Core.Mods.Testing
         /// Runs one mod's tests in-process. Returns the suite summary; also
         /// records every entry into <paramref name="ledger"/>.
         /// </summary>
-        public static async Task<ModTestSuiteSummary> RunSuiteAsync(
+        public static Task<ModTestSuiteSummary> RunSuiteAsync(
             string modId,
             Assembly testAssembly,
             ModTestLedger ledger,
             CancellationToken cancellationToken,
             string compileErrors = null,
             string testFilter = null)
+            => RunSuiteAsync(modId, testAssembly, ledger, cancellationToken, compileErrors, testFilter, null);
+
+        internal static async Task<ModTestSuiteSummary> RunSuiteAsync(
+            string modId, Assembly testAssembly, ModTestLedger ledger, CancellationToken cancellationToken,
+            string compileErrors, string testFilter, ModTestRun run)
         {
             var summary = new ModTestSuiteSummary { ModId = modId };
             var mod = ModManager.Instance.GetMod(modId);
@@ -79,6 +84,7 @@ namespace Cthangover.Core.Mods.Testing
                         ? "test assembly could not be compiled/loaded"
                         : "test assembly failed to compile:\n" + compileErrors,
                 });
+                ledger.Add(summary.Tests[^1]);
                 ledger.AddSuite(summary);
                 return summary;
             }
@@ -90,6 +96,13 @@ namespace Cthangover.Core.Mods.Testing
                 if (tests.Count == 0) throw new InvalidOperationException("no ModTest methods discovered");
                 tests = tests.Where(test => ModTestFilter.Matches(test.Name, testFilter)).ToList();
                 if (tests.Count == 0) throw new InvalidOperationException("test filter matched no ModTest methods: " + testFilter);
+                if (run?.Mode == "live" && tests.Any(test => !test.LiveSafe))
+                    throw new InvalidOperationException("The selected tests require a dedicated test process. Filter to LiveSafe tests.");
+                if (run != null)
+                {
+                    run.KnownTests += tests.Count;
+                    if (run.Mode == "live") run.PlanComplete = true;
+                }
             }
             catch (Exception ex)
             {
@@ -103,11 +116,13 @@ namespace Cthangover.Core.Mods.Testing
                     Message = ex.Message,
                     StackTrace = ex.StackTrace,
                 });
+                ledger.Add(summary.Tests[^1]);
                 ledger.AddSuite(summary);
                 return summary;
             }
 
             var sandboxDir = GetSandboxDir(modId);
+            if (run?.Mode == "live") sandboxDir = Path.Combine(sandboxDir, run.Id);
             PrepareSandbox(sandboxDir);
 
             var swTotal = System.Diagnostics.Stopwatch.StartNew();
@@ -118,7 +133,7 @@ namespace Cthangover.Core.Mods.Testing
                 cancellationToken.ThrowIfCancellationRequested();
 
                 ModTestProgress.Publish(new ModTestProgress(modId, test.Name, ++caseIndex, tests.Count, swTotal.Elapsed.TotalSeconds));
-                var entry = await RunOneAsync(modId, test, CaseSandbox(sandboxDir, test.Name), cancellationToken);
+                var entry = await RunOneAsync(modId, test, CaseSandbox(sandboxDir, test.Name), run?.Id, cancellationToken);
                 ModTestProgress.Publish(null);
                 summary.Tests.Add(entry);
                 ledger.Add(entry);
@@ -135,7 +150,7 @@ namespace Cthangover.Core.Mods.Testing
                     }
                     break;
                 }
-                var contamination = await RecoveryCycleAsync(modId);
+                var contamination = run?.Mode == "live" ? null : await RecoveryCycleAsync(modId);
                 if (contamination != null)
                 {
                     var err = new ModTestEntry
@@ -166,7 +181,8 @@ namespace Cthangover.Core.Mods.Testing
             return summary;
         }
 
-        private static async Task<ModTestEntry> RunOneAsync(string modId, DiscoveredModTest test, string sandboxDir, CancellationToken cancellationToken)
+        private static async Task<ModTestEntry> RunOneAsync(string modId, DiscoveredModTest test, string sandboxDir,
+            string runId, CancellationToken cancellationToken)
         {
             var entry = new ModTestEntry { ModId = modId, TestName = test.Name };
 
@@ -181,11 +197,13 @@ namespace Cthangover.Core.Mods.Testing
             var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(test.TimeoutSeconds));
             var sandboxRoot = new Node { Name = $"ModTestSandbox_{modId}" };
+            using var diagnostics = DiagnosticScope.Enter(sourceMod: modId, runId: runId, testId: test.Name);
+            var reports = runId == null ? null : ModTestDataStore.Shared.OpenCase(runId, modId, test.Name);
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                var ctx = new ModTestContext(modId, logBuffer, sandboxDir, sandboxRoot, cts.Token);
+                var ctx = new ModTestContext(modId, logBuffer, sandboxDir, sandboxRoot, cts.Token, reports);
                 var result = Invoke(test.Method, ctx);
 
                 if (result is Task task)
@@ -237,6 +255,7 @@ namespace Cthangover.Core.Mods.Testing
             finally
             {
                 cts.Dispose();
+                reports?.Complete();
                 entry.DurationMs = sw.Elapsed.TotalMilliseconds;
                 lock (logBuffer)
                     entry.Log = new List<string>(logBuffer);
@@ -389,7 +408,6 @@ namespace Cthangover.Core.Mods.Testing
             {
                 GameLogger.Log("MODTEST", $"sandbox cleanup failed: {ex.Message}", LogLevel.Warning);
             }
-            Directory.CreateDirectory(sandboxDir);
         }
 
         private static void CollectArtifacts(ModTestEntry entry, string sandboxDir)

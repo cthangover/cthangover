@@ -7,6 +7,7 @@ namespace Cthangover.Core.Mods.HotReload
     using System.Threading;
     using System.Threading.Tasks;
     using Cthangover.Core.Games;
+    using Cthangover.Core.Mods.Testing;
     using Cthangover.Core.Utils;
     using Godot;
 
@@ -90,9 +91,14 @@ namespace Cthangover.Core.Mods.HotReload
             var context = new ModDevelopmentContext(tree, request);
             var command = context.Require("command");
             var owner = request["provider"]?.GetValue<string>() ?? "";
-            if ((owner != "" || command != "status")
+            var observes = owner.Length == 0 && command is
+                "status" or "commands" or "errors.pull" or "log.query" or "log.summary" or "log.mark" or
+                "tests.list" or "tests.status" or "tests.results" or "tests.attachment";
+            if ((owner != "" || command != "status") && !(ModTestRuns.IsRunning && observes)
                 && (ModHotReloadService.IsReloadRunning || GameSession.IsSwitching || ModManager.Instance.IsReloading))
                 return Failure("A game transition is already in progress.");
+            if (ModTestRuns.IsRunning && !observes)
+                return Failure("A test run is already in progress.");
 
             if (!Strategies.TryGetValue(owner, out var entries))
                 return Failure("No command provider: " + owner);
@@ -100,6 +106,8 @@ namespace Cthangover.Core.Mods.HotReload
             if (matches.Length != 1)
                 return Failure(matches.Length == 0 ? "Unknown command: " + command : "Ambiguous command: " + command);
 
+            using var diagnostics = DiagnosticScope.Enter(sourceMod: owner.Length == 0 ? null : owner,
+                operationId: request["operation_id"] is JsonValue operation && operation.TryGetValue<string>(out var id) ? id : null);
             var result = await matches[0].ExecuteAsync(context, command, token);
             if (context.Changed)
                 revision++;

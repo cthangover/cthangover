@@ -1,0 +1,21 @@
+# In-process test runs
+
+Use the development endpoint to inspect runs without opening a report file. The flags and commands below use the same local authorization as other DebugHost commands. `--no-development-control` blocks them.
+
+| Command | Parameters and result |
+| --- | --- |
+| `tests.list` | With no suite, lists enabled suite IDs. With `suite` and optional case glob `filter`, discovers cases and their `live_safe` declaration. `view="runs"` lists retained run summaries. Use `offset` and `limit` (1–50). |
+| `tests.run` | `suite`, optional case glob `filter`, required UUID `operation_id`. Returns `run_id` and starts execution. Existing sessions admit only tests marked `[ModTest(..., LiveSafe = true)]`. They run without the launcher test mode’s global scene and registry reset. |
+| `tests.status` | Optional `run_id`, latest by default. Returns state, outcome counts, running case and known remaining count. The remaining count can be null during startup suite discovery. |
+| `tests.results` | `run_id`, `view="outcomes"` by default, optionally `failed_only`, `test`, `offset`, `limit`. `view="toc"` reads only summaries and attachment IDs. Use `after`, `through`, `test`, `step`, `name`, `kind`, `violations_only` to narrow the page. Continue with `next` and the returned `through_id`. |
+| `tests.results` | `view="entry"` with `id`, optional row `offset`, `limit` and `columns` for selected content. `view="aggregate"` with `id`, `column`, optional row bounds computes min, average, p95 and max in the game. |
+| `tests.attachment` | `run_id`, entry `id`, `sha256`, byte `offset`, `length` up to 32 KiB. Returns a Base64 chunk and the next byte offset. |
+| `tests.results.ack` | `run_id`. Releases the consumed result and its attachments. Call only after retrieving what you need. |
+
+```json
+{"command":"tests.results","run_id":"<run>","view":"toc","kind":"metric","violations_only":true,"limit":10}
+```
+
+A test case can publish [typed evidence](debug-host-test-data.md) independently of the [journal](debug-host-log.md). Use the same run, case and step identifiers to find diagnostics. The runner retains up to four outcome ledgers. Test report payloads have separate quotas and may be evicted sooner.
+
+Live execution relies on author opt-in. Use a dedicated test launch for tests that replace the scene, change settings globally, create a save or use suite-wide reset. The launcher continues to support such tests.
