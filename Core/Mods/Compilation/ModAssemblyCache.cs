@@ -187,7 +187,12 @@ namespace Cthangover.Core.Mods.Compilation
         /// <summary>Checks policy under the caller's existing lease, so compilation can retain it through publication.</summary>
         internal static bool IsUsableHit(AssemblyCacheEntry entry, string cachedPath)
         {
-            if (!entry.HasArtifacts) { entry.RemoveIncomplete(); return false; }
+            if (!entry.HasArtifacts)
+            {
+                entry.RemoveIncomplete();
+                if (ModConfig.Instance.UseAssemblyCache) PackagedModAssemblies.TrySeed(entry, cachedPath);
+                if (!entry.HasArtifacts) return false;
+            }
             if (!ModConfig.Instance.UseAssemblyCache && !ModAssemblyLoader.IsArtifactLoaded(cachedPath)) return false;
             entry.Touch();
             return true;

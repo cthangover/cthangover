@@ -173,6 +173,9 @@ namespace Cthangover.Core.Bootstrap
                     () => ModManager.Instance.DiscoverAndCompile(cancellationToken),
                     cancellationToken);
 
+                if (Mods.Compilation.PackagedModAssemblies.FinishBuildProbe(context.GetTree()))
+                    return;
+
                 Phase = BootPhase.FinalizingMods;
                 BootProgress.EnterPhase(BootPhase.FinalizingMods);
                 ModRegistry.Instance.FinalizeGodotInit();
