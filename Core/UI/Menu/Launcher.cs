@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Cthangover.Core.Bootstrap;
+using Cthangover.Core.Games;
 using Cthangover.Core.Localization;
 using Cthangover.Core.Mods;
 using Cthangover.Core.Mods.Testing;
@@ -293,6 +294,18 @@ namespace Cthangover.Core.UI.Menu
             {
                 GameLogger.Log("MODTEST", $"Mod test run failed: {ex.Message}", LogLevel.Error);
                 success = false;
+            }
+            var reportWait = GameLaunchArgs.Startup.Get<TestReportWaitParameter>().Value;
+            if (ModTestEngine.ReportsInMemory && reportWait > 0 && ModTestRuns.Latest is { } run
+                && !GameLaunchArgs.Startup.Contains<NoDevelopmentControlParameter>())
+            {
+                var timeout = System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(reportWait));
+                GameLogger.Log("MODTEST", $"Run {run.Id} is ready for its report consumer");
+                if (await System.Threading.Tasks.Task.WhenAny(run.Acknowledged, timeout) == run.Acknowledged)
+                {
+                    // Give the consumer time to receive an ordinary app.quit acknowledgement.
+                    await System.Threading.Tasks.Task.WhenAny(timeout, System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(5)));
+                }
             }
             GameLogger.Log("MODTEST", $"Mod test run finished, success={success}, quitting");
             Cthangover.Core.Bootstrap.ApplicationExit.Quit(tree, success ? 0 : 1);
