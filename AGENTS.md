@@ -38,6 +38,12 @@ Wait for `status` on the Godot PID, verify world readiness and frame progress, a
 Use an operation UUID for mutations and recover their status after a lost reply. A scheduling receipt covers admission only.
 The guide includes the battle experiment and the separate window/render check. Measure cold startup in separate processes.
 
+Keep one warm and one cold disposable profile per measurement session. Clear the cold profile after its run.
+Keep raw screenshots, timing traces, logs, profiling copies and build outputs in the pass's temporary directory.
+At the end of the pass, remove its temporary outputs and record how much was written, kept and removed.
+Retain the report, reviewed JPEG sheets, patches and compact result tables. Inventory older runs before
+requesting their removal.
+
 File watchers offer a manual reload button and never reload on a file event. If a running review repeatedly
 re-enters a location, compare `MODS_RELOAD` events and scene/terrain identities as well as `errors.pull`.
 A texture edit can cause an unwanted normal reload without an error. Use `--pid <PID> raw -` for JSON on stdin;
