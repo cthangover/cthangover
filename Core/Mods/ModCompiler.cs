@@ -200,7 +200,8 @@ namespace Cthangover.Core.Mods
                     {
                         var diagnostic = $"Mod '{modInfo.Id}': dependency '{failedDependency}' did not compile";
                         GameLogger.CompilationErrors.Add(diagnostic);
-                        ModErrorFeed.RecordCompilation(modInfo.Id, diagnostic);
+                        ModErrorFeed.RecordCompilation(modInfo.Id, diagnostic, "mod_compile.dependency_failed",
+                            missing: failedDependency);
                         ModAssemblyCache.RecordDecision(modInfo.Id, "skipped", null, "dependency_failed");
                         GameLogger.Log("MODS_COMPILE",
                              $"ModCompiler.CompileAll: skipped '{modInfo.Id}': dependency '{failedDependency}' did not compile",
@@ -224,7 +225,7 @@ namespace Cthangover.Core.Mods
                 {
                     var diagnostic = $"Mod '{modInfo.Id}': {ex.Message}";
                     GameLogger.CompilationErrors.Add(diagnostic);
-                    ModErrorFeed.RecordCompilation(modInfo.Id, diagnostic);
+                    ModErrorFeed.RecordCompilation(modInfo.Id, diagnostic, "mod_compile.preparation_failed");
                     ModAssemblyCache.RecordDecision(modInfo.Id, "prepare_failed", null, "preparation_error");
                     GameLogger.Log("MODS_COMPILE",
                          $"ModCompiler.CompileAll: Failed to compile mod '{modInfo.Id}': {ex.Message}\n{ex.StackTrace}", LogLevel.Error);

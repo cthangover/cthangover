@@ -143,13 +143,25 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 if (record.Context != null)
                     found |= AddReferences(references, record.Context.Assemblies);
                 if (ids.Remove(record.ModId) && !found)
+                {
+                    LogMissingReference(record.ModId, "debug_script.reference_assembly_missing",
+                        "The loaded mod has no file-backed assemblies: " + record.ModId);
                     throw new ArgumentException("The loaded mod has no file-backed assemblies: " + record.ModId);
+                }
             }
 
             if (ids.Count != 0)
+            {
+                foreach (var id in ids)
+                    LogMissingReference(id, "debug_script.reference_mod_unloaded", "Mods must already be loaded: " + id);
                 throw new ArgumentException("Mods must already be loaded: " + string.Join(", ", ids));
+            }
             return references;
         }
+
+        private static void LogMissingReference(string mod, string code, string message) =>
+            GameLogger.LogStructured("DEBUG_SCRIPT", message, LogLevel.Error,
+                new Dictionary<string, object> { ["code"] = code, ["missing"] = mod, ["stage"] = "references" }, mod);
 
         private static bool AddReferences(Dictionary<string, Assembly> references, IEnumerable<Assembly> assemblies)
         {
@@ -217,6 +229,9 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             catch (Exception error)
             {
                 var message = error.GetBaseException().Message;
+                GameLogger.LogStructured("DEBUG_SCRIPT", message, LogLevel.Error,
+                    new Dictionary<string, object> { ["code"] = "debug_script.execution_failed", ["stage"] = stage },
+                    exception: error.GetBaseException());
                 return (Reply(stage, message.Length <= 2000 ? message : message[..2000]), reference);
             }
             finally

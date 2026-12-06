@@ -12,6 +12,8 @@ namespace Cthangover.Core.Utils
         private readonly LogLevel? minimum;
         private readonly string category;
         private readonly string mod;
+        private readonly string code;
+        private readonly string missing;
         private readonly string contains;
         private readonly string operation;
         private readonly string run;
@@ -29,6 +31,8 @@ namespace Cthangover.Core.Utils
             minimum = ParseLevel(request, "min_level");
             category = String(request, "category");
             mod = String(request, "mod");
+            code = String(request, "code");
+            missing = String(request, "missing", 512);
             contains = String(request, "contains", 512);
             operation = String(request, "operation_id_filter");
             run = String(request, "run_id");
@@ -60,6 +64,8 @@ namespace Cthangover.Core.Utils
             && (!minimum.HasValue || minimum <= record.Level)
             && Equal(category, record.Category, StringComparison.OrdinalIgnoreCase)
             && Equal(mod, record.SourceMod, StringComparison.OrdinalIgnoreCase)
+            && MatchesField(record, "code", code)
+            && MatchesField(record, "missing", missing)
             && Equal(operation, record.OperationId, StringComparison.OrdinalIgnoreCase)
             && Equal(run, record.RunId, StringComparison.Ordinal)
             && Equal(test, record.TestId, StringComparison.Ordinal)
@@ -104,6 +110,10 @@ namespace Cthangover.Core.Utils
 
         private static bool Equal(string wanted, string actual, StringComparison comparison)
             => wanted == null || string.Equals(wanted, actual, comparison);
+
+        private static bool MatchesField(DiagnosticLogRecord record, string name, string wanted)
+            => wanted == null || (record.Fields != null && record.Fields.TryGetValue(name, out var value)
+                && value is string actual && string.Equals(wanted, actual, StringComparison.OrdinalIgnoreCase));
 
         private static LogLevel? ParseLevel(JsonObject request, string field)
         {

@@ -105,12 +105,13 @@ namespace Cthangover.Core.Mods.Host
         /// error summary and its per-source diagnostics have different log levels.
         /// </summary>
         internal static void RecordCompilation(string mod, string message, string code = null, string file = null,
-            int? line = null, int? column = null)
+            int? line = null, int? column = null, string missing = null)
         {
             Add("MODS_COMPILE", message, LogLevel.Error, mod, code, file, line, column);
             GameLogger.RecordDiagnostic("MODS_COMPILE", message, LogLevel.Error, new Dictionary<string, object>
             {
                 ["code"] = code,
+                ["missing"] = missing,
                 ["file"] = file,
                 ["line"] = line,
                 ["column"] = column

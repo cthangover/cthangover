@@ -6,6 +6,7 @@ namespace Cthangover.Core.Mods.HotReload.Impls
     using System.Threading;
     using System.Threading.Tasks;
     using Cthangover.Core.Scenes;
+    using Cthangover.Core.Utils;
 
     /// <summary>Requests a normal logical scene transition from the live process.</summary>
     public sealed class ModDevelopmentSceneCommand : IModDevelopmentCommand
@@ -22,7 +23,12 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             var scene = context.Require("scene");
             var scenes = context.Tree.Root.GetNode<SceneManager>("SceneManager");
             if (!scenes.HasScene(scene))
-                throw new ArgumentException("Unknown logical scene: " + scene);
+            {
+                var message = "Unknown logical scene: " + scene;
+                GameLogger.LogStructured("SCENE", message, LogLevel.Error,
+                    new Dictionary<string, object> { ["code"] = "scene.not_registered", ["missing"] = scene });
+                throw new ArgumentException(message);
+            }
             scenes.SwitchScene(scene);
             context.MarkChanged();
             return Task.FromResult<JsonNode>(new JsonObject { ["requested"] = scene, ["scene"] = scenes.CurrentSceneName });

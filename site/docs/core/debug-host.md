@@ -115,6 +115,8 @@ Check `mapping_complete`, `unmapped`, and `preview_succeeded`. A completed reque
 
 Use the [in-process journal](debug-host-log.md) for a summary or selected records. [Test runs](debug-host-tests.md) provide progress, outcome pages and a separate [typed evidence channel](debug-host-test-data.md) for metrics and attachments.
 
+For a failed scene transition, script reference or cache lookup, use the [structured startup diagnostics](debug-host-log.md#diagnose-a-failed-scene-or-script). Filter by `code`, `mod` and the missing identifier.
+
 ## Close the application
 
 `app.quit` requests the same application shutdown as closing the game window. Send a new `operation_id` UUID. The local development pipe and the `debug_client` MCP `run` tool send the reply before starting shutdown. A successful acknowledgement has `result.accepted=true` and `result.code="shutdown_accepted"`. The endpoint then goes away and the process normally exits with code 0. Check the process separately for completion, cleanup failures or a timeout. The command never terminates the process forcibly.

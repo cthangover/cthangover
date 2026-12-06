@@ -127,6 +127,8 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 Перед действием поставьте `log.mark` с именем отметки. После действия прочтите `log.summary`, затем уточните фильтры для `log.query`. Курсор `next` учитывает просмотренные несовпадения, а `through` фиксирует границу страницы. Подробности и ограничения приведены в [контракте журнала](debug-host-log.md).
 
+При отказе перехода, обращения скрипта к моду или поиска категории кэша используйте структурные фильтры `code`, `mod` и `missing`. [Коды и примеры запросов](debug-host-log.md#diagnose-a-failed-scene-or-script).
+
 Для тестов используйте `tests.list`, `tests.run` для случаев с явным `LiveSafe=true`, `tests.status` и `tests.results`. Читайте оглавление, затем нужные метрики и срезы. Вложения выдаёт `tests.attachment`, получение подтверждает `tests.results.ack`. Выделенный запуск с `--test-results-in-memory --test-report-wait=60` позволяет забрать результат и закрыть игру через `app.quit`. JSON и JSONL можно запросить параметром `--test-report-export`. См. [команды тестов](debug-host-tests.md) и [API данных](debug-host-test-data.md).
 
 ## Перезагрузка с уничтожением несохранённых данных

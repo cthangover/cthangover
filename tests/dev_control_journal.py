@@ -28,7 +28,10 @@ public sealed class JournalProbe : IDebugRuntimeScript
             testId: "case-fixture", stepId: "step-fixture");
         GameLogger.Log("JOURNAL_TEST", "leading context");
         await Task.Yield();
-        var fields = new Dictionary<string, object> { ["unit"] = "ms", ["value"] = 42 };
+        var fields = new Dictionary<string, object>
+        {
+            ["unit"] = "ms", ["value"] = 42, ["code"] = "fixture.slow", ["missing"] = "fixture_item"
+        };
         GameLogger.LogStructured("JOURNAL_TEST", "warning sample", LogLevel.Warning, fields);
         GameLogger.LogStructured("JOURNAL_TEST", "warning sample", LogLevel.Warning, fields);
         try { ThrowProbe(); }
@@ -46,9 +49,9 @@ public sealed class JournalProbe : IDebugRuntimeScript
 """
 
 
-def command(pid, name, **values):
+def command(pid, command_name, **values):
     time.sleep(.2)
-    reply = request(pid, {"command": name, **values})
+    reply = request(pid, {"command": command_name, **values})
     assert reply["ok"], reply
     return reply
 
@@ -72,7 +75,7 @@ def prove(pid):
     page = command(pid, "log.query", **selector, regex="warning [a-z]+", max=1, context=1)["result"]
     row = page["entries"][0]
     assert page["has_more"] and page["next"] > mark["next"], page
-    assert row["fields"] == {"unit": "ms", "value": 42}, row
+    assert row["fields"] == {"unit": "ms", "value": 42, "code": "fixture.slow", "missing": "fixture_item"}, row
     assert row["run_id"] == "run-fixture" and row["step_id"] == "step-fixture", row
     assert row["operation_id"] == operation and row["mod"] == "journal_fixture" and not row["late"], row
     assert len({item["seq"] for item in page["context"]}) == len(page["context"]), page
@@ -86,7 +89,27 @@ def prove(pid):
     assert len(collapsed["entries"]) == 1 and collapsed["entries"][0]["count"] == 2, collapsed
     counts = command(pid, "log.query", **selector, counts_only=True)["result"]
     assert counts["matched"] == 5 and counts["categories"]["JOURNAL_TEST"] == 5, counts
+    matched = command(pid, "log.query", **selector, code="FIXTURE.SLOW", missing="fixture_item")["result"]
+    assert len(matched["entries"]) == 2, matched
+    no_match = command(pid, "log.query", **selector, code="fixture.slow", missing="other")["result"]
+    assert not no_match["entries"], no_match
     assert command(pid, "status")["revision"] == before, "Journal reads changed the host revision"
+
+    for rejected, parameters, code, missing in (
+        ("script.run", {"source": SOURCE, "mods": ["journal_missing_fixture"]},
+         "debug_script.reference_mod_unloaded", "journal_missing_fixture"),
+        ("scene.switch", {"scene": "journal_missing_scene"}, "scene.not_registered", "journal_missing_scene"),
+    ):
+        operation = str(uuid4())
+        response = request(pid, {"command": rejected, "operation_id": operation, **parameters})
+        assert not response["ok"], response
+        outcome = command(pid, "log.query", mark=mark_name, code=code, missing=missing,
+                          operation_id_filter=operation)["result"]
+        assert len(outcome["entries"]) == 1, outcome
+        row = outcome["entries"][0]
+        assert row["fields"]["missing"] == missing, row
+        if rejected == "script.run":
+            assert row["mod"] == missing and row["fields"]["stage"] == "references", row
     return {"mark": mark, "levels": counts["levels"], "summary": summary, "page": page, "next_page": more}
 
 
