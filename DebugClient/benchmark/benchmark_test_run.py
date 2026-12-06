@@ -115,21 +115,23 @@ def arguments():
     parser.add_argument("--toc", action="store_true", help="Include attachment metadata, without blobs.")
     parser.add_argument("--sheet", type=Path, help="Build one JPEG from selected report attachments.")
     parser.add_argument("--shot", action="append", default=[], help="Exact name of an image attachment for --sheet.")
+    parser.add_argument("--resume-blocked", action="store_true",
+                        help="After isolation is lost, retry only blocked cases in a fresh owned test process.")
     args = parser.parse_args()
     if args.cold and args.populate_cache:
         parser.error("--populate-cache requires a shared seed")
     if args.sheet and not 1 <= len(args.shot) <= 12 or args.shot and not args.sheet:
         parser.error("--sheet requires 1–12 --shot selections")
+    if args.sheet and args.resume_blocked:
+        parser.error("Choose a single run when collecting selected images")
     return args
 
 
-def main():
-    args = arguments()
+def run_once(args, selection, run_timeout):
     game = [
         f"--game={args.game}", "--new", f"--itest={args.fixture}", "--run-tests",
         f"--mod={args.suite}", "--no-hot-reload",
     ]
-    selection = args.filter_file.read_text(encoding="utf-8-sig").strip() if args.filter_file else args.filter
     if selection:
         game.append(f"--test-filter={selection}")
     if args.export_report:
@@ -154,7 +156,7 @@ def main():
         )
         report = None
         try:
-            status = wait_for_report(client, process, args.run_timeout)
+            status = wait_for_report(client, process, run_timeout)
             run_id = status["run_id"]
             outcomes = list(report_pages(client, process.pid, run_id, "outcomes", "outcomes", "offset"))
             report = {"status": status, "outcomes": outcomes}
@@ -185,8 +187,46 @@ def main():
                         summary["process_exit"] = process.returncode
                         if args.populate_cache and process.returncode == 0:
                             summary["seed_published_bytes"] = profile.populate_seed()
-                    print(json.dumps({**summary, **report}, ensure_ascii=True), flush=True)
-        return 0 if status["success"] and code == 0 else 1
+                    report = {**summary, **report}
+        return report, code
+
+
+def blocked_cases(outcomes):
+    return [case["test"] for case in outcomes
+            if case["status"] == "error" and (case.get("message") or "").startswith("not run: environment invalid")]
+
+
+def merge_continuation(report, continuation):
+    blocked = set(blocked_cases(report["outcomes"]))
+    recovered = {case["test"]: case for case in continuation["outcomes"] if case["test"] in blocked}
+    report["outcomes"] = [recovered.get(case["test"], case) for case in report["outcomes"]]
+    status = report["status"]
+    status["passed"] = sum(case["status"] == "passed" for case in report["outcomes"])
+    status["skipped"] = sum(case["status"] == "skipped" for case in report["outcomes"])
+    status["failed"] = len(report["outcomes"]) - status["passed"] - status["skipped"]
+    status["success"] = status["failed"] == 0
+    report.setdefault("continuations", []).append(continuation)
+
+
+def main():
+    args = arguments()
+    selection = args.filter_file.read_text(encoding="utf-8-sig").strip() if args.filter_file else args.filter
+    deadline = time.monotonic() + args.run_timeout
+    report, code = run_once(args, selection, args.run_timeout)
+    if args.resume_blocked:
+        blocked = blocked_cases(report["outcomes"])
+        while blocked:
+            remaining = int(deadline - time.monotonic())
+            if remaining <= 5:
+                break
+            continuation, code = run_once(args, ",".join(blocked), remaining)
+            merge_continuation(report, continuation)
+            after = blocked_cases(report["outcomes"])
+            if len(after) >= len(blocked):
+                break
+            blocked = after
+    print(json.dumps(report, ensure_ascii=True), flush=True)
+    return 0 if report["status"]["success"] and code == 0 else 1
 
 
 if __name__ == "__main__":

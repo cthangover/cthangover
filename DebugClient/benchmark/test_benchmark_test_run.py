@@ -65,6 +65,20 @@ class BenchmarkReportTests(unittest.TestCase):
             with self.assertRaisesRegex(TimeoutError, "lake/optics"):
                 wrapper.wait_for_report(Path("fake.py"), process, 1)
 
+    def test_isolated_continuation_keeps_original_timeout_and_replaces_only_blocked_cases(self):
+        timeout = {"test": "case/timeout", "status": "timeout"}
+        blocked = {"test": "case/next", "status": "error",
+                   "message": "not run: environment invalid after timeout or cancellation of case/timeout"}
+        recovered = {"test": "case/next", "status": "passed"}
+        report = {"status": {"success": False}, "outcomes": [timeout, blocked]}
+        continuation = {"outcomes": [recovered]}
+        self.assertEqual(wrapper.blocked_cases(report["outcomes"]), ["case/next"])
+        wrapper.merge_continuation(report, continuation)
+        self.assertEqual(report["outcomes"], [timeout, recovered])
+        self.assertEqual((report["status"]["passed"], report["status"]["failed"]), (1, 1))
+        self.assertEqual(report["continuations"], [continuation])
+        self.assertFalse(report["status"]["success"])
+
 
 if __name__ == "__main__":
     unittest.main()
