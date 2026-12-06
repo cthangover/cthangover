@@ -91,24 +91,96 @@ def open_pipe(name, timeout):
             time.sleep(min(0.05, remaining))
 
 
-def request(pid, payload, discovery=None, *, connect_timeout=2.0):
-    name = pipe_name(pid, discovery)
+def _encode_request(payload):
     message = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8") + b"\n"
     if len(message) > 64 * 1024:
         raise ValueError("Command exceeds 64 KiB.")
-    with open_pipe(name, connect_timeout) as pipe:
-        if os.name == "nt":
-            if pipe.write(message) != len(message):
-                raise OSError("The command was only partially written.")
-            with io.BufferedReader(pipe) as response:
-                line = response.readline(LIMIT)
-        else:
-            pipe.sendall(message)
-            with pipe.makefile("rb") as response:
-                line = response.readline(LIMIT)
+    return message
+
+
+def _reader(pipe):
+    return io.BufferedReader(pipe) if os.name == "nt" else pipe.makefile("rb")
+
+
+def _exchange(pipe, reader, message):
+    if os.name == "nt":
+        if pipe.write(message) != len(message):
+            raise OSError("The command was only partially written.")
+    else:
+        pipe.sendall(message)
+    line = reader.readline(LIMIT)
     if not line.endswith(b"\n"):
         raise ValueError("Incomplete or oversized response.")
     return json.loads(line)
+
+
+class PipeSession:
+    """Read report requests in sequence over one scoped same-user pipe."""
+
+    def __init__(self, pid, discovery=None, *, connect_timeout=2.0, timings=False):
+        self.name = pipe_name(pid, discovery)
+        self.timeout = connect_timeout
+        self.timings = timings
+        self.pipe = None
+        self.reader = None
+        self.connected_at = 0.0
+        self.connect_ms = 0.0
+        self.opens = 0
+        self.supports_large_chunks = False
+
+    def _connect(self):
+        started = time.perf_counter()
+        self.pipe = open_pipe(self.name, self.timeout)
+        self.reader = _reader(self.pipe)
+        self.connect_ms += (time.perf_counter() - started) * 1000
+        self.opens += 1
+        self.connected_at = time.monotonic()
+
+    def request(self, payload):
+        message = _encode_request({**payload, "keep_connection": True, **({"io_timing": True} if self.timings else {})})
+        if self.pipe is not None and time.monotonic() - self.connected_at >= 4:
+            self.close()
+        if self.pipe is None:
+            self._connect()
+        try:
+            response = _exchange(self.pipe, self.reader, message)
+        except (OSError, ValueError):
+            self.close()
+            raise
+        if response.get("connection_open"):
+            self.supports_large_chunks = True
+        else:
+            self.close()
+        return response
+
+    def read_report(self, _pid, payload):
+        """Read a protocol result using the callback signature of the report consumers."""
+        reply = self.request(payload)
+        if not reply["ok"]:
+            raise RuntimeError(reply.get("error") or reply.get("result") or "DebugHost rejected the request")
+        return reply["result"]
+
+    def close(self):
+        if self.reader is not None:
+            self.reader.close()
+            self.reader = None
+        if self.pipe is not None:
+            self.pipe.close()
+            self.pipe = None
+
+    def __enter__(self):
+        self._connect()
+        return self
+
+    def __exit__(self, *_error):
+        self.close()
+
+
+def request(pid, payload, discovery=None, *, connect_timeout=2.0):
+    name = pipe_name(pid, discovery)
+    message = _encode_request(payload)
+    with open_pipe(name, connect_timeout) as pipe, _reader(pipe) as reader:
+        return _exchange(pipe, reader, message)
 
 
 def build_parser(strategies=BUILTIN_STRATEGIES):

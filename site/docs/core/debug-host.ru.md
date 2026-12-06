@@ -129,7 +129,7 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 При отказе перехода, обращения скрипта к моду или поиска категории кэша используйте структурные фильтры `code`, `mod` и `missing`. [Коды и примеры запросов](debug-host-log.md#diagnose-a-failed-scene-or-script).
 
-Для тестов используйте `tests.list`, `tests.run` для случаев с явным `LiveSafe=true`, `tests.status` и `tests.results`. Читайте оглавление, затем нужные метрики и срезы. Вложения выдаёт `tests.attachment`, получение подтверждает `tests.results.ack`. Выделенный запуск с `--test-results-in-memory --test-report-wait=60` позволяет забрать результат и закрыть игру через `app.quit`. JSON и JSONL можно запросить параметром `--test-report-export`. См. [команды тестов](debug-host-tests.md) и [API данных](debug-host-test-data.md).
+Для тестов используйте `tests.list`, `tests.run` для случаев с явным `LiveSafe=true`, `tests.status` и `tests.results`. Читайте оглавление, затем нужные метрики и срезы. Вложения выдаёт `tests.attachment`, получение подтверждает `tests.results.ack`. Локальный клиент может прочесть серию запросов по одному каналу с `keep_connection:true` и запросить до 512 КиБ за ответ (по умолчанию 32 КиБ). Выделенный запуск с `--test-results-in-memory --test-report-wait=60` позволяет забрать результат и закрыть игру через `app.quit`. JSON и JSONL можно запросить параметром `--test-report-export`. См. [команды тестов](debug-host-tests.md) и [API данных](debug-host-test-data.md).
 
 ## Перезагрузка с уничтожением несохранённых данных
 

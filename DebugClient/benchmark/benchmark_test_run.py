@@ -15,6 +15,8 @@ import uuid
 from benchmark_build import checked_main
 from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS, TEST_REPORT_MODES
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 
 def request(client, pid, command, **arguments):
     payload = {"command": command, **arguments}
@@ -54,10 +56,12 @@ def wait_for_report(client, process, seconds):
     raise TimeoutError(f"No completed in-memory test report within the host block. Last progress: {last_progress}")
 
 
-def report_pages(client, pid, run_id, view, rows, cursor_key):
+def report_pages(client, pid, run_id, view, rows, cursor_key, *, channel=None):
     cursor = 0
     while cursor is not None:
-        page = request(client, pid, "tests.results", run_id=run_id, view=view, limit=30, **{cursor_key: cursor})
+        fields = {"run_id": run_id, "view": view, "limit": 30, cursor_key: cursor}
+        page = (channel.read_report(pid, {"command": "tests.results", **fields})
+                if channel is not None else request(client, pid, "tests.results", **fields))
         yield from page[rows]
         next_cursor = page.get("next")
         if next_cursor is not None and next_cursor <= cursor:
@@ -159,15 +163,24 @@ def run_once(args, selection, run_timeout):
         try:
             status = wait_for_report(client, process, run_timeout)
             run_id = status["run_id"]
-            outcomes = list(report_pages(client, process.pid, run_id, "outcomes", "outcomes", "offset"))
-            report = {"status": status, "outcomes": outcomes}
-            if args.toc:
-                report["toc"] = list(report_pages(client, process.pid, run_id, "toc", "entries", "after"))
+            from dev_control import PipeSession
+
+            with PipeSession(process.pid) as channel:
+                outcomes = list(report_pages(client, process.pid, run_id, "outcomes", "outcomes", "offset",
+                                             channel=channel))
+                report = {"status": status, "outcomes": outcomes}
+                if args.toc:
+                    report["toc"] = list(report_pages(client, process.pid, run_id, "toc", "entries", "after",
+                                                       channel=channel))
+                if args.sheet:
+                    from report_sheet import image_attachments
+
+                    chunk_size = 512 * 1024 if channel.supports_large_chunks else 32 * 1024
+                    pictures = list(image_attachments(channel.read_report, process.pid, run_id, set(args.shot),
+                                                      chunk_size=chunk_size))
             if args.sheet:
-                from report_sheet import image_attachments, write_sheet
-                pictures = list(image_attachments(lambda pid, fields: request(
-                    client, pid, fields["command"], **{key: value for key, value in fields.items() if key != "command"}),
-                    process.pid, run_id, set(args.shot)))
+                from report_sheet import write_sheet
+
                 if {name for name, _ in pictures} != set(args.shot):
                     raise ValueError("The report does not contain every selected image")
                 write_sheet(pictures, args.sheet)

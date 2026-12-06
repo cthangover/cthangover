@@ -24,25 +24,30 @@ def debug(pid, request):
 
 
 def route_report(pid, run_id, pictures=None):
-    headers = debug(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'toc', 'kind': 'json', 'limit': 50})
-    records = None
-    stations = []
-    for entry in headers['entries']:
-        if entry['kind'] != 'json' or entry['name'] not in ('route', 'station'):
-            continue
-        selection = debug(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'entry', 'id': entry['id']})
-        if selection['truncated'] or selection['data'] is None:
-            raise RuntimeError(f"Route report entry {entry['name']} exceeds the response limit")
-        if entry['name'] == 'station':
-            stations.append(selection['data'])
-        else:
-            records = selection['data']
-    if records is None:
-        raise RuntimeError('No route summary in the in-memory report')
-    records['stations'] = stations
-    if pictures is not None:
-        from benchmark.report_sheet import image_attachments
-        pictures.extend(image_attachments(debug, pid, run_id))
+    from dev_control import PipeSession
+
+    with PipeSession(pid) as channel:
+        read = channel.read_report
+        headers = read(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'toc', 'kind': 'json', 'limit': 50})
+        records = None
+        stations = []
+        for entry in headers['entries']:
+            if entry['kind'] != 'json' or entry['name'] not in ('route', 'station'):
+                continue
+            selection = read(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'entry', 'id': entry['id']})
+            if selection['truncated'] or selection['data'] is None:
+                raise RuntimeError(f"Route report entry {entry['name']} exceeds the response limit")
+            if entry['name'] == 'station':
+                stations.append(selection['data'])
+            else:
+                records = selection['data']
+        if records is None:
+            raise RuntimeError('No route summary in the in-memory report')
+        records['stations'] = stations
+        if pictures is not None:
+            from benchmark.report_sheet import image_attachments
+            chunk_size = 512 * 1024 if channel.supports_large_chunks else 32 * 1024
+            pictures.extend(image_attachments(read, pid, run_id, chunk_size=chunk_size))
     debug(pid, {'command': 'tests.results.ack', 'run_id': run_id})
     return records
 

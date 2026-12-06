@@ -9,12 +9,37 @@ Use the development endpoint to inspect runs without opening a report file. The 
 | `tests.status` | Optional `run_id`, latest by default. Returns state, outcome counts, running case and known remaining count. The remaining count can be null during startup suite discovery. |
 | `tests.results` | `run_id`, `view="outcomes"` by default, optionally `failed_only`, `test`, `offset`, `limit`. `view="toc"` reads only summaries and attachment IDs. Use `after`, `through`, `test`, `step`, `name`, `kind`, `violations_only` to narrow the page. Continue with `next` and the returned `through_id`. |
 | `tests.results` | `view="entry"` with `id`, optional row `offset`, `limit` and `columns` for selected content. `view="aggregate"` with `id`, `column`, optional row bounds computes min, average, p95 and max in the game. |
-| `tests.attachment` | `run_id`, entry `id`, `sha256`, byte `offset`, `length` up to 32 KiB. Returns a Base64 chunk and the next byte offset. |
+| `tests.attachment` | `run_id`, entry `id`, `sha256`, byte `offset`, `length` up to 512 KiB (default 32 KiB). Returns a Base64 chunk and the next byte offset. |
 | `tests.results.ack` | `run_id`. Releases the consumed result and its attachments. Call only after retrieving what you need. |
 
 ```json
 {"command":"tests.results","run_id":"<run>","view":"toc","kind":"metric","violations_only":true,"limit":10}
 ```
+
+### Read over a reusable local connection
+
+Use `keep_connection:true` on sequential `tests.results` and `tests.attachment` requests
+over a single same-user local pipe. Wait for each newline-terminated response before
+sending the next request. The server confirms that the connection stays open with
+`connection_open:true`. A request without this confirmation uses the one-request
+protocol. The server allows at most 128 requests and five seconds after the first
+reply on an open report connection. Close the connection when selection is complete.
+Send acknowledgement and other mutations on a separate ordinary request.
+
+For a JPEG review frame, request up to 512 KiB, then continue with the returned offset
+if more data remains. The lifetime, hash verification and authorization rules are
+unchanged. The default 32 KiB still works with previous clients and older servers.
+
+```json
+{"command":"tests.attachment","run_id":"<run>","id":123,"sha256":"<64 hex digits>","offset":0,"length":524288,"keep_connection":true}
+```
+
+For diagnostics, `io_timing:true` adds `transport_timing.dispatch_ms` and
+`transport_timing.json_ms` on local report reads. Attachment results also include
+`encoding_ms` for JSON node creation and base64 conversion. The client can time
+the full exchange and connection open. Dispatch includes time waiting on the game
+thread. The reported JSON time covers serialization before timing fields and UTF‑8
+framing. These optional values never affect cursors or chunk contents.
 
 A test case can publish [typed evidence](debug-host-test-data.md) independently of the [journal](debug-host-log.md). Use the same run, case and step identifiers to find diagnostics. The runner retains up to four outcome ledgers. Test report payloads have separate quotas and may be evicted sooner.
 

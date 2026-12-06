@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 
-def image_attachments(debug, pid, run_id, names=None):
+def image_attachments(debug, pid, run_id, names=None, *, chunk_size=32768):
     headers = debug(pid, {"command": "tests.results", "run_id": run_id, "view": "toc", "kind": "blob", "limit": 50})
     for entry in headers["entries"]:
         if names is not None and entry["name"] not in names:
@@ -22,7 +22,7 @@ def image_attachments(debug, pid, run_id, names=None):
         payload = bytearray()
         while len(payload) < size:
             chunk = debug(pid, {"command": "tests.attachment", "run_id": run_id, "id": entry["id"],
-                                "sha256": entry["sha256"], "offset": len(payload), "length": 32768})
+                                "sha256": entry["sha256"], "offset": len(payload), "length": chunk_size})
             data = base64.b64decode(chunk["bytes"], validate=True)
             if not data or len(payload) + len(data) > size:
                 raise ValueError(f"Invalid chunk for {entry['name']}")

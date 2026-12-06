@@ -113,7 +113,7 @@ Check `mapping_complete`, `unmapped`, and `preview_succeeded`. A completed reque
 
 ## Inspect journal and test results
 
-Use the [in-process journal](debug-host-log.md) for a summary or selected records. [Test runs](debug-host-tests.md) provide progress, outcome pages and a separate [typed evidence channel](debug-host-test-data.md) for metrics and attachments.
+Use the [in-process journal](debug-host-log.md) for a summary or selected records. Read batches of report data over a [reusable local pipe](debug-host-tests.md#read-over-a-reusable-local-connection). [Test runs](debug-host-tests.md) provide progress, outcome pages and a separate [typed evidence channel](debug-host-test-data.md) for metrics and attachments.
 
 For a failed scene transition, script reference or cache lookup, use the [structured startup diagnostics](debug-host-log.md#diagnose-a-failed-scene-or-script). Filter by `code`, `mod` and the missing identifier.
 

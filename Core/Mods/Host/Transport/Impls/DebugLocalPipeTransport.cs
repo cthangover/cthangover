@@ -1,6 +1,7 @@
 namespace Cthangover.Core.Mods.Host.Transport.Impls
 {
     using System;
+    using System.Diagnostics;
     using System.IO;
     using System.IO.Pipes;
     using System.Text;
@@ -18,6 +19,7 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
     {
         private const int MaxRequest = 64 * 1024;
         private const string DefaultName = "cthangover-dev";
+        private const int ReportReadsPerConnection = 128;
         private static readonly TimeSpan IoTimeout = TimeSpan.FromSeconds(5);
 
         private readonly string name;
@@ -150,18 +152,19 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
         private async Task ServeClientAsync(NamedPipeServerStream pipe, DebugHostBus bus, CancellationToken token)
         {
             long connection = 0;
-            var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
                 await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
                 connection = bus.OpenConnection(Name);
-                var answer = await ReadAndDispatchAsync(pipe, bus, connection, written.Task, token).ConfigureAwait(false);
-                using var writeDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                writeDeadline.CancelAfter(IoTimeout);
-                var bytes = Encoding.UTF8.GetBytes(answer.ToJsonString() + "\n");
-                await pipe.WriteAsync(bytes, writeDeadline.Token).ConfigureAwait(false);
-                await pipe.FlushAsync(writeDeadline.Token).ConfigureAwait(false);
-                written.TrySetResult(true);
+                using var sessionDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                for (var index = 0; index < ReportReadsPerConnection; index++)
+                {
+                    if (!await ServeRequestAsync(pipe, bus, connection, index + 1 < ReportReadsPerConnection,
+                        sessionDeadline.Token).ConfigureAwait(false))
+                        break;
+                    if (index == 0)
+                        sessionDeadline.CancelAfter(IoTimeout);
+                }
             }
             catch (Exception error) when (!token.IsCancellationRequested
                 && (error is IOException or UnauthorizedAccessException or OperationCanceledException))
@@ -170,14 +173,44 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
             }
             finally
             {
-                written.TrySetResult(false);
                 if (connection != 0)
                     bus.CloseConnection(connection);
             }
         }
 
-        private static async Task<JsonObject> ReadAndDispatchAsync(Stream pipe, DebugHostBus bus, long connection,
-            Task<bool> responseWritten, CancellationToken token)
+        private static async Task<bool> ServeRequestAsync(Stream pipe, DebugHostBus bus, long connection,
+            bool mayContinue, CancellationToken token)
+        {
+            var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                var (answer, keep, timing) = await ReadAndDispatchAsync(pipe, bus, connection, written.Task,
+                    mayContinue, token).ConfigureAwait(false);
+                using var writeDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                writeDeadline.CancelAfter(IoTimeout);
+                var started = timing == null ? 0 : Stopwatch.GetTimestamp();
+                var json = answer.ToJsonString();
+                if (timing != null)
+                {
+                    timing["json_ms"] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                    json = string.Concat(json.AsSpan(0, json.Length - 1), ",\"transport_timing\":",
+                        timing.ToJsonString(), "}");
+                }
+                var bytes = Encoding.UTF8.GetBytes(json + "\n");
+                await pipe.WriteAsync(bytes, writeDeadline.Token).ConfigureAwait(false);
+                await pipe.FlushAsync(writeDeadline.Token).ConfigureAwait(false);
+                written.TrySetResult(true);
+                return keep;
+            }
+            finally
+            {
+                written.TrySetResult(false);
+            }
+        }
+
+        private static async Task<(JsonObject Answer, bool Keep, JsonObject Timing)> ReadAndDispatchAsync(
+            Stream pipe, DebugHostBus bus, long connection, Task<bool> responseWritten, bool mayContinue,
+            CancellationToken token)
         {
             JsonObject request;
             using (var readDeadline = CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -189,16 +222,28 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
-                    return Failure("Timed out awaiting a complete request.", "request_timeout");
+                    return (Failure("Timed out awaiting a complete request.", "request_timeout"), false, null);
                 }
                 catch (Exception error) when (error is JsonException or InvalidDataException)
                 {
-                    return Failure(error.Message, "invalid_request");
+                    return (Failure(error.Message, "invalid_request"), false, null);
                 }
             }
 
-            return await bus.RequestAsync(request, connection, token, responseWritten).ConfigureAwait(false);
+            var reportRead = request["provider"] == null && request["command"] is JsonValue command
+                && command.TryGetValue<string>(out var name) && name is "tests.results" or "tests.attachment";
+            var keep = reportRead && mayContinue && Enabled(request, "keep_connection");
+            var profiling = reportRead && Enabled(request, "io_timing");
+            var started = profiling ? Stopwatch.GetTimestamp() : 0;
+            var answer = await bus.RequestAsync(request, connection, token, responseWritten).ConfigureAwait(false);
+            var timing = profiling ? new JsonObject { ["dispatch_ms"] = Stopwatch.GetElapsedTime(started).TotalMilliseconds } : null;
+            if (keep)
+                answer["connection_open"] = true;
+            return (answer, keep, timing);
         }
+
+        private static bool Enabled(JsonObject request, string field) =>
+            request[field] is JsonValue value && value.TryGetValue<bool>(out var enabled) && enabled;
 
         private static async Task<JsonObject> ReadRequestAsync(Stream source, CancellationToken token)
         {
@@ -208,7 +253,10 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
             {
                 var count = await source.ReadAsync(bytes.AsMemory(length), token).ConfigureAwait(false);
                 if (count == 0)
+                {
+                    if (length == 0) throw new EndOfStreamException();
                     break;
+                }
 
                 var lineEnd = Array.IndexOf(bytes, (byte)'\n', length, count);
                 if (lineEnd >= 0)

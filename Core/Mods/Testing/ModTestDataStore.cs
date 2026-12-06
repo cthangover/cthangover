@@ -13,7 +13,8 @@ namespace Cthangover.Core.Mods.Testing
         internal static ModTestDataStore Shared { get; } = new();
         private const int RunLimit = 64;
         private const int MetadataAllowance = 512;
-        private const int ChunkLimit = 32 * 1024;
+        private const int DefaultChunkSize = 32 * 1024;
+        internal const int MaximumChunkSize = 512 * 1024;
         private const int SelectionLimit = 120 * 1024;
         private readonly object gate = new();
         private readonly int entryLimit;
@@ -406,9 +407,9 @@ namespace Cthangover.Core.Mods.Testing
         }
 
         /// <summary>Reads an exact hash-bound slice of binary or serialized report data.</summary>
-        public BlobChunk ReadBlob(long id, string sha256, int offset = 0, int length = ChunkLimit)
+        public BlobChunk ReadBlob(long id, string sha256, int offset = 0, int length = DefaultChunkSize)
         {
-            if (offset < 0 || length is < 1 or > ChunkLimit) throw new ArgumentOutOfRangeException(nameof(offset));
+            if (offset < 0 || length is < 1 or > MaximumChunkSize) throw new ArgumentOutOfRangeException(nameof(offset));
             if (sha256?.Length != 64) throw new ArgumentException("A SHA-256 hash is required", nameof(sha256));
             var item = Find(id);
             var payload = item?.Payload;

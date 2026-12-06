@@ -1,6 +1,7 @@
 namespace Cthangover.Core.Mods.HotReload.Impls
 {
     using System;
+    using System.Diagnostics;
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
@@ -178,8 +179,14 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             var id = RequiredEntry(input);
             EnsureBelongs(run, id);
             var blob = ModTestDataStore.Shared.ReadBlob(id, Text(input, "sha256"), Number(input, "offset", 0, 0, int.MaxValue),
-                Number(input, "length", 32768, 1, 32768));
-            return Encode(blob ?? throw new ArgumentException("Unknown or expired attachment."));
+                Number(input, "length", 32768, 1, ModTestDataStore.MaximumChunkSize))
+                ?? throw new ArgumentException("Unknown or expired attachment.");
+            if (!Flag(input, "io_timing"))
+                return Encode(blob);
+            var started = Stopwatch.GetTimestamp();
+            var result = Encode(blob).AsObject();
+            result["encoding_ms"] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            return result;
         }
 
         private static void EnsureBelongs(ModTestRun run, long id)
