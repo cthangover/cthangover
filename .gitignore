@@ -30,6 +30,7 @@ bin/
 
 # Export
 releases/
+/data/
 *.exe
 *.dmg
 *.apk

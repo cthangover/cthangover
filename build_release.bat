@@ -22,7 +22,7 @@ rem test_* fixture mods are excluded; stat_checks is runtime gameplay.
 rem
 rem The Linux .tar.gz is packed through WSL when it is available, so the
 rem executable keeps its +x bit; Windows tar.exe cannot store it, then the
-rem player has to run `chmod +x cthangover.x86_64` once.
+rem player has to run `chmod +x cthangover{,-engine}.x86_64` once.
 rem
 rem --verify unpacks the Windows release into %%TEMP%%, adds the menu_base GUI
 rem test suites and runs `--frontend --itest=new_game` from another working
@@ -31,7 +31,8 @@ rem cthangover - New game - prolog_alley with Marao's dialog. A window opens
 rem and the test drives it on its own; do not click into it.
 rem
 rem Needs Godot 4.6.3 mono (%%GODOT_BIN%% or godot on PATH) with the
-rem 4.6.3.stable.mono export templates, Windows 10+ (tar.exe, robocopy).
+rem 4.6.3.stable.mono export templates, Windows 10+ (tar.exe, robocopy),
+rem and Go (%%GO_BIN%%, the workspace toolchain, or go on PATH).
 rem ---------------------------------------------------------------------------
 
 chcp 65001 >nul
@@ -39,6 +40,9 @@ setlocal EnableExtensions
 if "%PYTHON_BIN%"=="" set PYTHON_BIN=python
 
 if "%GODOT_BIN%"=="" set GODOT_BIN=godot
+set "WORKSPACE_GO=%~dp0..\tools\go\windows-amd64\1.26.10\go\bin\go.exe"
+if not defined GO_BIN if exist "%WORKSPACE_GO%" set "GO_BIN=%WORKSPACE_GO%"
+if not defined GO_BIN set "GO_BIN=go"
 
 set DO_WINDOWS=0
 set DO_LINUX=0
@@ -73,11 +77,11 @@ if not exist releases mkdir releases
 type nul > releases\.gdignore
 
 if "%DO_WINDOWS%"=="1" (
-    call :build windows "Windows Desktop" cthangover.exe
+    call :build windows "Windows Desktop" cthangover.exe cthangover-engine.exe
     if errorlevel 1 goto :fail
 )
 if "%DO_LINUX%"=="1" (
-    call :build linux "Linux" cthangover.x86_64
+    call :build linux "Linux" cthangover.x86_64 cthangover-engine.x86_64
     if errorlevel 1 goto :fail
 )
 echo done: version %VERSION%
@@ -104,24 +108,35 @@ exit /b 1
 
 
 rem ---------------------------------------------------------------------------
-rem :build <platform> <preset> <exe>
+rem :build <platform> <preset> <launcher> <engine>
 rem ---------------------------------------------------------------------------
 :build
 set PLATFORM=%~1
 set PRESET=%~2
 set EXE=%~3
+set ENGINE=%~4
 set OUT=releases\%PLATFORM%
 set NAME=cthangover-%VERSION%-%PLATFORM%
 
 echo === %PLATFORM%: export (%PRESET%) ===
-if exist "%OUT%" rmdir /s /q "%OUT%"
-mkdir "%OUT%"
-"%GODOT_BIN%" --headless --path . --export-release "%PRESET%" "%OUT%\%EXE%"
+if not exist "%OUT%" mkdir "%OUT%"
+rem Rebuilding an unpacked release must preserve its portable user data.
+for /d %%d in ("%OUT%\*") do if /i not "%%~nxd"=="data" (
+    rmdir /s /q "%%~fd"
+    if exist "%%~fd" exit /b 1
+)
+for %%f in ("%OUT%\*") do if exist "%%~ff" if not exist "%%~ff\" if /i not "%%~nxf"=="data" (
+    del /f /q "%%~ff"
+    if exist "%%~ff" exit /b 1
+)
+"%GODOT_BIN%" --headless --path . --export-release "%PRESET%" "%OUT%\%ENGINE%"
 if errorlevel 1 exit /b 1
-if not exist "%OUT%\%EXE%" (
-    echo Export of %PLATFORM% produced no %EXE%.
+if not exist "%OUT%\%ENGINE%" (
+    echo Export of %PLATFORM% produced no %ENGINE%.
     exit /b 1
 )
+call :build_launcher
+if errorlevel 1 exit /b 1
 
 set RID=linux-x64
 if "%PLATFORM%"=="windows" set RID=win-x64
@@ -157,6 +172,19 @@ exit /b %ERRORLEVEL%
 
 
 rem ---------------------------------------------------------------------------
+rem :build_launcher — build the public executable for the export's platform.
+:build_launcher
+setlocal
+set "GOOS=%PLATFORM%"
+set "GOARCH=amd64"
+set "CGO_ENABLED=0"
+set "LAUNCHER_FLAGS="
+if "%PLATFORM%"=="windows" set "LAUNCHER_FLAGS=-ldflags=-H=windowsgui"
+"%GO_BIN%" -C tools\portable-launcher build %LAUNCHER_FLAGS% -o "%CD%\%OUT%\%EXE%" .
+exit /b %ERRORLEVEL%
+
+
+rem ---------------------------------------------------------------------------
 rem :copy_tree <src> <dst> [extra file masks to skip]
 rem robocopy exit codes below 8 mean success.
 rem ---------------------------------------------------------------------------
@@ -173,24 +201,12 @@ exit /b 0
 
 rem ---------------------------------------------------------------------------
 rem :pack_windows — releases\<NAME>.zip.
-rem Windows tar.exe (bsdtar) has no -s, so the build folder is renamed to the
-rem archive root name, packed, and renamed back.
+rem Windows tar.exe has no GNU --transform, so stage the archive root name.
 rem ---------------------------------------------------------------------------
 :pack_windows
-if exist "releases\%NAME%" rmdir /s /q "releases\%NAME%"
-ren "releases\windows" "%NAME%"
-if errorlevel 1 (
-    echo Cannot rename releases\windows to %NAME%.
-    exit /b 1
-)
-tar -a -c -f "releases\%NAME%.zip" -C releases "%NAME%"
-set PACK_ERR=%ERRORLEVEL%
-ren "releases\%NAME%" "windows"
-if not "%PACK_ERR%"=="0" (
-    echo Packing releases\%NAME%.zip failed.
-    exit /b 1
-)
-exit /b 0
+call :pack_staged zip
+exit /b %ERRORLEVEL%
+
 
 rem ---------------------------------------------------------------------------
 rem :pack_linux — releases\<NAME>.tar.gz, through WSL when possible.
@@ -204,28 +220,47 @@ if not errorlevel 1 (
     for /f "delims=" %%p in ('wsl wslpath -a "%RELEASES_FWD%/releases" 2^>nul') do set WSL_RELEASES=%%p
 )
 if not "%WSL_RELEASES%"=="" (
-    wsl chmod +x "%WSL_RELEASES%/linux/cthangover.x86_64"
-    wsl tar -C "%WSL_RELEASES%" -czf "%WSL_RELEASES%/%NAME%.tar.gz" --transform "s|^linux|%NAME%|" linux
+    wsl chmod +x "%WSL_RELEASES%/linux/cthangover.x86_64" "%WSL_RELEASES%/linux/cthangover-engine.x86_64"
+    if errorlevel 1 exit /b 1
+    wsl tar -C "%WSL_RELEASES%" -czf "%WSL_RELEASES%/%NAME%.tar.gz" --exclude="linux/[dD][aA][tT][aA]" --transform "s|^linux|%NAME%|" linux
     if errorlevel 1 exit /b 1
     echo archive: releases\%NAME%.tar.gz
     exit /b 0
 )
-if exist "releases\%NAME%" rmdir /s /q "releases\%NAME%"
-ren "releases\linux" "%NAME%"
-if errorlevel 1 (
-    echo Cannot rename releases\linux to %NAME%.
-    exit /b 1
-)
-tar -c -z -f "releases\%NAME%.tar.gz" -C releases "%NAME%"
-set PACK_ERR=%ERRORLEVEL%
-ren "releases\%NAME%" "linux"
-if not "%PACK_ERR%"=="0" (
-    echo Packing releases\%NAME%.tar.gz failed.
-    exit /b 1
-)
+call :pack_staged tar.gz
+if errorlevel 1 exit /b 1
 echo archive: releases\%NAME%.tar.gz
-echo WARNING: packed without WSL - after unpacking run: chmod +x cthangover.x86_64
+echo WARNING: packed without WSL - after unpacking run: chmod +x cthangover.x86_64 cthangover-engine.x86_64
 exit /b 0
+
+
+rem ---------------------------------------------------------------------------
+rem :pack_staged <extension> — archive with an isolated top-level directory.
+rem ---------------------------------------------------------------------------
+:pack_staged
+setlocal
+set "PACK_ROOT=releases\.pack-%RANDOM%-%RANDOM%"
+mkdir "%PACK_ROOT%"
+if errorlevel 1 exit /b 1
+move "%OUT%" "%PACK_ROOT%\%NAME%" >nul
+if errorlevel 1 (
+    rmdir "%PACK_ROOT%"
+    exit /b 1
+)
+tar -a -c -f "releases\%NAME%.%~1" --exclude "%NAME%/[dD][aA][tT][aA]" -C "%PACK_ROOT%" "%NAME%"
+set "PACK_ERR=%ERRORLEVEL%"
+if exist "%OUT%" (
+    echo Cannot restore the release folder because "%OUT%" was recreated. It is still in "%PACK_ROOT%\%NAME%".
+    exit /b 1
+)
+move "%PACK_ROOT%\%NAME%" "%OUT%" >nul
+if errorlevel 1 (
+    echo Cannot restore the release folder. It is still in "%PACK_ROOT%\%NAME%".
+    exit /b 1
+)
+rmdir "%PACK_ROOT%"
+if not "%PACK_ERR%"=="0" echo Packing releases\%NAME%.%~1 failed.
+exit /b %PACK_ERR%
 
 
 rem ---------------------------------------------------------------------------
@@ -240,9 +275,11 @@ rem --no-archive must never select an old ZIP left by an earlier build.
 if "%ARCHIVE%"=="1" (
     echo verify source: archive created by this build
     tar -x -f "releases\cthangover-%VERSION%-windows.zip" -C "%VGAME%" --strip-components 1
+    if errorlevel 1 exit /b 1
 ) else (
     echo verify source: freshly exported releases\windows folder
-    robocopy releases\windows "%VGAME%" /E /NFL /NDL /NJH /NJS /NP >nul
+    robocopy releases\windows "%VGAME%" /E /XD "%CD%\releases\windows\data" /NFL /NDL /NJH /NJS /NP >nul
+    if errorlevel 8 exit /b 1
 )
 "%PYTHON_BIN%" tests\verify_release_runtime.py "%VGAME%" win-x64 --expected-release releases\windows
 if errorlevel 1 exit /b 1
@@ -252,20 +289,21 @@ if not exist "%VGAME%\cthangover.exe" (
     exit /b 1
 )
 
-set VLOG=%APPDATA%\cthangover\logs\cthangover.log
-set VFROM=0
-if exist "%VLOG%" for /f %%n in ('find /c /v "" ^< "%VLOG%"') do set VFROM=%%n
+set "VLOG=%VGAME%\data\cthangover\logs\cthangover.log"
 
 pushd "%VDIR%"
 set NUGET_PACKAGES=%VDIR%\no_nuget
+set "CTHANGOVER_DATA_HOME="
 start "" /wait "%VGAME%\cthangover.exe" -- --frontend --itest=new_game
 set VEXIT=%ERRORLEVEL%
 set NUGET_PACKAGES=
 popd
 
 set VRESULT=
-for /f "delims=" %%l in ('more +%VFROM% "%VLOG%" ^| findstr /l /c:"name=new_game passed="') do set VRESULT=%%l
-more +%VFROM% "%VLOG%" | findstr /l /c:"NewGameTest: [FAIL]"
+if exist "%VLOG%" (
+    for /f "delims=" %%l in ('findstr /l /c:"name=new_game passed=" "%VLOG%"') do set VRESULT=%%l
+    findstr /l /c:"NewGameTest: [FAIL]" "%VLOG%"
+)
 
 echo %VRESULT% | findstr /l /c:"failed=0" >nul
 if "%VEXIT%"=="0" if not errorlevel 1 (

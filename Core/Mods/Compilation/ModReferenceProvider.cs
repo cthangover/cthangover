@@ -31,6 +31,7 @@ namespace Cthangover.Core.Mods.Compilation
     public static class ModReferenceProvider
     {
         private static string _resRoot;
+        private static string _userRoot;
         private static string _buildOutputDir;
         private static volatile bool _pathsWarmed;
 
@@ -76,6 +77,7 @@ namespace Cthangover.Core.Mods.Compilation
             try
             {
                 _resRoot = GamePaths.Globalize("res://");
+                _userRoot = OS.GetUserDataDir();
                 foreach (var config in BuildConfigurations)
                 {
                     var buildDir = Path.Combine(_resRoot, ".godot", "mono", "temp", "bin", config);
@@ -289,11 +291,16 @@ namespace Cthangover.Core.Mods.Compilation
             projectRoot ??= _resRoot;
             if (string.IsNullOrEmpty(projectRoot) || string.IsNullOrEmpty(modRoot) || !Directory.Exists(modRoot))
                 return null;
-            var relative = Path.GetRelativePath(Path.GetFullPath(projectRoot), Path.GetFullPath(modRoot));
-            if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            var fullModRoot = Path.GetFullPath(modRoot);
+            // A portable user profile can be physically under the project or install folder.
+            if (!string.IsNullOrEmpty(_userRoot) && IsLocalPath(Path.GetRelativePath(_userRoot, fullModRoot)))
                 return null;
-            return relative.Replace('\\', '/');
+            var relative = Path.GetRelativePath(Path.GetFullPath(projectRoot), fullModRoot);
+            return IsLocalPath(relative) ? relative.Replace('\\', '/') : null;
         }
+
+        private static bool IsLocalPath(string relative) => !Path.IsPathRooted(relative) && relative != ".."
+            && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
         /// <summary>
         /// Resolves source locations through the selected provider directory,

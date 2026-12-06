@@ -41,16 +41,17 @@ def pck_paths(path):
 def verify_content(root):
     """Reject development trees in the PCK and fixture mods in loose content."""
     packs = list(root.glob("*.pck"))
-    if len(packs) != 1:
-        raise ValueError(f"expected one standalone game PCK, found {len(packs)}")
+    if packs != [root / "cthangover-engine.pck"]:
+        raise ValueError(f"expected cthangover-engine.pck as the only game PCK, found {packs}")
     paths = pck_paths(packs[0])
     forbidden = {"jobs", "site_github", "comfy", "node_modules", "authoring3d", "docs", "tests", "sdk", "DebugClient",
-                 "site", "mockups", "gen", "undefined", "releases", "mods_private", "collections", "config"}
+                 "site", "mockups", "gen", "undefined", "releases", "mods_private", "collections", "config", "data"}
     unwanted = []
     for path in paths:
         parts = path.split("/")
         if (parts[0] in forbidden or any(part in {"bin", "obj", "__pycache__"} for part in parts)
-                or path in {"global.json", "dev_host.json", "dev_host_probe.json"} or path.startswith("scenes/test/")):
+                or path in {"global.json", "dev_host.json", "dev_host_probe.json"}
+                or path.startswith(("scenes/test/", "tools/portable-launcher/"))):
             unwanted.append(path)
         elif parts[0] == "mods" and (parts[1].startswith("test_") or "test_suites" in parts or "source_code" in parts):
             unwanted.append(path)
@@ -71,12 +72,21 @@ def verify_content(root):
 
 
 def verify(root, rid, packages, expected_release=None):
+    suffix = ".exe" if rid.startswith("win-") else ".x86_64"
+    for stem in ("cthangover", "cthangover-engine"):
+        executable = root / (stem + suffix)
+        if not executable.is_file():
+            raise ValueError(f"release executable is missing: {executable}")
+        if os.name == "posix" and suffix == ".x86_64" and not os.access(executable, os.X_OK):
+            raise ValueError(f"release executable is missing its execute bit: {executable}")
+    if expected_release is not None and (root / "data").exists():
+        raise ValueError("verification copy contains existing portable user data")
     project = ET.parse(Path(__file__).resolve().parents[1] / "Cthangover.csproj")
     version = project.findtext(".//ReleaseRuntimeVersion")
     target = project.findtext(".//TargetFramework")
     if target != "net10.0" or not version or not version.startswith("10."):
         raise ValueError("the release contract requires net10.0 and a CLR 10 servicing version")
-    configs = list(root.rglob("Cthangover.runtimeconfig.json"))
+    configs = list(root.glob("data_*/**/Cthangover.runtimeconfig.json"))
     if len(configs) != 1:
         raise ValueError(f"expected one game runtimeconfig, found {len(configs)}")
     folder = configs[0].parent
@@ -89,7 +99,7 @@ def verify(root, rid, packages, expected_release=None):
     if core_hash == reference_hash or receipt_hashes != [core_hash, reference_hash]:
         raise ValueError("exported core mod contract does not match its assemblies")
     if expected_release is not None:
-        built = list(expected_release.rglob("Cthangover.runtimeconfig.json"))
+        built = list(expected_release.glob("data_*/**/Cthangover.runtimeconfig.json"))
         if len(built) != 1:
             raise ValueError("cannot identify the current build's managed payload")
         for name in (core.name, "Cthangover.deps.json", "Cthangover.runtimeconfig.json", core_reference, core_receipt):
