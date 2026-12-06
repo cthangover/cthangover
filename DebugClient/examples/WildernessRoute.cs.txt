@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Cthangover.Core.Mods.Host;
+using Cthangover.Core.Mods.Testing;
 using Cthangover.Core.Settings;
 using Cthangover.Mods.Scene3d;
 using Cthangover.Mods.Sky3d;
@@ -27,6 +28,7 @@ public sealed class WildernessRoute : IDebugRuntimeScript
 
     public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token)
     {
+        using var report = ModTestMeasurement.Begin("wilderness-route", Tier);
         var tree = context.Tree;
         var terrain = TerrainLifetime.LiveSessions.Single(session => session.Ready && session.Data.World.ID == "ognishchanin/wilderness");
         var viewport = tree.Root;
@@ -48,6 +50,7 @@ public sealed class WildernessRoute : IDebugRuntimeScript
         camera.MakeCurrent();
         RenderingServer.ViewportSetMeasureRenderTime(rid, true);
         Node3D scale = null;
+        JsonObject outcome;
         try
         {
             Graphics3dSession.Preferences.Replace(new Graphics3dUserState { Preset = "graphics3d/" + Tier });
@@ -85,18 +88,22 @@ public sealed class WildernessRoute : IDebugRuntimeScript
                     await Frame(tree, token);
                     settled = terrain.Scatter.Any(profile => profile.Updating) ? 0 : settled + 1;
                 }
-                var view = await Measure(viewport, tree, rid, process, station.Name, token);
+                using var step = report.Reports.BeginStep(station.Name);
+                var view = await Measure(viewport, tree, rid, process, station.Name, report.Reports, token);
                 view["settled"] = settled == 12;
                 view["tick"] = clock.Tick;
                 view["rain"] = sky.CurrentWeather.Rain;
                 view["instances"] = terrain.ScatterInstances;
+                report.Reports.Metric("frame-p95", view["frames"]["p95"].GetValue<double>(), "ms", maximum: 33.33);
+                report.Reports.Metric("gpu-p95", view["gpu"]["p95"].GetValue<double>(), "ms");
+                report.Reports.Json("station", view);
                 views.Add(view);
                 scale?.QueueFree();
                 scale = null;
             }
             var effective = new JsonObject();
             foreach (var change in graphics.Plan()) effective[change.Key] = System.Text.Json.JsonSerializer.SerializeToNode(change.Effective);
-            return new JsonObject { ["pid"] = System.Environment.ProcessId, ["preset"] = Tier, ["stations"] = views,
+            outcome = new JsonObject { ["pid"] = System.Environment.ProcessId, ["preset"] = Tier, ["stations"] = views,
                 ["effective"] = effective, ["adapter"] = RenderingServer.GetVideoAdapterName(), ["cpu"] = System.Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"),
                 ["render_resolution"] = tree.Root.GetVisibleRect().Size.ToString() };
         }
@@ -112,6 +119,9 @@ public sealed class WildernessRoute : IDebugRuntimeScript
             graphics.Apply();
             await graphics.ApplyTask;
         }
+        report.Reports.Json("route", outcome);
+        report.Complete();
+        return new JsonObject { ["pid"] = System.Environment.ProcessId, ["run_id"] = report.RunId };
     }
 
     private static Node3D AddScale(TerrainSession terrain)
@@ -144,7 +154,7 @@ public sealed class WildernessRoute : IDebugRuntimeScript
     }
 
     private static async Task<JsonObject> Measure(Viewport viewport, SceneTree tree, Rid rid, Process process,
-        string name, CancellationToken token)
+        string name, ModTestReports reports, CancellationToken token)
     {
         var memoryStart = Memory(process);
         var frames = new double[60];
@@ -188,10 +198,18 @@ public sealed class WildernessRoute : IDebugRuntimeScript
             priorPipelines = pipelines;
         }
         var tickCount = Engine.GetPhysicsFrames() - ticks;
-        var file = Path.Combine(Output, $"{Tier}-{name}.png");
-        await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        token.ThrowIfCancellationRequested();
-        if (!ViewportCapture.SavePng(viewport, file)) throw new IOException(file);
+        var samples = new JsonArray();
+        for (var index = 0; index < frames.Length; index++)
+            samples.Add(new JsonArray(frames[index], cpu[index], gpu[index], physics[index], alloc[index]));
+        reports.Series("frames", new[] { "wall_ms", "cpu_ms", "gpu_ms", "physics_ms", "alloc_bytes" }, samples);
+        string file = null;
+        if (Output.Length > 0)
+        {
+            file = Path.Combine(Output, $"{Tier}-{name}.png");
+            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            token.ThrowIfCancellationRequested();
+            if (!ViewportCapture.SavePng(viewport, file)) throw new IOException(file);
+        }
         return new JsonObject { ["station"] = name, ["capture"] = file,
             ["frames"] = Stats(frames), ["cpu"] = Stats(cpu), ["gpu"] = Stats(gpu), ["physics_monitor"] = Stats(physics),
             ["physics_ticks"] = tickCount, ["allocated_bytes_per_frame"] = Stats(alloc),

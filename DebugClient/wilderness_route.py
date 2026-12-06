@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Measure the named wilderness route in one running game process."""
 import argparse
-import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -24,25 +23,25 @@ def debug(pid, request):
     return response['result']
 
 
-def spans(log):
-    if log is None:
-        return []
-    rows = []
-    for line in log.read_text(encoding='utf-8-sig', errors='replace').splitlines():
-        if '[LOAD_PROFILE] {' in line:
-            try:
-                rows.append(json.loads(line.split('[LOAD_PROFILE] ', 1)[1]))
-            except ValueError:
-                continue
-    return rows
-
-
-def recent(log, since, names):
-    rows = {}
-    for row in spans(log):
-        if row['phase'] in names and dt.datetime.fromisoformat(row['utc']) >= since:
-            rows[row['phase']] = row
-    return rows
+def route_report(pid, run_id):
+    headers = debug(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'toc', 'kind': 'json', 'limit': 50})
+    records = None
+    stations = []
+    for entry in headers['entries']:
+        if entry['kind'] != 'json' or entry['name'] not in ('route', 'station'):
+            continue
+        selection = debug(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'entry', 'id': entry['id']})
+        if selection['truncated'] or selection['data'] is None:
+            raise RuntimeError(f"Route report entry {entry['name']} exceeds the response limit")
+        if entry['name'] == 'station':
+            stations.append(selection['data'])
+        else:
+            records = selection['data']
+    if records is None:
+        raise RuntimeError('No route summary in the in-memory report')
+    records['stations'] = stations
+    debug(pid, {'command': 'tests.results.ack', 'run_id': run_id})
+    return records
 
 
 def station_results(passes):
@@ -71,17 +70,38 @@ public sealed class SelectReviewTier : IDebugRuntimeScript {{
 """
 
 
-def reenter(pid, log):
-    since = dt.datetime.now(dt.timezone.utc)
+def reenter(pid):
+    mark = 'route-' + uuid.uuid4().hex
+    bookmark = debug(pid, {'command': 'log.mark', 'name': mark})
     debug(pid, {'command': 'scene.switch', 'scene': 'ognishchanin_wilderness'})
     expires = time.monotonic() + 120
-    names = ('scene.loading_hidden', 'scene.entry_frames', 'terrain.background_scatter')
-    while time.monotonic() < expires:
-        stages = recent(log, since, names)
-        if all(name in stages for name in names):
-            return stages
-        time.sleep(.5)
-    raise TimeoutError('No complete profiled wilderness re-entry')
+    missing = {'scene.loading_hidden', 'scene.entry_frames', 'terrain.background_scatter'}
+    stages = {}
+    cursor = bookmark['next']
+    through = None
+    while missing and time.monotonic() < expires:
+        request = {'command': 'log.query', 'mark': mark, 'since': cursor, 'category': 'LOAD_PROFILE'}
+        if through is not None:
+            request['through'] = through
+        page = debug(pid, request)
+        if page['history_truncated']:
+            raise RuntimeError('Wilderness re-entry diagnostics were evicted before collection')
+        for entry in page['entries']:
+            try:
+                value = json.loads(entry['message'])
+            except ValueError:
+                continue
+            phase = value.get('phase') if isinstance(value, dict) else None
+            if phase in missing:
+                stages[phase] = value
+                missing.remove(phase)
+        cursor = page['next']
+        through = page['through'] if page['has_more'] else None
+        if missing and through is None:
+            time.sleep(.5)
+    if missing:
+        raise TimeoutError('No complete profiled wilderness re-entry: ' + ', '.join(sorted(missing)))
+    return stages
 
 
 def run(args):
@@ -96,22 +116,10 @@ def run(args):
 
 
 def measure(args):
-    args.output.mkdir(parents=True, exist_ok=True)
+    if args.output:
+        args.output.mkdir(parents=True, exist_ok=True)
     source = (HERE / 'examples/WildernessRoute.cs.txt').read_text(encoding='utf-8')
-    log = args.log
-    stages = {}
-    since = dt.datetime.now(dt.timezone.utc)
-    if args.reenter and not args.reenter_per_tier:
-        debug(args.pid, {'command': 'scene.switch', 'scene': 'ognishchanin_wilderness'})
-        expires = time.monotonic() + 120
-        while time.monotonic() < expires:
-            names = ('scene.loading_hidden', 'scene.entry_frames', 'terrain.background_scatter')
-            stages = recent(log, since, names)
-            if all(name in stages for name in names):
-                break
-            time.sleep(.5)
-        else:
-            raise TimeoutError('No complete profiled wilderness re-entry')
+    stages = reenter(args.pid) if args.reenter and not args.reenter_per_tier else {}
     passes = []
     groups = args.views.split(';')
     for tier in args.tiers.split(','):
@@ -120,23 +128,23 @@ def measure(args):
         tier_entry = {}
         if args.reenter_per_tier:
             debug(args.pid, {'command': 'script.run', 'mods': ['graphics3d_base'], 'source': tier_source(tier)})
-            tier_entry = reenter(args.pid, log)
+            tier_entry = reenter(args.pid)
         pass_row = None
         for group in groups:
             body = (source.replace('__TIER__', tier).replace('__VIEWS__', group)
-                    .replace('__OUTPUT__', str(args.output.resolve()).replace('"', '""')))
+                    .replace('__OUTPUT__', (str(args.output.resolve()) if args.output else '').replace('"', '""')))
             result = debug(args.pid, {'command': 'script.run', 'mods': ['terrain_base', 'ui_base', 'graphics3d_base',
                                                                        'time_base', 'weather_base', 'sky3d_base', 'scene3d_base'],
                                       'timeout_ms': 30000, 'source': body})['value']
             if result['pid'] != args.pid:
                 raise RuntimeError('Route switched game processes')
+            result = route_report(args.pid, result['run_id'])
             if pass_row is None:
                 pass_row = result
             else:
                 pass_row['stations'].extend(result['stations'])
         pass_row['entry'] = tier_entry
         passes.append(pass_row)
-        (args.output / 'completed-passes.json').write_text(json.dumps(passes, indent=2)+'\n', encoding='utf-8')
     result = {'pid': args.pid, 'budgets': {
         'warm_high_entry_guard_ms': 20000, 'first_20s_max_ms': 50, 'frame_p95_ms': 33.33,
         'cold_boot_ms': None, 'background_ms': None, 'ram_mib': None, 'vram_mib': None,
@@ -161,16 +169,18 @@ def measure(args):
                                          'p95_ms': new_p95, 'delta_percent': percent,
                                          'within_tolerance': (abs(percent) <= args.repeat_tolerance_percent
                                                               if args.repeat_tolerance_percent is not None else None)})
-    target = args.output / 'wilderness-route.json'
-    target.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    print(target)
+    if args.output:
+        target = args.output / 'wilderness-route.json'
+        target.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+        print(target)
+    else:
+        print(json.dumps(result))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--pid', required=True, type=int)
-    p.add_argument('--output', required=True, type=Path)
-    p.add_argument('--log', type=Path)
+    p.add_argument('--output', type=Path, help='Explicitly export route JSON and PNG captures')
     p.add_argument('--tiers', default='low,medium,high')
     p.add_argument('--reenter', action='store_true')
     p.add_argument('--reenter-per-tier', action='store_true')
@@ -178,8 +188,6 @@ def main():
     p.add_argument('--baseline', type=Path, help='Compare p95 with the saved JSON from another pass')
     p.add_argument('--repeat-tolerance-percent', type=float, help='Published tolerance for the p95 comparison')
     args = p.parse_args()
-    if (args.reenter or args.reenter_per_tier) and args.log is None:
-        p.error('--reenter requires the game log')
     if args.repeat_tolerance_percent is not None and (not args.baseline or args.repeat_tolerance_percent < 0):
         p.error('--repeat-tolerance-percent requires a baseline and a nonnegative tolerance')
     run(args)
