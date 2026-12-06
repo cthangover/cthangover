@@ -34,17 +34,22 @@ namespace Cthangover.Core.Mods.Testing
         private readonly string sandboxDir;
 
         /// <summary>Creates a context for one test execution. Internal: tests receive it, never construct it.</summary>
-        internal ModTestContext(string modId, List<string> logBuffer, string sandboxDir, Node sandboxRoot, CancellationToken cancellationToken)
+        internal ModTestContext(string modId, List<string> logBuffer, string sandboxDir, Node sandboxRoot,
+            CancellationToken cancellationToken, ModTestReports reports = null)
         {
             ModId = modId;
             this.logBuffer = logBuffer;
             this.sandboxDir = sandboxDir;
             SandboxRoot = sandboxRoot;
             CancellationToken = cancellationToken;
+            Reports = reports ?? ModTestReports.Disabled;
         }
 
         /// <summary>Id of the mod under test; also the assembly the test code was compiled from.</summary>
         public string ModId { get; }
+
+        /// <summary>Process-local typed report publication for this test case.</summary>
+        public ModTestReports Reports { get; }
 
         /// <summary>Cooperative cancellation — set when the per-test timeout elapses or the whole run is aborted.</summary>
         public CancellationToken CancellationToken { get; }
