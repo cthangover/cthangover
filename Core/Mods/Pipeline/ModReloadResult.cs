@@ -38,5 +38,7 @@ namespace Cthangover.Core.Mods.Pipeline
         public IReadOnlyList<string> Leaked { get; internal set; } = new List<string>();
 
         internal IReadOnlyList<string> DiscardedState { get; set; } = Array.Empty<string>();
+
+        internal IReadOnlyList<string> TransferredStateOwners { get; set; } = Array.Empty<string>();
     }
 }

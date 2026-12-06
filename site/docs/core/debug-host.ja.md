@@ -122,3 +122,13 @@ Ognishchanin のテスト用戦闘は `ognishchanin_game__battle_profile` から
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## 互換性のあるシーン状態をメモリで転送
+
+`mod.reload` の `transfer_live_state: true` はチェックポイントや破棄フラグと併用できません。各対象モッドは `AssemblyMetadata` の `Cthangover.LiveSceneTransfer` に同じバージョンを一度だけ宣言します。不一致の場合はシーンを維持します。
+
+コアは最大 128 MiB の JSON をファイルに書かずに転送します。モッドは `IModSaveable` と `ModLiveSceneTransfer.IsTransferring` でカメラや地形などの状態を実装できます。応答に `transferred_state_owners` が含まれます。
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

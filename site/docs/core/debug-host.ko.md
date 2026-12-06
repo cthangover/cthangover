@@ -122,3 +122,13 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## 호환되는 장면 상태를 메모리로 전송
+
+`mod.reload`에서 `transfer_live_state: true`는 체크포인트나 폐기 옵션과 함께 사용할 수 없습니다. 교체할 모드는 `AssemblyMetadata`의 `Cthangover.LiveSceneTransfer`에 같은 버전을 한 번 선언합니다. 버전이 호환되지 않으면 기존 장면을 유지합니다.
+
+코어는 최대 128 MiB JSON을 파일 없이 옮깁니다. 모드의 `IModSaveable`과 `ModLiveSceneTransfer.IsTransferring`를 이용해 카메라와 지형 상태를 보존할 수 있습니다. 응답에 `transferred_state_owners`가 포함됩니다.
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

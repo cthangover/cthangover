@@ -120,3 +120,13 @@ Once the new assemblies are installed, the game resets its unsaved runtime and s
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## Transfer compatible scene state in memory
+
+Pass `transfer_live_state: true` to `mod.reload` while it replaces a gameplay scene. This mode is exclusive with `checkpoint=true` and the destructive flag. Every unloaded mod must declare `[assembly: AssemblyMetadata("Cthangover.LiveSceneTransfer", "1")]` once, with the same version in its staged replacement. The engine reads the staged DLL metadata without activating it. Missing, duplicate or incompatible versions refuse the command before the scene is dismissed.
+
+The core owns a temporary JSON package up to 128 MiB and writes no save file. Mod owners collect and restore data through `IModSaveable`. They may add scene-only values when `ModLiveSceneTransfer.IsTransferring` is true. The same logical scene is rebuilt, so native node IDs change on success. A kept runtime camera or terrain requires opt-in owners to capture their transient data. The reply returns `transferred_state_owners` and the usual operation fields. Wait for playable separately.
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

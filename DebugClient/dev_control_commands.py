@@ -126,6 +126,11 @@ DISCARD = (
     {"action": "store_true", "default": None,
      "help": "Destroy unsaved game data and accept loss. Use only with explicit human consent."},
 )
+TRANSFER = (
+    "--transfer-live-state",
+    {"action": "store_true", "default": None,
+     "help": "Transfer an in-memory state package across compatible mod assemblies."},
+)
 
 BUILTIN_STRATEGIES = (
     CommandStrategy("status", "Show the active game, scene, process and mods."),
@@ -157,7 +162,7 @@ BUILTIN_STRATEGIES = (
         ("--path", {"type": nonempty, "help": "Path within the mod."}),
     )),
     CommandStrategy("mod.attach", "Load an installed folder mod into the current game.", (MOD, CHECKPOINT)),
-    CommandStrategy("mod.reload", "Reload a mod and affected dependents.", (MOD, CHECKPOINT, DISCARD)),
+    CommandStrategy("mod.reload", "Reload a mod and affected dependents.", (MOD, CHECKPOINT, TRANSFER, DISCARD)),
     CommandStrategy("invoke", "Call a command strategy published by a mod.", (
         ("--provider", {"required": True, "type": nonempty, "help": "Mod publishing the command."}),
         ("--command", {"required": True, "type": nonempty, "help": "Published command name."}),

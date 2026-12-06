@@ -122,3 +122,13 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## 在内存中传输兼容的场景状态
+
+在 `mod.reload` 中使用 `transfer_live_state: true`，不得同时使用检查点或丢弃选项。每个要卸载的模组须在 `AssemblyMetadata` 中仅声明一个 `Cthangover.LiveSceneTransfer` 版本，并与新程序集匹配。版本不兼容时保持原场景。
+
+核心在内存中保存最多 128 MiB JSON，不写入存档。模组通过 `IModSaveable` 与 `ModLiveSceneTransfer.IsTransferring` 提供相机或地形状态。响应包含 `transferred_state_owners`。
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

@@ -122,3 +122,13 @@ Trò chơi đặt lại trạng thái chưa lưu rồi vào lại cảnh logic h
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## Truyền trạng thái tương thích trong bộ nhớ
+
+Dùng `transfer_live_state: true` với `mod.reload`, không dùng điểm kiểm tra hoặc cờ hủy. Mỗi mod cần khai báo một lần khóa phiên bản `Cthangover.LiveSceneTransfer` trong `AssemblyMetadata`, giống nhau ở hai bản. Phiên bản không tương thích giữ nguyên cảnh.
+
+Lõi truyền tối đa 128 MiB JSON mà không ghi tệp. Chủ sở hữu dùng `IModSaveable` và `ModLiveSceneTransfer.IsTransferring` để lưu trạng thái máy quay hay địa hình nếu cần. Phản hồi có `transferred_state_owners`.
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

@@ -122,3 +122,13 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## Перенос совместимого состояния в памяти
+
+`mod.reload` принимает `transfer_live_state: true` при замене игровой сцены, без `checkpoint=true` и без разрешения на сброс. Каждый выгружаемый мод обязан один раз объявить `[assembly: AssemblyMetadata("Cthangover.LiveSceneTransfer", "1")]` с одинаковой версией в старой и подготовленной сборках. Ядро читает метаданные DLL до её активации. Если версия отсутствует, дублируется или отличается, сцена остаётся на месте.
+
+Пакет JSON до 128 МиБ принадлежит ядру и не записывается в слот. Моды отдают и принимают данные через `IModSaveable`; временные поля можно включать при `ModLiveSceneTransfer.IsTransferring`. При успехе логическая сцена пересоздаётся, ID узлов меняются. Перенос живой камеры и рельефа требует поддержки их владельцев. Ответ содержит `transferred_state_owners`; готовность к игре проверяется отдельно.
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

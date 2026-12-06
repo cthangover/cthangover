@@ -122,3 +122,13 @@ El juego reinicia el estado no guardado y vuelve a entrar en la escena lógica (
 ```json
 {"command":"mod.reload","mod":"terrain_base","destroy_unsaved_data_and_accept_loss":true,"operation_id":"<UUID>"}
 ```
+
+## Transferir el estado compatible en memoria
+
+Use `transfer_live_state: true` en `mod.reload`, sin checkpoint ni descarte. Cada mod descargado debe declarar una sola versión de `Cthangover.LiveSceneTransfer` mediante `AssemblyMetadata`, igual en ambos binarios. Una versión ausente o incompatible conserva intacta la escena.
+
+El núcleo transporta un paquete JSON de hasta 128 MiB sin escribir un archivo. Los propietarios usan `IModSaveable` y `ModLiveSceneTransfer.IsTransferring`; su lógica debe incluir cámara y terreno si se requieren. La respuesta incluye `transferred_state_owners`.
+
+```json
+{"command":"mod.reload","mod":"my_state_provider","transfer_live_state":true,"operation_id":"<UUID>"}
+```

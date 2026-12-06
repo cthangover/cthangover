@@ -323,7 +323,7 @@ namespace Cthangover.Core.Settings
         /// </summary>
         public static SavePackage BuildPackage(string saveId) => BuildPackage(saveId, requireComplete: false);
 
-        private static SavePackage BuildPackage(string saveId, bool requireComplete)
+        internal static SavePackage BuildPackage(string saveId, bool requireComplete)
         {
             if (Volatile.Read(ref applyingPackage) != 0)
             {

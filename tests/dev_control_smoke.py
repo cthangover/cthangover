@@ -22,6 +22,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Cthangover.Core.Bootstrap;
+using Cthangover.Core.Events;
 using Cthangover.Core.Mods;
 using Cthangover.Core.Mods.HotReload;
 using Cthangover.Core.Mods.Resolvers;
@@ -29,12 +30,15 @@ using Cthangover.Core.Scenes;
 using Cthangover.Core.Settings;
 using Godot;
 
+[assembly: System.Reflection.AssemblyMetadata(ModLiveSceneTransfer.VersionKey, TRANSFER_VERSION)]
+
 public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
 {
     public IReadOnlyCollection<string> Commands { get; } =
-        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "attach-scene-probe", "read-locale", EXTRA };
+        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "attach-scene-probe", "read-scene-probe", "read-locale", EXTRA };
     private static int state;
     private static bool failSave;
+    private List<float> restoredSceneProbe;
     private Texture2D texture;
     public void OnSave(ModSlot slot)
     {
@@ -43,9 +47,27 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
         var data = new DataBlob();
         data.WriteJson(state);
         slot.Data["state"] = data;
+        if (ModLiveSceneTransfer.IsTransferring)
+        {
+            var scene = ((SceneTree)Engine.GetMainLoop()).CurrentScene;
+            if (scene?.GetNodeOrNull<Node3D>("CheckpointScene") is { } live)
+            {
+                var probe = new DataBlob();
+                probe.WriteJson(ProbeValues(live));
+                slot.Data["scene_probe"] = probe;
+            }
+        }
     }
 
-    public void OnLoadVoid(ModSlot slot) => state = slot.Data["state"].ReadJson<int>();
+    public void OnLoadVoid(ModSlot slot)
+    {
+        state = slot.Data["state"].ReadJson<int>();
+        if (ModLiveSceneTransfer.IsTransferring && slot.Data.TryGetValue("scene_probe", out var probe))
+        {
+            restoredSceneProbe = probe.ReadJson<List<float>>();
+            ModEventBus.Subscribe<SceneEnteredEvent>(RestoreSceneProbe, modId: slot.Metadata.ModId);
+        }
+    }
 
     public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
     {
@@ -72,14 +94,24 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
             return Task.FromResult<JsonNode>(JsonValue.Create(state));
         if (command == "attach-scene-probe")
         {
-            var node = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
-            if (node?.GetType().Assembly != typeof(ProbeCommand).Assembly)
-            {
-                node?.Free();
-                return Task.FromResult<JsonNode>(JsonValue.Create(false));
-            }
-            context.Tree.CurrentScene.AddChild(node);
+            var node = AttachSceneProbe(context.Tree.CurrentScene);
+            if (context.Request["change_view"]?.GetValue<bool>() == true)
+                ApplyProbeValues(node, new[] { 1.25f, 3.75f, 8.5f, 51.5f, 2.25f });
             return Task.FromResult<JsonNode>(JsonValue.Create(true));
+        }
+        if (command == "read-scene-probe")
+        {
+            var scene = context.Tree.CurrentScene;
+            var node = scene.GetNodeOrNull<Node3D>("CheckpointScene");
+            if (node == null)
+                return Task.FromResult<JsonNode>(null);
+            return Task.FromResult<JsonNode>(new JsonObject
+            {
+                ["scene"] = scene.GetInstanceId(),
+                ["camera"] = node.GetNode<Camera3D>("Camera").GetInstanceId(),
+                ["terrain"] = node.GetNode<MeshInstance3D>("Terrain").GetInstanceId(),
+                ["values"] = System.Text.Json.JsonSerializer.SerializeToNode(ProbeValues(node))
+            });
         }
         if (command == "build-scene")
         {
@@ -112,13 +144,48 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
         return Task.FromResult<JsonNode>(JsonValue.Create(VALUE));
     }
 
+    private static float[] ProbeValues(Node3D scene)
+    {
+        var camera = scene.GetNode<Camera3D>("Camera");
+        var position = camera.Position;
+        return new[] { position.X, position.Y, position.Z, camera.Fov, scene.GetNode<MeshInstance3D>("Terrain").Position.Y };
+    }
+
+    private void RestoreSceneProbe(SceneEnteredEvent scene)
+    {
+        ModEventBus.Unsubscribe<SceneEnteredEvent>(RestoreSceneProbe);
+        ApplyProbeValues(AttachSceneProbe(scene.Root), restoredSceneProbe);
+        restoredSceneProbe = null;
+    }
+
+    private static Node3D AttachSceneProbe(Node root)
+    {
+        var source = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
+        if (source is not Node3D node || node.GetType().Assembly != typeof(ProbeCommand).Assembly)
+        {
+            source?.Free();
+            throw new InvalidOperationException("Could not build the checkpoint probe with the active assembly.");
+        }
+        root.AddChild(node);
+        return node;
+    }
+
+    private static void ApplyProbeValues(Node3D node, IReadOnlyList<float> values)
+    {
+        var camera = node.GetNode<Camera3D>("Camera");
+        camera.Position = new Vector3(values[0], values[1], values[2]);
+        camera.Fov = values[3];
+        node.GetNode<MeshInstance3D>("Terrain").Position = new Vector3(0, values[4], 0);
+    }
+
     private void Stop() => ApplicationExit.Quit((SceneTree)Engine.GetMainLoop());
 }
 """
 
 
-def write_probe(path, value, extra):
-    path.write_text(SOURCE.replace("VALUE", json.dumps(value)).replace("EXTRA", json.dumps(extra)), encoding="utf-8")
+def write_probe(path, value, extra, transfer_version="1"):
+    source = SOURCE.replace("VALUE", json.dumps(value)).replace("EXTRA", json.dumps(extra))
+    path.write_text(source.replace("TRANSFER_VERSION", json.dumps(transfer_version)), encoding="utf-8")
 
 
 def write_locale(directory, version, include_obsolete=False):
@@ -133,11 +200,15 @@ def write_locale(directory, version, include_obsolete=False):
 def install_checkpoint_scene(fixture):
     (fixture / "scenes").mkdir()
     (fixture / "src/CheckpointScene.cs").write_text(
-        "namespace DevelopmentProbe { public partial class CheckpointScene : Godot.Node { } }\n", encoding="utf-8"
+        "namespace DevelopmentProbe { public partial class CheckpointScene : Godot.Node3D { } }\n", encoding="utf-8"
     )
     (fixture / "scenes/dev_control_checkpoint.tscn").write_text(
         f'[gd_scene format=3]\n\n[ext_resource type="Script" path="res://mods/{MOD}/src/CheckpointScene.cs" id="1"]\n'
-        '\n[node name="CheckpointScene" type="Node"]\nscript = ExtResource("1")\n', encoding="utf-8"
+        '\n[sub_resource type="PlaneMesh" id="Plane"]\n'
+        '\n[node name="CheckpointScene" type="Node3D"]\nscript = ExtResource("1")\n'
+        '\n[node name="Camera" type="Camera3D" parent="."]\n'
+        '\n[node name="Terrain" type="MeshInstance3D" parent="."]\nmesh = SubResource("Plane")\n',
+        encoding="utf-8"
     )
 
 
@@ -346,13 +417,42 @@ def verify_checkpoint(process, before, code, home):
     assert command(process, "read-state", provider=MOD) == 42
     assert session.read_bytes() == continue_entry
     assert not list(saves.glob("__hot_reload*"))
-    verify_discard(process, status, code, saves, session, continue_entry)
+    restored = verify_transfer(process, status, code, saves, session, continue_entry)
+    verify_discard(process, restored, code, saves, session, continue_entry)
     command(process, "finish", provider=MOD)
+
+
+def verify_transfer(process, before, code, saves, session, continue_entry):
+    assert command(process, "attach-scene-probe", provider=MOD, change_view=True) is True
+    view = command(process, "read-scene-probe", provider=MOD)
+    write_probe(code, "incompatible-runtime", "transfer-routine", transfer_version="2")
+    rejected = request(process.pid, {"command": "mod.reload", "mod": MOD, "transfer_live_state": True})
+    assert not rejected["ok"] and "incompatible" in json.dumps(rejected), rejected
+    assert command(process, "status")["scene_instance"] == before["scene_instance"]
+    assert command(process, "read-scene-probe", provider=MOD) == view
+    assert command(process, "read-state", provider=MOD) == 42
+
+    write_probe(code, "transferred-runtime", "transfer-routine")
+    applied = cli(process, "mod.reload", f"--mod={MOD}", "--transfer-live-state")
+    assert applied["applied"] and not applied["leaked"], applied
+    assert MOD in applied["transferred_state_owners"], applied
+    status = wait_for_reload_scene(process, before)
+    deadline = time.monotonic() + 5
+    while (recovered := command(process, "read-scene-probe", provider=MOD)) is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert recovered is not None, "The replacement did not restore its scene probe."
+    assert recovered["values"] == view["values"]
+    assert all(recovered[field] != view[field] for field in ("scene", "camera", "terrain"))
+    assert command(process, "transfer-routine", provider=MOD) == "transferred-runtime"
+    assert command(process, "read-state", provider=MOD) == 42
+    assert session.read_bytes() == continue_entry
+    assert not list(saves.glob("__hot_reload*"))
+    assert not list(saves.glob("__live_reload*"))
+    return status
 
 
 def verify_discard(process, before, code, saves, session, continue_entry):
     flag = "destroy_unsaved_data_and_accept_loss"
-    assert command(process, "attach-scene-probe", provider=MOD) is True
     write_probe(code, "new-runtime", "discard-routine")
     for args in ({}, {flag: False}, {flag: "true"}, {flag: True, "checkpoint": True}):
         rejected = request(process.pid, {"command": "mod.reload", "mod": MOD, **args})
@@ -364,6 +464,14 @@ def verify_discard(process, before, code, saves, session, continue_entry):
     accepted = cli(process, "mod.reload", f"--mod={MOD}", "--destroy-unsaved-data-and-accept-loss")
     assert accepted["applied"] and not accepted["leaked"], accepted
     assert accepted["lost"] and before["scene"] in accepted["lost"][0], accepted
+    wait_for_reload_scene(process, before)
+    assert command(process, "discard-routine", provider=MOD) == "new-runtime"
+    assert command(process, "read-state", provider=MOD) == 0
+    assert session.read_bytes() == continue_entry
+    assert not list(saves.glob("__hot_reload*"))
+
+
+def wait_for_reload_scene(process, before):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         status = command(process, "status")
@@ -371,12 +479,9 @@ def verify_discard(process, before, code, saves, session, continue_entry):
             break
         time.sleep(0.1)
     else:
-        raise RuntimeError("The scene did not restart after the explicit discard.")
+        raise RuntimeError("The scene did not restart after the reload.")
     assert status["pid"] == before["pid"]
-    assert command(process, "discard-routine", provider=MOD) == "new-runtime"
-    assert command(process, "read-state", provider=MOD) == 0
-    assert session.read_bytes() == continue_entry
-    assert not list(saves.glob("__hot_reload*"))
+    return status
 
 
 if __name__ == "__main__":

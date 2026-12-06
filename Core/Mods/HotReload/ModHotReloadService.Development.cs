@@ -30,7 +30,7 @@ namespace Cthangover.Core.Mods.HotReload
     public partial class ModHotReloadService
     {
         internal static async Task<ModReloadResult> ReloadDevelopmentAsync(SceneTree tree, string id, bool attach,
-            bool checkpoint, bool discard, CancellationToken token)
+            bool checkpoint, bool discard, bool transfer, CancellationToken token)
         {
             var manager = ModManager.Instance;
             var reloader = ModRegistry.Instance.Reloader;
@@ -55,18 +55,26 @@ namespace Cthangover.Core.Mods.HotReload
                 if (checkpoint && !inGame)
                     throw new InvalidOperationException("A live gameplay scene is required for a checkpoint.");
                 var sceneUsesAffectedMods = !checkpoint && SceneUses(current, plan.Unload);
-                if (!checkpoint && !discard && sceneUsesAffectedMods)
+                if (!checkpoint && !discard && !transfer && sceneUsesAffectedMods)
                     throw new InvalidOperationException("The current scene owns nodes of affected mods. Retry with checkpoint=true.");
-                var anchor = checkpoint || discard ? tree.Root.GetNode<SceneManager>("SceneManager") : null;
+                var anchor = checkpoint || discard || transfer ? tree.Root.GetNode<SceneManager>("SceneManager") : null;
                 if (discard && (!inGame || !sceneUsesAffectedMods || !anchor.HasScene(scene)
                     || GameData.Instance == null))
                     throw new InvalidOperationException("A reload that replaces a live gameplay scene is required to discard unsaved data.");
                 var discarded = discard ? DescribeDiscardedState(scene) : null;
+                byte[] liveState = null;
+                if (transfer)
+                {
+                    if (!inGame || !sceneUsesAffectedMods || !anchor.HasScene(scene))
+                        throw new InvalidOperationException("A reload that replaces a live gameplay scene is required to transfer in-memory state.");
+                    ModLiveSceneTransfer.RequireCompatible(prep, plan.Unload);
+                    liveState = ModLiveSceneTransfer.Capture();
+                }
 
                 string slot = null;
                 if (checkpoint)
                     slot = SaveService.SaveHotReloadCheckpoint();
-                if (checkpoint || discard)
+                if (checkpoint || discard || transfer)
                 {
                     Cthangover.Core.UI.Menu.ModSetTransitionScreen.Show(tree);
                     await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -90,6 +98,14 @@ namespace Cthangover.Core.Mods.HotReload
                 else if (discard && result.Applied && !ApplicationExit.IsQuitting)
                 {
                     GameSession.EnterScene(anchor, anchor.HasScene(scene) ? scene : ActiveGame.EntryScene);
+                }
+                else if (transfer && result.Applied && !ApplicationExit.IsQuitting)
+                {
+                    if (!anchor.HasScene(scene))
+                        throw new InvalidOperationException($"The replacement removed live scene '{scene}'.");
+                    result.TransferredStateOwners = ModLiveSceneTransfer.Restore(liveState);
+                    anchor.Initialize();
+                    GameSession.EnterScene(anchor, scene);
                 }
                 return result;
             }

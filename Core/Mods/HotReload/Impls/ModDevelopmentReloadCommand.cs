@@ -15,19 +15,22 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         public IReadOnlyCollection<string> Commands { get; } = new[] { "mod.attach", "mod.reload" };
 
         /// <summary>Explains affected dependencies and the optional live-scene checkpoint.</summary>
-        public string Description { get; } = "mod.attach / mod.reload: stages one development mod and its affected dependencies; checkpoint=true saves and restores the live scene. For mod.reload only, destroy_unsaved_data_and_accept_loss=true requests a fresh runtime in the same scene without saving; set it only with explicit human consent.";
+        public string Description { get; } = "mod.attach / mod.reload: stages one development mod and its affected dependencies; checkpoint=true saves and restores the live scene. For mod.reload only, transfer_live_state=true carries an in-memory package if all affected mods opt in at matching versions. destroy_unsaved_data_and_accept_loss=true requests a fresh runtime without saving; set it only with explicit human consent.";
 
         /// <summary>Applies and verifies the change, then reports the files the active mod context runs.</summary>
         public async Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
         {
             var checkpoint = context.Request["checkpoint"]?.GetValue<bool>() == true;
             var discard = context.Request["destroy_unsaved_data_and_accept_loss"]?.GetValue<bool>() == true;
+            var transfer = context.Request["transfer_live_state"]?.GetValue<bool>() == true;
             if (discard && (checkpoint || command != "mod.reload"))
                 throw new ArgumentException("destroy_unsaved_data_and_accept_loss is only valid for mod.reload without a checkpoint.");
+            if (transfer && (checkpoint || discard || command != "mod.reload"))
+                throw new ArgumentException("transfer_live_state is exclusive to mod.reload without a checkpoint or explicit discard.");
             var mod = context.ModId();
             var watch = Stopwatch.StartNew();
             var reload = await ModHotReloadService.ReloadDevelopmentAsync(context.Tree, mod,
-                command == "mod.attach", checkpoint, discard, token);
+                command == "mod.attach", checkpoint, discard, transfer, token);
             if (reload.Applied)
                 context.MarkChanged();
             context.Succeeded = reload.Applied && reload.Leaked.Count == 0;
@@ -45,6 +48,8 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             };
             if (discard)
                 reply["lost"] = JsonSerializer.SerializeToNode(reload.DiscardedState);
+            if (transfer)
+                reply["transferred_state_owners"] = JsonSerializer.SerializeToNode(reload.TransferredStateOwners);
             return reply;
         }
     }
