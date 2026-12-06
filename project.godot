@@ -90,6 +90,7 @@ common/enable_pause_aware_picking=true
 
 [rendering]
 
+limits/global_shader_variables/buffer_size=262144
 textures/canvas_textures/default_texture_filter=0
 viewport/hdr_2d=true
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
