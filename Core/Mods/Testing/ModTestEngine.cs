@@ -138,6 +138,8 @@ namespace Cthangover.Core.Mods.Testing
             // time with MissingMethodException.
             var hash = ModHasher.ComputeHash(sources, "tests;pdb=named;paths=abs;framework=" + Compilation.FrameworkReferencePack.CacheSignature + ";core=" + coreSignature + ";prod=" + ProductionSignature(mod));
             var cachedPath = Path.Combine(testRoot, $"{mod.Id}__tests_{hash}.dll");
+            if (Compilation.ModAssemblyCache.FindReadOnlyPair(cachedPath) is { } readOnly)
+                return ModAssemblyLoader.LoadTestAssembly(readOnly, mod.Id);
 
             // Missing PDB = pre-§9.2 cache entry: recompile once to gain symbols.
             using var cacheEntry = Compilation.AssemblyCacheEntry.Acquire(cachedPath, cancellationToken);

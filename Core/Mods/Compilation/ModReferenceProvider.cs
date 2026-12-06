@@ -128,6 +128,8 @@ namespace Cthangover.Core.Mods.Compilation
             // (CS0121 ambiguous extension calls in mods with moved types).
             var assemblyCacheDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ModAssemblyCache.CacheRoot));
             var testAssemblyCacheDir = Path.GetFullPath(Path.Combine(assemblyCacheDir, "..", "test_assemblies"));
+            var readOnlyAssemblyDir = RuntimeCacheBase.GetDirectory("assemblies");
+            var readOnlyTestDir = RuntimeCacheBase.GetDirectory("test_assemblies");
             var searchedDirs = new HashSet<string>();
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -137,7 +139,9 @@ namespace Cthangover.Core.Mods.Compilation
                     if (string.IsNullOrEmpty(dir))
                         continue;
                     if (dir.Equals(assemblyCacheDir, StringComparison.OrdinalIgnoreCase) ||
-                        dir.Equals(testAssemblyCacheDir, StringComparison.OrdinalIgnoreCase))
+                        dir.Equals(testAssemblyCacheDir, StringComparison.OrdinalIgnoreCase) ||
+                        dir.Equals(readOnlyAssemblyDir, StringComparison.OrdinalIgnoreCase) ||
+                        dir.Equals(readOnlyTestDir, StringComparison.OrdinalIgnoreCase))
                         continue;
                     if (searchedDirs.Add(dir))
                     {
@@ -205,7 +209,9 @@ namespace Cthangover.Core.Mods.Compilation
                 }
             }
 
-            if (searchedDirs.Add(ModAssemblyCache.CacheRoot) && Directory.Exists(ModAssemblyCache.CacheRoot))
+            var cacheDirectories = new[] { ModAssemblyCache.CacheRoot, readOnlyAssemblyDir }
+                .Where(directory => Directory.Exists(directory) && searchedDirs.Add(directory)).ToArray();
+            if (cacheDirectories.Length != 0)
             {
                 GameLogger.Log("MODS_COMPILE", $"AddCoreReferences: scanning mod cache dir '{ModAssemblyCache.CacheRoot}'");
 
@@ -220,7 +226,8 @@ namespace Cthangover.Core.Mods.Compilation
                 var newestById = knownModIds != null
                     ? new Dictionary<string, (string Path, DateTime Modified)>(StringComparer.OrdinalIgnoreCase)
                     : null;
-                foreach (var dll in Directory.GetFiles(ModAssemblyCache.CacheRoot, "*.dll"))
+                foreach (var dll in cacheDirectories.SelectMany(directory => Directory.EnumerateFiles(directory, "*.dll"))
+                    .DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
                 {
                     var fileName = Path.GetFileName(dll);
 

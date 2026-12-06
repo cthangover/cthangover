@@ -132,7 +132,8 @@ namespace Cthangover.Core.Mods.Compilation
             // (ModCompiler.DependencyClosure); entries built against every mod
             // could hide an undeclared dependency and must not be reused.
             var generationPath = Path.Combine(CacheRoot, modId + ".generation");
-            var generation = ReadGeneration(generationPath);
+            var generation = ReadGeneration(File.Exists(generationPath)
+                ? generationPath : ReadOnlyCounterpart(generationPath));
             var hash = ModHasher.ComputeHash(sourceList, (dependencySignature ?? string.Empty) + ";core=" + CoreAssemblyContract.CacheSignature + ";codegen=" + codegenMarker + ";pdb=named;refs=depends;framework=" + FrameworkReferencePack.CacheSignature + ";generation=" + generation,
                 System.Environment.GetEnvironmentVariable("CTHANGOVER_TEST_PROJECT"));
             return Path.Combine(CacheRoot, $"{modId}_{hash}.dll");
@@ -159,8 +160,10 @@ namespace Cthangover.Core.Mods.Compilation
         /// </summary>
         public static Assembly TryLoadCached(string cachedPath, string modId = null)
         {
-            if (!IsUsableHit(cachedPath))
+            var readOnly = FindReadOnlyPair(cachedPath);
+            if (readOnly == null && !IsUsableHit(cachedPath))
                 return null;
+            cachedPath = readOnly ?? cachedPath;
 
             GameLogger.Log("MODS_COMPILE", $"ModCompiler.Compile: loading cached {cachedPath}");
             // Disk load (not byte load) keeps the module file-backed, so the
@@ -182,6 +185,25 @@ namespace Cthangover.Core.Mods.Compilation
         {
             using var entry = AssemblyCacheEntry.Acquire(cachedPath);
             return IsUsableHit(entry, cachedPath);
+        }
+
+        internal static string ReadOnlyCounterpart(string path)
+        {
+            var localDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(CacheRoot));
+            var parent = Path.GetDirectoryName(Path.GetFullPath(path));
+            var category = string.Equals(parent, localDirectory, StringComparison.OrdinalIgnoreCase) ? "assemblies"
+                : string.Equals(parent, Path.GetFullPath(Path.Combine(localDirectory, "..", "test_assemblies")),
+                    StringComparison.OrdinalIgnoreCase) ? "test_assemblies" : null;
+            var directory = category == null ? null : RuntimeCacheBase.GetDirectory(category);
+            return directory == null ? null : Path.Combine(directory, Path.GetFileName(path));
+        }
+
+        internal static string FindReadOnlyPair(string path)
+        {
+            if (!ModConfig.Instance.UseAssemblyCache || File.Exists(path) && File.Exists(Path.ChangeExtension(path, ".pdb")))
+                return null;
+            var fallback = ReadOnlyCounterpart(path);
+            return File.Exists(fallback) && File.Exists(Path.ChangeExtension(fallback, ".pdb")) ? fallback : null;
         }
 
         /// <summary>Checks policy under the caller's existing lease, so compilation can retain it through publication.</summary>
@@ -216,11 +238,12 @@ namespace Cthangover.Core.Mods.Compilation
         /// </summary>
         public static bool InvalidateCache(string modId)
         {
-            if (!Directory.Exists(CacheRoot))
+            var fallback = RuntimeCacheBase.GetDirectory("assemblies");
+            if (!(Directory.Exists(CacheRoot) && Directory.EnumerateFiles(CacheRoot, modId + "_*.dll").Any())
+                && !(Directory.Exists(fallback) && Directory.EnumerateFiles(fallback, modId + "_*.dll").Any()))
                 return false;
             var generation = Path.Combine(CacheRoot, modId + ".generation");
             using var lease = AssemblyCacheEntry.Acquire(generation);
-            if (!Directory.EnumerateFiles(CacheRoot, modId + "_*.dll").Any()) return false;
             var temporary = generation + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {

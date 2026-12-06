@@ -19,6 +19,13 @@ namespace Cthangover.Core.Mods.Compilation
             var targetHash = SHA256.HashData(Encoding.UTF8.GetBytes(FrameworkReferencePack.TargetFramework + ";" + Convert.ToHexString(hash)));
             var key = Convert.ToHexString(targetHash).Substring(0, 16).ToLowerInvariant();
             var path = Path.Combine(cacheRoot, $"{modId}_dll_{key}_{Path.GetFileName(filePath)}");
+            if (!File.Exists(path) && Utils.RuntimeCacheBase.GetDirectory("assemblies") != null
+                && ModAssemblyCache.ReadOnlyCounterpart(path) is { } fallback && File.Exists(fallback))
+            {
+                using var input = File.OpenRead(fallback);
+                if (input.Length == bytes.Length && SHA256.HashData(input).AsSpan().SequenceEqual(hash))
+                    return fallback;
+            }
             using var lease = AssemblyCacheEntry.Acquire(path, cancellationToken);
             if (File.Exists(path))
             {

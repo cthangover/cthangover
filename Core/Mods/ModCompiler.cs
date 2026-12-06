@@ -378,6 +378,12 @@ namespace Cthangover.Core.Mods
                 + ";optimization=" + optimization;
             var cachedPath = ModAssemblyCache.BuildCachePath(modId, sourceList, bindingSignature, generators != null 
                 && generators.Length > 0);
+            if (ModAssemblyCache.FindReadOnlyPair(cachedPath) is { } readOnly)
+            {
+                ModAssemblyCache.CurrentArtifacts[modId] = readOnly;
+                ModAssemblyCache.RecordDecision(modId, "hit", readOnly, "read_only_base");
+                return readOnly;
+            }
             using var cacheEntry = AssemblyCacheEntry.Acquire(cachedPath, cancellationToken);
             var hadArtifacts = cacheEntry.HasArtifacts;
             if (ModAssemblyCache.IsUsableHit(cacheEntry, cachedPath))
