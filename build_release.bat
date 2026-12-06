@@ -158,6 +158,12 @@ if "%PLATFORM%"=="linux" (
 
 "%PYTHON_BIN%" tests\verify_release_runtime.py "%OUT%" "%RID%"
 if errorlevel 1 exit /b 1
+if "%PLATFORM%"=="windows" (
+    "%PYTHON_BIN%" tools\prebuild_mod_assemblies.py "%OUT%" "%RID%"
+) else (
+    wsl --cd "%CD%" python3 tools/prebuild_mod_assemblies.py releases/linux "%RID%"
+)
+if errorlevel 1 exit /b 1
 
 if "%ARCHIVE%"=="0" exit /b 0
 if "%PLATFORM%"=="windows" (

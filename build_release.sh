@@ -107,6 +107,13 @@ build() {
     copy_tree config      "$out/config"
     copy_tree DebugClient "$out/DebugClient" --exclude='__pycache__'
     "${PYTHON_BIN:-python3}" tests/verify_release_runtime.py "$out" "$rid"
+    if [ "$platform" = windows ] && [ "$(uname -s)" = Linux ]; then
+        win_path="$(command -v wslpath)" || { echo "Windows assembly preparation needs the native Windows launcher; run build_release.bat windows on Windows." >&2; exit 1; }
+        "${WINDOWS_PYTHON_BIN:-python.exe}" "$("$win_path" -w "$PWD/tools/prebuild_mod_assemblies.py")" \
+            "$("$win_path" -w "$PWD/$out")" "$rid"
+    else
+        "${PYTHON_BIN:-python3}" tools/prebuild_mod_assemblies.py "$out" "$rid"
+    fi
 
     if [ "$ARCHIVE" -eq 1 ]; then
         local name="cthangover-$VERSION-$platform"
