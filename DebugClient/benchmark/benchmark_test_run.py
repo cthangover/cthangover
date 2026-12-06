@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Run startup tests on the leased host and return only the selected protocol metadata."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import os
+import subprocess
+import sys
+import time
+import uuid
+
+from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS, TEST_REPORT_MODES
+
+
+def request(client, pid, command, **arguments):
+    payload = {"command": command, **arguments}
+    result = subprocess.run(
+        [sys.executable, "-B", str(client), "--pid", str(pid), "--connect-timeout", "2", "raw", "-"],
+        input=json.dumps(payload),
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        capture_output=True,
+        timeout=10,
+    )
+    if not result.stdout:
+        raise OSError(result.stderr.strip() or f"DebugHost client exited {result.returncode}")
+    reply = json.loads(result.stdout)
+    if not reply.get("ok"):
+        raise RuntimeError(reply.get("error") or reply.get("result") or "DebugHost rejected the request")
+    return reply["result"]
+
+
+def wait_for_report(client, process, seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"Godot exited {process.returncode} before delivering a test report.")
+        try:
+            status = request(client, process.pid, "tests.status")
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            # The pipe can open after startup or be briefly unavailable during test
+            # compilation. Do not retry a rejected command after a protocol reply.
+            time.sleep(1)
+            continue
+        if status["state"] == "completed":
+            return status
+        time.sleep(1)
+    raise TimeoutError("No completed in-memory test report within the host block.")
+
+
+def report_pages(client, pid, run_id, view, rows, cursor_key):
+    cursor = 0
+    while cursor is not None:
+        page = request(client, pid, "tests.results", run_id=run_id, view=view, limit=30, **{cursor_key: cursor})
+        yield from page[rows]
+        next_cursor = page.get("next")
+        if next_cursor is not None and next_cursor <= cursor:
+            raise RuntimeError(f"The {view} cursor failed to advance.")
+        cursor = next_cursor
+
+
+def close_owned_after_report(client, process):
+    if process.poll() is not None:
+        return process.returncode
+    operation = str(uuid.uuid4())
+    try:
+        receipt = request(client, process.pid, "app.quit", operation_id=operation)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        # Legacy startup may close on its own after acknowledgement. If it stays
+        # live, recover the original operation instead of sending a second request.
+        try:
+            return process.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            receipt = request(client, process.pid, "operation.status", operation_id=operation)
+            if not receipt.get("response", {}).get("result", {}).get("accepted", False):
+                raise RuntimeError("The original shutdown operation did not confirm acceptance.") from error
+    if "accepted" in receipt and not receipt["accepted"]:
+        raise RuntimeError("The game refused normal app.quit.")
+    return process.wait(timeout=20)
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lease-marker", type=Path, required=True)
+    parser.add_argument("--project", type=Path, required=True)
+    parser.add_argument("--engine", type=Path, required=True)
+    cache = parser.add_mutually_exclusive_group()
+    cache.add_argument("--warm-profile", type=Path)
+    cache.add_argument("--cold", action="store_true", help="Use private caches and delete them after exit.")
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--preset", default="high", choices=GRAPHICS_PRESETS)
+    parser.add_argument("--game", required=True)
+    parser.add_argument("--fixture", required=True)
+    parser.add_argument("--suite", required=True)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--filter")
+    selection.add_argument("--filter-file", type=Path)
+    parser.add_argument("--report-wait", type=int, default=60)
+    parser.add_argument("--run-timeout", type=int, default=310)
+    parser.add_argument("--logs", default="off", choices=TEST_REPORT_MODES)
+    parser.add_argument("--native-log", type=Path)
+    parser.add_argument("--toc", action="store_true", help="Include attachment metadata, without blobs.")
+    return parser.parse_args()
+
+
+def main():
+    args = arguments()
+    game = [
+        f"--game={args.game}", "--new", f"--itest={args.fixture}", "--run-tests",
+        f"--mod={args.suite}", "--no-hot-reload",
+    ]
+    selection = args.filter_file.read_text(encoding="utf-8-sig").strip() if args.filter_file else args.filter
+    if selection:
+        game.append(f"--test-filter={selection}")
+    client = args.project / "DebugClient" / "dev_control.py"
+    if not client.is_file():
+        raise ValueError(f"Missing DebugHost client: {client}")
+
+    directories = () if args.cold else CACHE_DIRECTORIES
+    with BenchmarkProfile(args.lease_marker, warm_profile=args.warm_profile, preset=args.preset,
+                          cache_directories=directories) as profile:
+        if args.snapshot:
+            profile.mount_snapshots(args.snapshot)
+        process = profile.launch(
+            args.engine,
+            args.project,
+            game,
+            engine_arguments=("--windowed", "--resolution", "1440x900", "res://scenes/menu/launcher.tscn"),
+            report_wait=args.report_wait,
+            logs=args.logs,
+            native_log=args.native_log,
+        )
+        report = None
+        try:
+            status = wait_for_report(client, process, args.run_timeout)
+            run_id = status["run_id"]
+            outcomes = list(report_pages(client, process.pid, run_id, "outcomes", "outcomes", "offset"))
+            report = {"status": status, "outcomes": outcomes}
+            if args.toc:
+                report["toc"] = list(report_pages(client, process.pid, run_id, "toc", "entries", "after"))
+            # The caller-side copy survives acknowledging the process-local report.
+            acknowledgement = request(
+                client, process.pid, "tests.results.ack", run_id=run_id, operation_id=str(uuid.uuid4())
+            )
+            if not acknowledgement["acknowledged"]:
+                raise RuntimeError(f"Mod-test report {run_id} was not released.")
+        finally:
+            try:
+                code = close_owned_after_report(client, process)
+            finally:
+                if report is not None:
+                    if process.poll() is not None:
+                        report["private_profile_before_cleanup"] = profile.overlay_usage()
+                    print(json.dumps(report, ensure_ascii=True), flush=True)
+        return 0 if status["success"] and code == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

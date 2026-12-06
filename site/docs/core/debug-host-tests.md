@@ -29,3 +29,9 @@ In the in-memory launch, `--test-log-files=off` is the default for managed log f
 ## Finish a dedicated run
 
 Set `--test-report-wait=60` to leave the completed process available for 60 seconds. The accepted range is 1–600 seconds. Poll `tests.status`, retrieve the needed result pages, acknowledge the run and call `app.quit`. After acknowledgement the client has up to five seconds, bounded by the original deadline, to send the shutdown request. At timeout the launcher exits normally with the test success or failure exit code. For a client-requested quit use the report's `success` field as the test verdict and the process exit code as the cleanup verdict.
+
+## Reuse a benchmark cache
+
+`DebugClient/benchmark/benchmark_test_run.py` starts a dedicated test launch from an exclusive host lease. Check that the desktop is free first, supply your existing `--lease-marker`, and hold the lease until the owned process has exited. The wrapper prints outcomes and, with `--toc`, attachment metadata. It acknowledges the result, requests normal exit without a discard flag, and removes its private settings, saves, scratch data and native log after exit. A process still alive leaves its lease receipt available to the calling harness.
+
+By default the wrapper reuses three cache directories (assemblies, models and model pages) from one benchmark profile under the OS temporary directory. They are writable under the exclusive lease. Use `--cold` to keep those directories private to the run, or `--warm-profile` to name a specific shared benchmark profile. With no explicit `--native-log` export, the native logger's files stay in the disposable profile. Use `--help` for the project, engine, fixture, suite and test selectors.
