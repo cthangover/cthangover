@@ -61,7 +61,7 @@ namespace Cthangover.Core.Mods.HotReload
                 if (discard && (!inGame || !sceneUsesAffectedMods || !anchor.HasScene(scene)
                     || GameData.Instance == null))
                     throw new InvalidOperationException("A reload that replaces a live gameplay scene is required to discard unsaved data.");
-                var discarded = discard ? DescribeDiscardedState(scene) : null;
+                var discarded = discard ? UnsavedState.DescribeGameplay(scene).ToArray() : null;
                 byte[] liveState = null;
                 if (transfer)
                 {
@@ -115,19 +115,6 @@ namespace Cthangover.Core.Mods.HotReload
                     reloader.Discard(prep);
                 IsReloadRunning = false;
             }
-        }
-
-        private static string[] DescribeDiscardedState(string scene)
-        {
-            var lost = new List<string>
-            {
-                scene + ": live scene instances (including the current camera and scene-local changes)",
-                "Unsaved runtime progress",
-                "Dormant gameplay state held in memory"
-            };
-            foreach (var owner in AppServices.Current.Resettables)
-                lost.Add("Unsaved state owned by " + owner.Id);
-            return lost.ToArray();
         }
 
         private static bool SceneUses(Node scene, IReadOnlyList<string> mods)

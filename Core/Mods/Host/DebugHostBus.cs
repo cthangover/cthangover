@@ -102,6 +102,10 @@ namespace Cthangover.Core.Mods.Host
         /// for the game thread. A retry using the same ID cannot run the command twice.
         /// </summary>
         public Task<JsonObject> RequestAsync(JsonObject payload, long connection, CancellationToken cancellationToken)
+            => RequestAsync(payload, connection, cancellationToken, null);
+
+        internal Task<JsonObject> RequestAsync(JsonObject payload, long connection, CancellationToken cancellationToken,
+            Task<bool> responseWritten)
         {
             ArgumentNullException.ThrowIfNull(payload);
             if (cancellationToken.IsCancellationRequested)
@@ -141,7 +145,7 @@ namespace Cthangover.Core.Mods.Host
 
                 completion = operation?.Completion ?? new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
                 inbound.Enqueue(new DebugHostPacket(DebugHostPacketKind.Request, connection, string.Empty,
-                    request, completion, cancellationToken, operation));
+                    request, completion, cancellationToken, operation, responseWritten));
             }
 
             return operation != null ? operation.WaitAsync(cancellationToken) : completion.Task.WaitAsync(cancellationToken);

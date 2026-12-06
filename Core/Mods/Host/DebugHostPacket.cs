@@ -28,6 +28,7 @@ namespace Cthangover.Core.Mods.Host
         internal TaskCompletionSource<JsonObject> Completion { get; }
         internal CancellationToken Cancellation { get; }
         internal DebugHostOperation Operation { get; }
+        internal Task<bool> ResponseWritten { get; }
 
         /// <summary>Associates an event or transport-owned request with its routing information.</summary>
         public DebugHostPacket(DebugHostPacketKind kind, long connection, string topic, JsonObject payload)
@@ -36,7 +37,8 @@ namespace Cthangover.Core.Mods.Host
         }
 
         internal DebugHostPacket(DebugHostPacketKind kind, long connection, string topic, JsonObject payload,
-            TaskCompletionSource<JsonObject> completion, CancellationToken cancellation, DebugHostOperation operation)
+            TaskCompletionSource<JsonObject> completion, CancellationToken cancellation, DebugHostOperation operation,
+            Task<bool> responseWritten = null)
         {
             Kind = kind;
             Connection = connection;
@@ -45,6 +47,7 @@ namespace Cthangover.Core.Mods.Host
             Completion = completion;
             Cancellation = cancellation;
             Operation = operation;
+            ResponseWritten = responseWritten;
         }
     }
 }

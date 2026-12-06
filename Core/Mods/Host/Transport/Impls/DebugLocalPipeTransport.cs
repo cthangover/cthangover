@@ -150,16 +150,18 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
         private async Task ServeClientAsync(NamedPipeServerStream pipe, DebugHostBus bus, CancellationToken token)
         {
             long connection = 0;
+            var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
                 await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
                 connection = bus.OpenConnection(Name);
-                var answer = await ReadAndDispatchAsync(pipe, bus, connection, token).ConfigureAwait(false);
+                var answer = await ReadAndDispatchAsync(pipe, bus, connection, written.Task, token).ConfigureAwait(false);
                 using var writeDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 writeDeadline.CancelAfter(IoTimeout);
                 var bytes = Encoding.UTF8.GetBytes(answer.ToJsonString() + "\n");
                 await pipe.WriteAsync(bytes, writeDeadline.Token).ConfigureAwait(false);
                 await pipe.FlushAsync(writeDeadline.Token).ConfigureAwait(false);
+                written.TrySetResult(true);
             }
             catch (Exception error) when (!token.IsCancellationRequested
                 && (error is IOException or UnauthorizedAccessException or OperationCanceledException))
@@ -168,13 +170,14 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
             }
             finally
             {
+                written.TrySetResult(false);
                 if (connection != 0)
                     bus.CloseConnection(connection);
             }
         }
 
         private static async Task<JsonObject> ReadAndDispatchAsync(Stream pipe, DebugHostBus bus, long connection,
-            CancellationToken token)
+            Task<bool> responseWritten, CancellationToken token)
         {
             JsonObject request;
             using (var readDeadline = CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -194,7 +197,7 @@ namespace Cthangover.Core.Mods.Host.Transport.Impls
                 }
             }
 
-            return await bus.RequestAsync(request, connection, token).ConfigureAwait(false);
+            return await bus.RequestAsync(request, connection, token, responseWritten).ConfigureAwait(false);
         }
 
         private static async Task<JsonObject> ReadRequestAsync(Stream source, CancellationToken token)

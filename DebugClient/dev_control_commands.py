@@ -134,6 +134,9 @@ TRANSFER = (
 
 BUILTIN_STRATEGIES = (
     CommandStrategy("status", "Show the active game, scene, process and mods."),
+    CommandStrategy("app.quit", "Request normal application shutdown after the acknowledgement.", (
+        ("--operation-id", {"required": True, "help": "Unique operation UUID."}), DISCARD,
+    )),
     CommandStrategy("commands", "List the game's registered command strategies.", (
         ("--mod", {"type": mod_id, "help": "List commands published by this mod."}),
     )),

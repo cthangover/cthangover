@@ -111,6 +111,20 @@ Check `mapping_complete`, `unmapped`, and `preview_succeeded`. A completed reque
 - [Mod configuration](../mods/configs/mod_config.md)
 - [Developer tools](../mods/editor_tools/)
 
+## Close the application
+
+`app.quit` requests the same application shutdown as closing the game window. Send a new `operation_id` UUID. The local development pipe and the `debug_client` MCP `run` tool send the reply before starting shutdown. A successful acknowledgement has `result.accepted=true` and `result.code="shutdown_accepted"`. The endpoint then goes away and the process normally exits with code 0. Check the process separately for completion, cleanup failures or a timeout. The command never terminates the process forcibly.
+
+```json
+{"command":"app.quit","operation_id":"96753f52-b676-41a3-aea3-91463a52713f"}
+```
+
+If a registered document is dirty or a live gameplay scene holds volatile state, the reply has `ok=false`, `result.code="unsaved_state"` and the descriptions in `result.unsaved`. The process and its documents stay open. The plant workshop registers the recipe, seed and draft photos. Gameplay uses the same loss descriptions as a reload without a checkpoint. Other editors must register their own state before the command can report it.
+
+An explicit `destroy_unsaved_data_and_accept_loss=true` in this request authorizes closing and lists the discarded state in `result.lost`. Use the flag only with explicit human consent for this request. Close a process you did not start only at the owner's direct request. The flag is never inferred from environment variables, launch arguments or settings.
+
+The dispatcher requires a transport that confirms its write. A timeout or disconnect before a confirmed reply leaves the process open. If the command is still needed after such a failure, first verify the process is still running, then use a new operation ID. The acknowledgement describes acceptance, not finished exit. `--no-development-control` disables the command.
+
 ## Reload a scene and discard unsaved data
 
 Use only with explicit human consent for this request. An agent must never set the flag on its own. `mod.reload` accepts the optional JSON boolean `destroy_unsaved_data_and_accept_loss` only from the current request. Omit it or use `false` for the usual refusal when the scene owns nodes from the affected assembly. `true` is accepted only when the reload replaces a live gameplay scene, and cannot be combined with `checkpoint=true` or used for `mod.attach`.

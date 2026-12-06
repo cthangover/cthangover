@@ -9,6 +9,7 @@ namespace Cthangover.Core.Mods.Host
     using Cthangover.Core.Games;
     using Cthangover.Core.Games.LaunchParameters;
     using Cthangover.Core.Mods.HotReload;
+    using Cthangover.Core.Mods.HotReload.Impls;
     using Cthangover.Core.Utils;
     using Godot;
 
@@ -39,6 +40,11 @@ namespace Cthangover.Core.Mods.Host
         /// execution or signals cancellation to an already running strategy.
         /// </summary>
         public static Task<JsonObject> ExecuteAsync(JsonObject request, CancellationToken cancellationToken = default)
+            => ExecuteWithReplyAsync(request, null, cancellationToken);
+
+        /// <summary>Submits a request from a transport that confirms its complete response was written and flushed.</summary>
+        public static Task<JsonObject> ExecuteWithReplyAsync(JsonObject request, Task<bool> responseWritten,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
             if (cancellationToken.IsCancellationRequested)
@@ -46,7 +52,7 @@ namespace Cthangover.Core.Mods.Host
 
             var host = Current;
             return host != null
-                ? host.bus.RequestAsync(request, 0, cancellationToken)
+                ? host.bus.RequestAsync(request, 0, cancellationToken, responseWritten)
                 : Task.FromResult(Failure("The debug host is not ready.", "host_unavailable"));
         }
 
@@ -127,8 +133,19 @@ namespace Cthangover.Core.Mods.Host
                         + " (active " + bus.ActiveConnections + ")");
                 }
 
-                var answer = await ModDevelopmentCommands.ExecuteAsync(GetTree(), packet.Payload, cancellation.Token);
+                var quit = ModDevelopmentQuitCommand.Matches(packet.Payload);
+                if (quit && packet.ResponseWritten == null)
+                {
+                    Complete(packet, Failure("app.quit requires a transport that confirms response delivery.",
+                        "reply_confirmation_required"));
+                    return;
+                }
+
+                var tree = GetTree();
+                var answer = await ModDevelopmentCommands.ExecuteAsync(tree, packet.Payload, cancellation.Token);
                 Complete(packet, answer);
+                if (quit && answer["ok"]?.GetValue<bool>() == true)
+                    await QuitAfterReply(tree, packet.ResponseWritten, cancellation.Token);
             }
             catch (OperationCanceledException error) when (packet.Cancellation.IsCancellationRequested)
             {
@@ -147,6 +164,22 @@ namespace Cthangover.Core.Mods.Host
             {
                 finished.TrySetResult();
             }
+        }
+
+        private static async Task QuitAfterReply(SceneTree tree, Task<bool> responseWritten, CancellationToken cancellation)
+        {
+            try
+            {
+                if (await responseWritten.WaitAsync(TimeSpan.FromSeconds(6), cancellation))
+                {
+                    ApplicationExit.Quit(tree);
+                    return;
+                }
+            }
+            catch (Exception error) when (error is TimeoutException or OperationCanceledException)
+            {
+            }
+            DebugHostInstance.Log("app.quit cancelled before the response was flushed.", LogLevel.Warning);
         }
 
         private void Complete(DebugHostPacket packet, JsonObject answer)
