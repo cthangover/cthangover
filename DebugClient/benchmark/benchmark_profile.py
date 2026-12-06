@@ -191,8 +191,8 @@ class BenchmarkProfile:
             command.extend(("--log-file", str(native_log)))
         command.extend(("--", *user_arguments))
         if report_wait is not None:
-            if type(report_wait) is not int or report_wait <= 0:
-                raise ValueError("A positive result wait is required.")
+            if type(report_wait) is not int or not 1 <= report_wait <= 600:
+                raise ValueError("The report wait must be between 1 and 600 seconds.")
             owned = {"--test-results-in-memory", "--test-report-wait", "--test-log-files", "--no-development-control"}
             switches = {arg.split("=", 1)[0] for arg in user_arguments}
             if switches & owned:

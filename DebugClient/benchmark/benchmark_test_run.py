@@ -79,7 +79,13 @@ def close_owned_after_report(client, process):
                 raise RuntimeError("The original shutdown operation did not confirm acceptance.") from error
     if "accepted" in receipt and not receipt["accepted"]:
         raise RuntimeError("The game refused normal app.quit.")
-    return process.wait(timeout=20)
+    try:
+        return process.wait(timeout=20)
+    except subprocess.TimeoutExpired as error:
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=12)
+        raise TimeoutError(f"Owned benchmark PID {process.pid} exceeded the acknowledged shutdown timeout.") from error
 
 
 def arguments():

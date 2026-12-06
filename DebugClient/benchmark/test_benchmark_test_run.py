@@ -1,6 +1,7 @@
 """Protocol paging and close path without starting Godot."""
 
 from pathlib import Path
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
@@ -36,6 +37,23 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertEqual(request.call_args.args[2], "app.quit")
         self.assertEqual(set(request.call_args.kwargs), {"operation_id"})
         process.kill.assert_not_called()
+
+    def test_refusal_never_terminates_the_process(self):
+        process = Mock(pid=17)
+        process.poll.return_value = None
+        with patch.object(wrapper, "request", return_value={"accepted": False}):
+            with self.assertRaisesRegex(RuntimeError, "refused"):
+                wrapper.close_owned_after_report(Path("fake.py"), process)
+        process.kill.assert_not_called()
+
+    def test_acknowledged_exit_timeout_cleans_up_but_reports_failure(self):
+        process = Mock(pid=17)
+        process.poll.return_value = None
+        process.wait.side_effect = [subprocess.TimeoutExpired("game", 20), 1]
+        with patch.object(wrapper, "request", return_value={"accepted": True}):
+            with self.assertRaisesRegex(TimeoutError, "acknowledged shutdown timeout"):
+                wrapper.close_owned_after_report(Path("fake.py"), process)
+        process.kill.assert_called_once_with()
 
 
 if __name__ == "__main__":
