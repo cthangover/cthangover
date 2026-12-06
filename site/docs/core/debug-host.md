@@ -129,6 +129,8 @@ An explicit `destroy_unsaved_data_and_accept_loss=true` in this request authoriz
 
 The dispatcher requires a transport that confirms its write. A timeout or disconnect before a confirmed reply leaves the process open. If the command is still needed after such a failure, first verify the process is still running, then use a new operation ID. The acknowledgement describes acceptance, not finished exit. `--no-development-control` disables the command.
 
+For shutdown diagnostics, the `BOOT` category at debug level records each preparation handler and the boundaries before finalizer draining and the scene-tree exit request. Enable a temporary diagnostic log if these lines are needed after the endpoint closes. Confirm the owned PID has exited separately, even after the last stage is logged.
+
 ## Reload a scene and discard unsaved data
 
 Use only with explicit human consent for this request. An agent must never set the flag on its own. `mod.reload` accepts the optional JSON boolean `destroy_unsaved_data_and_accept_loss` only from the current request. Omit it or use `false` for the usual refusal when the scene owns nodes from the affected assembly. `true` is accepted only when the reload replaces a live gameplay scene, and cannot be combined with `checkpoint=true` or used for `mod.attach`.
