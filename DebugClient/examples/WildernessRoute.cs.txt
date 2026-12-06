@@ -25,12 +25,13 @@ public sealed class WildernessRoute : IDebugRuntimeScript
     private const long ReviewTick = 720;
     private const string WeatherOwner = "wilderness_route_review";
     private const string Output = @"__OUTPUT__";
+    private const string CaptureAttachments = "__ATTACH_FRAMES__";
 
     public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token)
     {
         using var report = ModTestMeasurement.Begin("wilderness-route", Tier);
         var tree = context.Tree;
-        var terrain = TerrainLifetime.LiveSessions.Single(session => session.Ready && session.Data.World.ID == "ognishchanin/wilderness");
+        var terrain = await WaitForTerrain(tree, token);
         var viewport = tree.Root;
         var original = viewport.GetCamera3D() ?? throw new InvalidOperationException("No playable camera");
         var graphics = Graphics3dSession.Current ?? throw new InvalidOperationException("Graphics presets are unavailable");
@@ -124,6 +125,19 @@ public sealed class WildernessRoute : IDebugRuntimeScript
         return new JsonObject { ["pid"] = System.Environment.ProcessId, ["run_id"] = report.RunId };
     }
 
+    private static async Task<TerrainSession> WaitForTerrain(SceneTree tree, CancellationToken token)
+    {
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            var terrain = TerrainLifetime.LiveSessions.FirstOrDefault(session =>
+                session.Ready && session.Data.World.ID == "ognishchanin/wilderness");
+            if (terrain != null && Scene3dHost.Current?.Playable == true)
+                return terrain;
+            await Frame(tree, token);
+        }
+    }
+
     private static Node3D AddScale(TerrainSession terrain)
     {
         var root = new Node3D { Name = "MeadowScaleStaff" };
@@ -203,12 +217,20 @@ public sealed class WildernessRoute : IDebugRuntimeScript
             samples.Add(new JsonArray(frames[index], cpu[index], gpu[index], physics[index], alloc[index]));
         reports.Series("frames", new[] { "wall_ms", "cpu_ms", "gpu_ms", "physics_ms", "alloc_bytes" }, samples);
         string file = null;
-        if (Output.Length > 0)
+        if (Output.Length > 0 || CaptureAttachments == "1")
         {
-            file = Path.Combine(Output, $"{Tier}-{name}.png");
-            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             token.ThrowIfCancellationRequested();
-            if (!ViewportCapture.SavePng(viewport, file)) throw new IOException(file);
+            RenderingServer.ForceDraw(false, 0);
+            using var image = ViewportCapture.Take(viewport);
+            if (image == null || image.IsEmpty()) throw new IOException("Missing review frame for " + name);
+            if (Output.Length > 0)
+            {
+                file = Path.Combine(Output, $"{Tier}-{name}.png");
+                if (image.SavePng(file) != Error.Ok) throw new IOException(file);
+            }
+            if (CaptureAttachments == "1" &&
+                !reports.Blob($"{Tier}-{name}", image.SaveJpgToBuffer(.92f), "image/jpeg"))
+                throw new IOException("Report image quota exceeded at " + name);
         }
         return new JsonObject { ["station"] = name, ["capture"] = file,
             ["frames"] = Stats(frames), ["cpu"] = Stats(cpu), ["gpu"] = Stats(gpu), ["physics_monitor"] = Stats(physics),

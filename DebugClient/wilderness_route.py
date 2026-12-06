@@ -23,7 +23,7 @@ def debug(pid, request):
     return response['result']
 
 
-def route_report(pid, run_id):
+def route_report(pid, run_id, pictures=None):
     headers = debug(pid, {'command': 'tests.results', 'run_id': run_id, 'view': 'toc', 'kind': 'json', 'limit': 50})
     records = None
     stations = []
@@ -40,6 +40,9 @@ def route_report(pid, run_id):
     if records is None:
         raise RuntimeError('No route summary in the in-memory report')
     records['stations'] = stations
+    if pictures is not None:
+        from benchmark.report_sheet import image_attachments
+        pictures.extend(image_attachments(debug, pid, run_id))
     debug(pid, {'command': 'tests.results.ack', 'run_id': run_id})
     return records
 
@@ -121,6 +124,7 @@ def measure(args):
     source = (HERE / 'examples/WildernessRoute.cs.txt').read_text(encoding='utf-8')
     stages = reenter(args.pid) if args.reenter and not args.reenter_per_tier else {}
     passes = []
+    pictures = [] if args.sheet else None
     groups = args.views.split(';')
     for tier in args.tiers.split(','):
         if tier not in ('low', 'medium', 'high', 'ultra'):
@@ -132,13 +136,14 @@ def measure(args):
         pass_row = None
         for group in groups:
             body = (source.replace('__TIER__', tier).replace('__VIEWS__', group)
-                    .replace('__OUTPUT__', (str(args.output.resolve()) if args.output else '').replace('"', '""')))
+                    .replace('__OUTPUT__', (str(args.output.resolve()) if args.output else '').replace('"', '""'))
+                    .replace('__ATTACH_FRAMES__', '1' if pictures is not None else '0'))
             result = debug(args.pid, {'command': 'script.run', 'mods': ['terrain_base', 'ui_base', 'graphics3d_base',
                                                                        'time_base', 'weather_base', 'sky3d_base', 'scene3d_base'],
                                       'timeout_ms': 30000, 'source': body})['value']
             if result['pid'] != args.pid:
                 raise RuntimeError('Route switched game processes')
-            result = route_report(args.pid, result['run_id'])
+            result = route_report(args.pid, result['run_id'], pictures)
             if pass_row is None:
                 pass_row = result
             else:
@@ -169,6 +174,9 @@ def measure(args):
                                          'p95_ms': new_p95, 'delta_percent': percent,
                                          'within_tolerance': (abs(percent) <= args.repeat_tolerance_percent
                                                               if args.repeat_tolerance_percent is not None else None)})
+    if pictures is not None:
+        from benchmark.report_sheet import write_sheet
+        write_sheet(pictures, args.sheet)
     if args.output:
         target = args.output / 'wilderness-route.json'
         target.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
@@ -180,7 +188,9 @@ def measure(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--pid', required=True, type=int)
-    p.add_argument('--output', type=Path, help='Explicitly export route JSON and PNG captures')
+    output = p.add_mutually_exclusive_group()
+    output.add_argument('--output', type=Path, help='Explicitly export route JSON and PNG captures')
+    output.add_argument('--sheet', type=Path, help='Write one JPEG using in-process attachments')
     p.add_argument('--tiers', default='low,medium,high')
     p.add_argument('--reenter', action='store_true')
     p.add_argument('--reenter-per-tier', action='store_true')
@@ -190,6 +200,8 @@ def main():
     args = p.parse_args()
     if args.repeat_tolerance_percent is not None and (not args.baseline or args.repeat_tolerance_percent < 0):
         p.error('--repeat-tolerance-percent requires a baseline and a nonnegative tolerance')
+    if args.sheet and len(args.tiers.split(',')) * len(args.views.replace(';', ',').split(',')) > 12:
+        p.error('--sheet supports at most twelve panels')
     run(args)
 
 

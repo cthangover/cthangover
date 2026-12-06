@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Use one disposable profile for an existing live-game measurement driver."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+
+from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS
+from benchmark_test_run import close_owned_after_report, request
+
+
+def wait_scene(client, process, scene, seconds):
+    deadline = time.monotonic() + seconds
+    status = {}
+    while time.monotonic() < deadline and process.poll() is None:
+        try:
+            status = request(client, process.pid, "status")
+            if status["scene"] == scene and status.get("scene_instance"):
+                return
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(1)
+    raise TimeoutError(f"Did not reach {scene}: {status.get('scene')}")
+
+
+def return_to_menu(client, process):
+    previous = request(client, process.pid, "status")["scene_instance"]
+    request(client, process.pid, "scene.switch", scene="mainmenu", operation_id=str(uuid.uuid4()))
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline and process.poll() is None:
+        instance = request(client, process.pid, "status")["scene_instance"]
+        if instance and instance != previous:
+            return
+        time.sleep(.25)
+    raise TimeoutError("The menu scene instance did not replace the game scene")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lease-marker", type=Path, required=True)
+    parser.add_argument("--project", type=Path, required=True)
+    parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument("--game", default="ognishchanin")
+    parser.add_argument("--scene", default="ognishchanin_wilderness")
+    parser.add_argument("--preset", default="high", choices=GRAPHICS_PRESETS)
+    parser.add_argument("--warm-profile", type=Path)
+    parser.add_argument("--driver", type=Path, required=True)
+    parser.add_argument("--ready-timeout", type=int, default=120)
+    parser.add_argument("--driver-timeout", type=int, default=120)
+    parser.add_argument("--populate-cache", action="store_true")
+    parser.add_argument("--return-to-menu", action="store_true",
+                        help="Return this disposable run to the menu after measurement before app.quit.")
+    parser.add_argument("driver_args", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+
+    client = args.project / "DebugClient" / "dev_control.py"
+    with BenchmarkProfile(args.lease_marker, warm_profile=args.warm_profile, preset=args.preset,
+                          cache_directories=CACHE_DIRECTORIES) as profile:
+        game = (f"--game={args.game}", "--new", "--no-hot-reload", "--development-control", "--allow-debug-scripts",
+                "--test-results-in-memory", "--test-log-files=off")
+        process = profile.launch(args.engine, args.project, game,
+                                 engine_arguments=("--windowed", "--resolution", "1440x900", "res://scenes/menu/launcher.tscn"))
+        try:
+            wait_scene(client, process, args.scene, args.ready_timeout)
+            extras = args.driver_args[1:] if args.driver_args[:1] == ["--"] else args.driver_args
+            result = subprocess.run([sys.executable, "-B", "-X", "utf8", str(args.driver), "--pid", str(process.pid), *extras],
+                                    timeout=args.driver_timeout, check=False)
+        finally:
+            if process.poll() is None and args.return_to_menu:
+                return_to_menu(client, process)
+            code = close_owned_after_report(client, process)
+            footprint = profile.overlay_usage()
+            if args.populate_cache and code == 0:
+                footprint["seed_published_bytes"] = profile.populate_seed()
+            print(json.dumps({"profile_before_cleanup": footprint, "exit": code}), file=sys.stderr, flush=True)
+        return result.returncode or code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
