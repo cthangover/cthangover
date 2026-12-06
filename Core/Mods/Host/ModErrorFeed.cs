@@ -108,6 +108,13 @@ namespace Cthangover.Core.Mods.Host
             int? line = null, int? column = null)
         {
             Add("MODS_COMPILE", message, LogLevel.Error, mod, code, file, line, column);
+            GameLogger.RecordDiagnostic("MODS_COMPILE", message, LogLevel.Error, new Dictionary<string, object>
+            {
+                ["code"] = code,
+                ["file"] = file,
+                ["line"] = line,
+                ["column"] = column
+            }, mod);
         }
 
         /// <summary>Captures records and their paging cursor together, before another producer can append.</summary>

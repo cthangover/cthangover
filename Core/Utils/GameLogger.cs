@@ -79,6 +79,8 @@ namespace Cthangover.Core.Utils
         private static readonly string[] _recentLines = new string[RecentLineCount];
         private static int _recentWriteIndex;
         private static int _recentCount;
+        internal static DiagnosticLogBuffer Journal { get; } = new();
+        private static long journalFrame = -1;
         /// <summary>Capacity of the <see cref="_recentLines"/> ring buffer.</summary>
         private const int RecentLineCount = 128;
         /// <summary>
@@ -293,10 +295,8 @@ namespace Cthangover.Core.Utils
         }
 
         /// <summary>
-        /// Writes a timestamped, categorised entry to all active sinks (console,
-        /// Godot output, and log files) provided the entry's <paramref name = "level"/>
-        /// meets the configured <c>MinimumLevel</c> threshold. Thread-safe: file
-        /// I/O is synchronised with a private lock object.
+        /// Records a timestamped entry in the journal. Existing text sinks use
+        /// the configured <c>MinimumLevel</c> threshold. File I/O is synchronized.
         /// </summary>
         /// <param name = "category">
         /// A short label identifying the source subsystem. Conventionally
@@ -308,7 +308,35 @@ namespace Cthangover.Core.Utils
         /// Severity classification. Defaults to <see cref="LogLevel.Message"/>.
         /// Errors are duplicated to the dedicated error log.
         /// </param>
-        public static void Log(string category, string message, LogLevel level = LogLevel.Message)
+        public static void Log(string category, string message, LogLevel level = LogLevel.Message) =>
+            Write(category, message, level, null, null, null);
+
+        /// <summary>
+        /// Logs with detached scalar fields and optional exception attribution in the in-memory journal.
+        /// Existing text sinks receive the same message and severity as <see cref="Log"/>.
+        /// </summary>
+        public static void LogStructured(string category, string message, LogLevel level = LogLevel.Message,
+            IReadOnlyDictionary<string, object> fields = null, string sourceMod = null, Exception exception = null) =>
+            Write(category, message, level, fields, sourceMod, exception);
+
+        internal static void RecordDiagnostic(string category, string message, LogLevel level,
+            IReadOnlyDictionary<string, object> fields, string sourceMod)
+        {
+            if (IsGodotAvailable() && !TestRuntimeEnvironment.StartupRejected)
+                WriteJournal(category, message, level, fields, sourceMod, null);
+        }
+
+        private static void WriteJournal(string category, string message, LogLevel level,
+            IReadOnlyDictionary<string, object> fields, string sourceMod, Exception exception)
+        {
+            if (GameEnvironment.IsMainThread)
+                System.Threading.Interlocked.Exchange(ref journalFrame, (long)Engine.GetProcessFrames());
+            var frame = System.Threading.Volatile.Read(ref journalFrame);
+            Journal.Record(category, message, level, frame < 0 ? null : frame, fields, sourceMod, exception);
+        }
+
+        private static void Write(string category, string message, LogLevel level,
+            IReadOnlyDictionary<string, object> fields, string sourceMod, Exception exception)
         {
             if (TestRuntimeEnvironment.StartupRejected)
             {
@@ -320,7 +348,13 @@ namespace Cthangover.Core.Utils
                 Init();
             }
 
-            if (level < _minimumLevel || !IsGodotAvailable())
+            if (!IsGodotAvailable())
+                return;
+
+            if (!TestRuntimeEnvironment.StartupRejected)
+                WriteJournal(category, message, level, fields, sourceMod, exception);
+
+            if (level < _minimumLevel)
             {
                 return;
             }
