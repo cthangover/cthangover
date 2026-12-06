@@ -81,7 +81,14 @@ def exercise(game, relay, environment, discovery):
     assert hello["serverInfo"]["name"], hello
     session.send("notifications/initialized", notify=True)
     tools = session.send("tools/list", {})
-    assert {tool["name"] for tool in tools["tools"]} == {"diagnose", "inspect", "describe", "run"}, tools
+    assert {tool["name"] for tool in tools["tools"]} == {"diagnose", "inspect", "describe", "run", "journal", "test_report"}, tools
+    bookmark = session.tool("journal", action="mark", operation_id=str(uuid.uuid4()),
+                            arguments={"name": "mcp-fixture"})
+    assert bookmark["name"] == "mcp-fixture", bookmark
+    recent = session.tool("journal", action="query", arguments={"mark": bookmark["name"], "max": 1})
+    assert recent["through"] >= bookmark["next"], recent
+    assert session.tool("test_report", action="status")["state"] == "idle"
+    assert session.tool("test_report", action="list", arguments={"view": "runs"})["runs"] == []
 
     diagnosis = session.tool("diagnose", mod=BROKEN, since=0)
     compiler_error = next(entry for entry in diagnosis["entries"] if entry.get("Code") == "CS0103")
