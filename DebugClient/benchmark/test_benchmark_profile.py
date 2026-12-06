@@ -1,6 +1,8 @@
 """Filesystem contracts for the external shared benchmark profile."""
 
 import json
+import io
+from contextlib import redirect_stderr
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from benchmark_build import BUILD_INPUTS, checked_main, digest, verify_benchmark_core
 from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, DEFAULT_WARM_PROFILE
 
 
@@ -23,6 +26,23 @@ class BenchmarkProfileTests(unittest.TestCase):
         self.marker.write_text("benchmark 1 nonce", encoding="utf-8")
         self.addCleanup(patch.stopall)
         patch("benchmark_profile.tempfile.gettempdir", return_value=str(self.temp)).start()
+        self.source = self.temp / "Core" / "Example.cs"
+        self.source.parent.mkdir()
+        self.source.write_bytes(b"fixture source")
+        for name in BUILD_INPUTS:
+            (self.temp / name).write_bytes(b"fixture input")
+        self.output = self.temp / ".godot/mono/temp/bin/Debug"
+        contract = self.output / "mod_reference_assemblies/core"
+        contract.mkdir(parents=True)
+        self.implementation = self.output / "Cthangover.dll"
+        self.implementation.write_bytes(b"implementation")
+        self.reference = contract / "Cthangover.dll"
+        self.reference.write_bytes(b"reference")
+        (contract / "contract.sha256").write_text(f"{digest(self.implementation)}\n{digest(self.reference)}\n")
+        self.build_receipt = self.output / "core-build-receipt.sha256"
+        platform = "windows" if os.name == "nt" else "unix"
+        hashes = [f"{digest(self.temp / name)}|{name}" for name in (*BUILD_INPUTS, "Core/Example.cs")]
+        self.build_receipt.write_text("\n".join([digest(self.implementation), platform, *hashes]) + "\n")
 
     def test_isolate_outputs_and_keep_the_same_cache_next_run(self):
         (self.store / "assets3d" / "sample").write_text("shared")
@@ -124,6 +144,35 @@ class BenchmarkProfileTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "lease no longer"):
                     profile.launch("godot.exe", self.temp, ())
                 start.assert_not_called()
+
+    def test_receipt_requires_matching_sources_and_both_libraries(self):
+        self.assertEqual(verify_benchmark_core(self.temp), digest(self.implementation))
+        extra = self.source.with_name("New.cs")
+        extra.write_bytes(b"an untracked input")
+        self.assertRejectedBeforeLaunch("source list changed")
+        extra.unlink()
+        for path, error in ((self.source, "source changed"), (self.implementation, "DLL changed"),
+                            (self.reference, "DLL changed"), (self.build_receipt, "core-build-receipt")):
+            with self.subTest(path=path):
+                original = path.read_bytes()
+                if path == self.build_receipt:
+                    path.unlink()
+                else:
+                    path.write_bytes(b"changed")
+                self.assertRejectedBeforeLaunch(error)
+                path.write_bytes(original)
+
+    def assertRejectedBeforeLaunch(self, reason):
+        with BenchmarkProfile(self.marker) as profile, patch("benchmark_profile.subprocess.Popen") as start:
+            errors = io.StringIO()
+            with redirect_stderr(errors):
+                result = checked_main(lambda: profile.launch("godot.exe", self.temp, ()))
+            self.assertEqual(result, 2)
+            self.assertEqual(len(errors.getvalue().splitlines()), 1)
+            self.assertIn("Benchmark base is stale; rebuild it before launch", errors.getvalue())
+            self.assertIn(reason, errors.getvalue())
+            start.assert_not_called()
+            self.assertIsNone(profile.receipt)
 
     def test_native_entries_are_protected_and_do_not_count_as_private_writes(self):
         if os.name != "nt" and os.geteuid() == 0:

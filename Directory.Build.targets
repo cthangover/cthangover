@@ -62,4 +62,44 @@
             <FileWrites Include="$(_CoreModContractReceipt)" />
         </ItemGroup>
     </Target>
+    <!-- A benchmark must never start a core built from different source bytes.
+         The stable input file also invalidates incremental compilation when a
+         snapshot restores older file timestamps. -->
+    <Target Name="FingerprintBenchmarkCoreInputs"
+            Condition="'$(MSBuildProjectName)' == 'Cthangover' and '$(Configuration)' == 'Debug'
+                       and '$(DesignTimeBuild)' != 'true'"
+            BeforeTargets="CoreCompile">
+        <PropertyGroup>
+            <_BenchmarkInputs>$(IntermediateOutputPath)core-build-inputs.sha256</_BenchmarkInputs>
+            <_BenchmarkPlatform Condition="'$(OS)' == 'Windows_NT'">windows</_BenchmarkPlatform>
+            <_BenchmarkPlatform Condition="'$(_BenchmarkPlatform)' == ''">unix</_BenchmarkPlatform>
+        </PropertyGroup>
+        <ItemGroup>
+            <_BenchmarkSource Include="Core/**/*.cs;Cthangover.csproj;Directory.Build.props;Directory.Build.targets;global.json" />
+        </ItemGroup>
+        <GetFileHash Files="@(_BenchmarkSource)" Algorithm="SHA256">
+            <Output TaskParameter="Items" ItemName="_BenchmarkHashedSource" />
+        </GetFileHash>
+        <MakeDir Directories="$(IntermediateOutputPath)" />
+        <WriteLinesToFile File="$(_BenchmarkInputs)"
+                          Lines="$(_BenchmarkPlatform);@(_BenchmarkHashedSource->'%(FileHash)|%(Identity)')"
+                          Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <CustomAdditionalCompileInputs Include="$(_BenchmarkInputs)" />
+            <FileWrites Include="$(_BenchmarkInputs)" />
+        </ItemGroup>
+    </Target>
+    <Target Name="PublishBenchmarkCoreReceipt"
+            Condition="'$(_BenchmarkInputs)' != '' and Exists('$(TargetPath)')"
+            AfterTargets="Build">
+        <GetFileHash Files="$(TargetPath)" Algorithm="SHA256">
+            <Output TaskParameter="Hash" PropertyName="_BenchmarkCoreHash" />
+        </GetFileHash>
+        <ReadLinesFromFile File="$(_BenchmarkInputs)">
+            <Output TaskParameter="Lines" ItemName="_BenchmarkInputLines" />
+        </ReadLinesFromFile>
+        <WriteLinesToFile File="$(TargetDir)core-build-receipt.sha256"
+                          Lines="$(_BenchmarkCoreHash);@(_BenchmarkInputLines)"
+                          Overwrite="true" WriteOnlyWhenDifferent="true" />
+    </Target>
 </Project>

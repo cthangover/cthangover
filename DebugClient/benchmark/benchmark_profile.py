@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+from benchmark_build import verify_benchmark_core
 from benchmark_native_cache import detach_readonly_link
 
 
@@ -193,6 +194,7 @@ class BenchmarkProfile:
         ):
             raise ValueError("The wrapper owns the project and native-log arguments.")
 
+        self.core_version = verify_benchmark_core(project)
         command = [str(executable), "--path", str(project), *engine_arguments]
         if native_log is not None:
             command.extend(("--log-file", str(native_log)))

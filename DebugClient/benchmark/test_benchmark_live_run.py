@@ -30,6 +30,7 @@ class BenchmarkLiveRunTests(unittest.TestCase):
         ):
             active = profile.return_value.__enter__.return_value
             active.overlay_usage.return_value = {"bytes": 0}
+            active.core_version = "core-version"
             self.assertEqual(wrapper.main(), 0)
         self.assertEqual(profile.call_args.kwargs["cache_directories"], ())
         active.mount_snapshots.assert_called_once_with(Path("pinned"))

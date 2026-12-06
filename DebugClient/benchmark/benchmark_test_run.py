@@ -12,6 +12,7 @@ import sys
 import time
 import uuid
 
+from benchmark_build import checked_main
 from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS, TEST_REPORT_MODES
 
 
@@ -184,6 +185,7 @@ def run_once(args, selection, run_timeout):
                     summary = {"status": report.pop("status")}
                     if process.poll() is not None:
                         summary["private_profile_before_cleanup"] = profile.overlay_usage()
+                        summary["core_version"] = profile.core_version
                         summary["process_exit"] = process.returncode
                         if args.populate_cache and process.returncode == 0:
                             summary["seed_published_bytes"] = profile.populate_seed()
@@ -230,4 +232,4 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(checked_main(main))

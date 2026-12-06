@@ -9,6 +9,7 @@ import sys
 import time
 import uuid
 
+from benchmark_build import checked_main
 from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS
 from benchmark_test_run import close_owned_after_report, request
 
@@ -86,9 +87,10 @@ def main():
             footprint = profile.overlay_usage()
             if args.populate_cache and code == 0:
                 footprint["seed_published_bytes"] = profile.populate_seed()
-            print(json.dumps({"profile_before_cleanup": footprint, "exit": code}), file=sys.stderr, flush=True)
+            print(json.dumps({"profile_before_cleanup": footprint, "core_version": profile.core_version,
+                              "exit": code}), file=sys.stderr, flush=True)
         return result.returncode or code
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(checked_main(main))
