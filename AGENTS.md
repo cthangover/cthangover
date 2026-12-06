@@ -38,6 +38,11 @@ Wait for `status` on the Godot PID, verify world readiness and frame progress, a
 Use an operation UUID for mutations and recover their status after a lost reply. A scheduling receipt covers admission only.
 The guide includes the battle experiment and the separate window/render check. Measure cold startup in separate processes.
 
+Use the [shared testing wrapper guide](../codex-peer/TESTING.md).
+Read test outcomes, targeted logs and measurements directly from the running process.
+Write only explicitly requested exports to disk.
+Let the launch wrapper remove its temporary profile and captures after its process exits.
+
 Keep one warm and one cold disposable profile per measurement session. Clear the cold profile after its run.
 Keep raw screenshots, timing traces, logs, profiling copies and build outputs in the pass's temporary directory.
 At the end of the pass, remove its temporary outputs and record how much was written, kept and removed.
