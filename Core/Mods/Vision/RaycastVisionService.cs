@@ -28,16 +28,25 @@ namespace Cthangover.Core.Mods.Vision
             };
             var area = ReadArea(viewport, request);
             RaycastVisionProbe probe;
+            RaycastVisionProbe screenProbe = null;
             JsonObject response;
             if (use3D)
             {
                 if (camera == null) throw new InvalidOperationException("3D raycast vision requires an active Camera3D.");
                 var depth = InRange(request.Depth, .01f, 60, "depth");
                 var radius = InRange(request.Radius, 0, 8, "radius");
-                var pose = camera.GetCameraTransform();
-                var volume = new RaycastVisionVolume(pose.Origin, -pose.Basis.Z.Normalized(), depth, radius);
+                var screenCentre = viewport.GetVisibleRect().GetCenter();
+                var direction = camera.ProjectRayNormal(screenCentre);
+                var volume = new RaycastVisionVolume(camera.ProjectRayOrigin(screenCentre), direction, depth, radius);
                 probe = new RaycastVisionProbe(camera, volume, max, scan);
-                Read3D(viewport, probe, area, request.Ui, token);
+                Read3D(viewport, probe, token);
+                if (request.Ui)
+                {
+                    var uiMax = InRange(request.UiMax, 1, 20, "ui_max");
+                    screenProbe = new RaycastVisionProbe(null, default, uiMax, Math.Min(scan, 32), float.PositiveInfinity);
+                    RaycastVisionScreen.Collect(viewport, area, screenProbe, true, token, drawnOnly: true);
+                    screenProbe.Run(token);
+                }
                 response = new JsonObject
                 {
                     ["dimension"] = "3d", ["camera"] = camera.GetPath().ToString(),
@@ -59,8 +68,6 @@ namespace Cthangover.Core.Mods.Vision
                 };
             }
 
-            // Optional instance metadata must leave the main near-first candidate search its full budget.
-            probe.EnrichBatches(token);
             var ahead = probe.EstimateAhead();
             response["screen_origin"] = RaycastVisionProbe.Vector(area.Centre);
             response["screen_bounds"] = RaycastVisionProbe.Rect(area.Bounds);
@@ -77,26 +84,38 @@ namespace Cthangover.Core.Mods.Vision
             response["hits"] = probe.ReadHits(out var marks);
             response["terrain"] = probe.Terrain;
             response["labels"] = request.Labels;
+            if (use3D)
+            {
+                response["ui_shown"] = screenProbe?.Shown ?? 0;
+                response["ui_visited"] = screenProbe?.Visited ?? 0;
+                response["ui"] = new JsonArray();
+                if (screenProbe != null)
+                {
+                    response["ui"] = screenProbe.ReadHits(out var screenMarks);
+                    var worldCount = marks.Length;
+                    Array.Resize(ref marks, worldCount + screenMarks.Length);
+                    Array.Copy(screenMarks, 0, marks, worldCount, screenMarks.Length);
+                }
+            }
             if (request.Labels)
             {
-                RaycastVisionOverlay.Show(tree, marks);
+                response["overlay"] = RaycastVisionOverlay.Show(tree, marks);
                 overlayChanged = true;
             }
             else overlayChanged = Clear(tree);
             return response;
         }
 
-        private static void Read3D(Viewport viewport, RaycastVisionProbe probe, RaycastVisionScreenArea area,
-            bool ui, CancellationToken token)
+        private static void Read3D(Viewport viewport, RaycastVisionProbe probe, CancellationToken token)
         {
             var space = probe.Camera.GetWorld3D()?.DirectSpaceState;
             using var physics = space == null ? null : new RaycastVisionPhysics(space, probe, centreRay: false);
-            if (ui) RaycastVisionScreen.Collect(viewport, area, probe, true, token);
             RaycastVisionVisuals.Collect(viewport, probe, token);
             using var centre = space != null && probe.Volume.Radius > 0 && probe.HasProviders
                 ? new RaycastVisionPhysics(space, probe, centreRay: true) : null;
             probe.Run(token);
             probe.DescribeSurfaces(token);
+            probe.IncludeTerrain();
         }
 
         private static RaycastVisionScreenArea ReadArea(Viewport viewport, RaycastVisionRequest request)

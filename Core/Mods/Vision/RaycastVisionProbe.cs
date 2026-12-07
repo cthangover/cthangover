@@ -18,9 +18,7 @@ namespace Cthangover.Core.Mods.Vision
         private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Rank, int Sequence)> work = new();
         private readonly PriorityQueue<(JsonObject Row, RaycastVisionMark Mark, bool IsNode), (float Distance, int Rank, int Sequence)> hits = new();
         private readonly Dictionary<(ulong Cell, int Tier), int> estimates = new();
-        private readonly HashSet<(ulong Cell, int Tier, int Index)> instances = new();
         private readonly HashSet<ulong> nodes = new();
-        private readonly Dictionary<ulong, Action<JsonObject>> batchSamples = new();
         private readonly List<IRaycastVisionProvider> providers = new();
         private Node providerOwner;
         private bool claimed;
@@ -36,6 +34,7 @@ namespace Cthangover.Core.Mods.Vision
 
         /// <summary>Active camera and its query volume. The camera is borrowed only during this command.</summary>
         public Camera3D Camera { get; }
+        internal CollisionObject3D CameraOwner { get; }
         public RaycastVisionVolume Volume { get; }
 
         /// <summary>Physics contacts of the centre ray observed within the search budget.</summary>
@@ -52,6 +51,12 @@ namespace Cthangover.Core.Mods.Vision
         internal RaycastVisionProbe(Camera3D camera, RaycastVisionVolume volume, int max, int scan, float? queueDepth = null)
         {
             Camera = camera;
+            for (var ancestor = camera?.GetParent(); ancestor != null; ancestor = ancestor.GetParent())
+                if (ancestor is PhysicsBody3D body)
+                {
+                    CameraOwner = body;
+                    break;
+                }
             Volume = volume;
             this.max = max;
             this.scan = scan;
@@ -151,25 +156,11 @@ namespace Cthangover.Core.Mods.Vision
 
         internal void EstimateNode(Node node) => nodes.Add(node.GetInstanceId());
 
-        internal void SampleBatch(Node node, Action<JsonObject> sample) => batchSamples[node.GetInstanceId()] = sample;
+        internal bool IsCameraOwned(Node node)
+            => node == Camera || CameraOwner != null && (node == CameraOwner || CameraOwner.IsAncestorOf(node));
 
-        internal void EnrichBatches(CancellationToken token)
-        {
-            if (batchSamples.Count == 0) return;
-            var ordered = new List<(JsonObject Row, (float Distance, int Rank, int Sequence) Priority)>(hits.Count);
-            foreach (var hit in hits.UnorderedItems)
-                if (hit.Element.Row["source"].GetValue<string>() is "visual_bounds" or "node_position")
-                    ordered.Add((hit.Element.Row, hit.Priority));
-            ordered.Sort(static (a, b) => b.Priority.CompareTo(a.Priority));
-            foreach (var (row, _) in ordered)
-            {
-                token.ThrowIfCancellationRequested();
-                if (batchSamples.TryGetValue(row["id"].GetValue<ulong>(), out var sample)) sample(row);
-            }
-        }
-
-        /// <summary>Converts a screen distance to the probe's sort units in 2D or a 3D HUD.</summary>
-        public float CanvasDistance(float pixels) => Camera == null ? pixels : 0;
+        /// <summary>Orders a canvas result by its distance in logical pixels.</summary>
+        public float CanvasDistance(float pixels) => pixels;
 
         /// <summary>Charges one candidate if there is investigation budget left.</summary>
         public bool TryVisit()
@@ -178,10 +169,6 @@ namespace Cthangover.Core.Mods.Vision
             tested++;
             return true;
         }
-
-        /// <summary>Charges a unique placement after its nearest part or LOD was found.</summary>
-        public bool TryVisitInstance(ulong cell, int tier, int index)
-            => tested < scan && instances.Add((cell, tier, index)) && TryVisit();
 
         /// <summary>Uses the published count of an intersecting group as a coarse estimate, without visiting its instances.</summary>
         public void EstimateInstances(ulong cell, int tier, int visibleCount)
@@ -258,8 +245,11 @@ namespace Cthangover.Core.Mods.Vision
             => AddWorldHit(node, node, source, distance, point, details, labelAt);
 
         internal void AddWorldHit(Node node, Node3D anchor, string source, float distance, Vector3 point, JsonObject details, Vector3? labelAt = null)
-            => AddHit(node, source, distance, Vector(point), anchor.GetInstanceId(), anchor.ToLocal((labelAt ?? point) + Vector3.Up * .18f),
+        {
+            if (Camera == null || Camera.IsPositionBehind(point) || IsCameraOwned(anchor)) return;
+            AddHit(node, source, distance, Vector(point), anchor.GetInstanceId(), anchor.ToLocal(labelAt ?? point),
                 false, details);
+        }
 
         /// <summary>Records a canvas hit and anchors the matching label above the screen rectangle.</summary>
         public void AddCanvas(CanvasItem node, string source, float distance, Vector2 point, Rect2 rectangle, JsonObject details = null)
@@ -275,11 +265,20 @@ namespace Cthangover.Core.Mods.Vision
             bool onCanvas, JsonObject details)
         {
             var id = node.GetInstanceId();
-            // The same ordinary node can be discovered through both physics and its rendered or positional bounds.
-            var isNode = details?["label"] == null;
-            if (isNode)
-                foreach (var hit in hits.UnorderedItems)
-                    if (hit.Element.IsNode && hit.Element.Row["id"].GetValue<ulong>() == id) return;
+            var explicitLabel = details?["label"]?.GetValue<string>();
+            var isNode = explicitLabel == null;
+            // Colliders may overlap visual rows, and several terrain parts can represent the same placement.
+            foreach (var hit in hits.UnorderedItems)
+            {
+                var same = isNode ? hit.Element.IsNode && hit.Element.Row["id"].GetValue<ulong>() == id
+                    : !hit.Element.IsNode && hit.Element.Mark.Text == explicitLabel;
+                if (!same) continue;
+                var nearer = distance < -hit.Priority.Distance;
+                var annotatesPhysics = source == "terrain" && hit.Element.Row["source"].GetValue<string>() == "physics";
+                if (!nearer && !annotatesPhysics) return;
+                hits.Remove(hit.Element, out _, out _);
+                break;
+            }
             var rank = source is "node_position" or "canvas_position" && node.GetChildCount() > 0 ? 1 : 0;
             var priority = (-distance, -rank, -sequence++);
             if (hits.Count == max)
@@ -296,7 +295,7 @@ namespace Cthangover.Core.Mods.Vision
             row["source"] = source;
             row["distance"] = distance;
             row["point"] = point;
-            var label = row["label"]?.GetValue<string>() ?? node.Name.ToString().Trim('@').Replace('@', '#');
+            var label = explicitLabel ?? (source == "terrain" ? "Terrain" : node.Name.ToString().Trim('@').Replace('@', '#'));
             hits.Enqueue((row, new RaycastVisionMark(label, anchorNode, anchor, onCanvas), isNode), priority);
         }
 
@@ -308,7 +307,19 @@ namespace Cthangover.Core.Mods.Vision
             details["distance"] = contact.Distance;
             details["point"] = Vector(contact.Point);
             Terrain = details;
+            terrainContact = contact;
         }
+
+        internal void IncludeTerrain()
+        {
+            if (Terrain == null || terrainContact is not { } contact) return;
+            Add(contact.Node, "terrain", contact.Distance, contact.Point, new JsonObject
+            {
+                ["terrain"] = Terrain.DeepClone()
+            });
+        }
+
+        private RaycastVisionContact? terrainContact;
 
         internal JsonArray ReadHits(out RaycastVisionMark[] marks)
         {

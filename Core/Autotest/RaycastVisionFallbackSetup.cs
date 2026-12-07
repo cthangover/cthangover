@@ -22,6 +22,14 @@ namespace Cthangover.Core.Autotest
         {
             try
             {
+                var window = GetWindow();
+                if (window.GetVisibleRect().Size.X < 640)
+                {
+                    // Godot's dummy display can start with a 64-pixel window.
+                    window.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
+                    window.ContentScaleAspect = Window.ContentScaleAspectEnum.Ignore;
+                    window.ContentScaleSize = new Vector2I(1152, 648);
+                }
                 BuildWorld();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 CheckWorld();
@@ -41,7 +49,25 @@ namespace Cthangover.Core.Autotest
 
         private void BuildWorld()
         {
-            AddChild(new Camera3D { Name = "CastCamera", Current = true });
+            var cameraOwner = new CharacterBody3D { Name = "CameraOwner", Position = new Vector3(0, 0, -.5f) };
+            AddChild(cameraOwner);
+            cameraOwner.AddChild(new Camera3D { Name = "CastCamera", Current = true, Position = new Vector3(0, 0, .5f) });
+            cameraOwner.AddChild(new MeshInstance3D { Name = "CameraOwnerMesh", Mesh = new BoxMesh() });
+
+            var hud = new CanvasLayer { Name = "Hud", Layer = 1000 };
+            AddChild(hud);
+            var layout = new Control { Name = "EmptyShell", Size = GetViewport().GetVisibleRect().Size };
+            hud.AddChild(layout);
+            var transparent = new ColorRect
+            {
+                Name = "TransparentPanel", Color = Colors.Transparent, Size = layout.Size
+            };
+            layout.AddChild(transparent);
+            transparent.AddChild(new Control { Name = "TransparentLeaf", Size = layout.Size });
+            var centre = GetViewport().GetVisibleRect().GetCenter();
+            var badge = new Label { Name = "VisibleHud", Text = "HUD", Position = centre - new Vector2(12, 12) };
+            layout.AddChild(badge);
+            layout.AddChild(new Label { Name = "CornerText", Text = "Corner", Size = layout.Size });
             var group = new CustomSpatial { Name = "Group", Position = new Vector3(0, 0, -2) };
             AddChild(group);
             group.AddChild(new CustomSpatial { Name = "Leaf" });
@@ -52,11 +78,13 @@ namespace Cthangover.Core.Autotest
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh(),
                 InstanceCount = 512, VisibleInstanceCount = 500,
-                CustomAabb = new Aabb(new Vector3(-.5f, -.5f, -8), new Vector3(1, 1, 4))
+                CustomAabb = new Aabb(new Vector3(-.5f, -.5f, -3), new Vector3(1, 1, 11))
             };
             for (var index = 0; index < batch.InstanceCount; index++)
-                batch.SetInstanceTransform(index, new Transform3D(Basis.Identity, new Vector3(0, 0, -5 - index / 512f)));
-            AddChild(new MultiMeshInstance3D { Name = "Batch", Multimesh = batch });
+                batch.SetInstanceTransform(index, new Transform3D(Basis.Identity, new Vector3(0, 0, -index / 512f)));
+            // The broad bounds contain the camera. The first sampled instance is behind it.
+            batch.SetInstanceTransform(0, new Transform3D(Basis.Identity, new Vector3(0, 0, 7)));
+            AddChild(new MultiMeshInstance3D { Name = "Batch", Multimesh = batch, Position = new Vector3(0, 0, -5) });
         }
 
         private void CheckWorld()
@@ -72,7 +100,16 @@ namespace Cthangover.Core.Autotest
                 "MultiMesh is one node with visible and total instance counts");
             Assert(Int(batch, "instances_sampled") is > 0 and <= 16 && batch["nearest_instances"].AsArray().Count > 0
                 && Int(response, "estimated_ahead") >= 480, "bounded batch samples and a coarse estimate");
-            CheckLabels(hits);
+            Assert(batch["distance"].GetValue<float>() > 4,
+                "camera inside batch bounds still returns a concrete forward instance at positive distance");
+            if (GetNode<MultiMeshInstance3D>("Batch").Multimesh.GetInstanceTransform(0).Origin.Z > 5)
+                Assert(batch["instance"].GetValue<int>() != 0, "renderer-backed sampling excludes the behind-camera instance");
+            var ui = response["ui"].AsArray();
+            Assert(ui.Count == 1 && Label(ui[0]) == "VisibleHud" && Int(response, "ui_visited") == 1,
+                "transparent layouts take neither a hit slot nor a UI visit");
+            Assert(hits.All(hit => !Label(hit).StartsWith("CameraOwner", StringComparison.Ordinal)),
+                "the third-person camera owner and its meshes are excluded");
+            CheckLabels(response, hits.Concat(ui));
 
             response = RaycastVisionService.Cast(tree, new RaycastVisionRequest { Scan = 1, Labels = false }, out _);
             Assert(Int(response, "visited") == 1 && response["stopped_by"].GetValue<string>() == "scan_limit"
@@ -85,7 +122,8 @@ namespace Cthangover.Core.Autotest
 
         private void BuildCanvas()
         {
-            GetNode<Camera3D>("CastCamera").QueueFree();
+            GetNode<CharacterBody3D>("CameraOwner").QueueFree();
+            GetNode<CanvasLayer>("Hud").QueueFree();
             var centre = GetViewport().GetVisibleRect().GetCenter();
             AddChild(new CustomCanvas { Name = "CustomCanvas", Position = centre });
             AddChild(new CustomControl
@@ -108,11 +146,11 @@ namespace Cthangover.Core.Autotest
                 "custom Node2D is selectable by position");
             Assert(hits.Any(hit => Label(hit) == "CustomControl" && hit["screen_rect"][2].GetValue<float>() == 60),
                 "custom Control is selectable by size");
-            CheckLabels(hits);
+            CheckLabels(response, hits);
 
             response = RaycastVisionService.Cast(tree, new RaycastVisionRequest { Max = 1 }, out _);
             Assert(Int(response, "estimated_ahead") == 1, "2D estimate includes the remaining node");
-            CheckLabels(response["hits"].AsArray());
+            CheckLabels(response, response["hits"].AsArray());
             using var esc = new InputEventKey { Pressed = true, Keycode = Key.Escape };
             GetViewport().PushInput(esc);
             Assert(tree.Root.GetNodeOrNull("RaycastVisionOverlay") == null && gameplayEscPresses == 0,
@@ -121,12 +159,19 @@ namespace Cthangover.Core.Autotest
             Assert(gameplayEscPresses == 1, "the next Esc reaches gameplay");
         }
 
-        private void CheckLabels(JsonArray hits)
+        private void CheckLabels(JsonObject response, System.Collections.Generic.IEnumerable<JsonNode> hits)
         {
-            var overlay = GetTree().Root.GetNode("RaycastVisionOverlay");
-            var labels = overlay.GetChildren().OfType<Label>().Where(label => label.Visible).Select(label => label.Text).ToArray();
-            Assert(labels.Length == hits.Count + 1 && hits.All(hit => labels.Contains(Label(hit))),
+            var overlay = GetTree().Root.GetNode<CanvasLayer>("RaycastVisionOverlay");
+            var labels = overlay.GetChildren().OfType<Label>().Where(label => label.Visible).ToArray();
+            var rectangles = labels.Select(label => label.GetRect()).ToArray();
+            var area = GetViewport().GetVisibleRect();
+            var expected = hits.Select(Label).ToArray();
+            Assert(labels.Length == expected.Length + 1 && expected.All(name => labels.Any(label => label.Text == name)),
                 "visible overlay labels exactly match the hit names and include the help prompt");
+            Assert(rectangles.All(area.Encloses) && rectangles.SelectMany((rectangle, i) => rectangles.Skip(i + 1)
+                .Select(other => rectangle.Intersects(other))).All(intersects => !intersects), "label rectangles fit and do not overlap");
+            Assert(overlay.Layer > 1000 && Int(response["overlay"], "hidden_labels") == 0,
+                "the overlay draws above the authored HUD and reports its layout");
         }
 
         private static string Label(JsonNode hit) => hit["label"].GetValue<string>();
@@ -144,7 +189,7 @@ namespace Cthangover.Core.Autotest
 
         private partial class CustomSpatial : Node3D;
         private partial class CustomCanvas : Node2D;
-        private partial class CustomControl : Control;
+        private partial class CustomControl : Panel;
     }
 }
 #endif

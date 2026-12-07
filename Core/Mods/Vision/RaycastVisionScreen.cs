@@ -11,7 +11,7 @@ namespace Cthangover.Core.Mods.Vision
     internal static class RaycastVisionScreen
     {
         internal static bool Collect(Viewport viewport, RaycastVisionScreenArea area, RaycastVisionProbe probe, bool includeControls,
-            CancellationToken token, WorldSurface surface = null)
+            CancellationToken token, WorldSurface surface = null, bool drawnOnly = false)
         {
             var root = (Node)viewport;
             var embedded = LastModal(viewport);
@@ -37,9 +37,9 @@ namespace Cthangover.Core.Mods.Vision
                     && (surface != null || !probe.InvokeProvider(next, area, token)))
                 {
                     if (next is CanvasItem item && item != camera && item.SelfModulate.A > 0
-                        && (includeControls || item is not Control))
+                        && (includeControls || item is not Control)
+                        && PickBounds(item, drawnOnly || surface != null) is { } local)
                     {
-                        var local = LocalBounds(item);
                         var rect = RaycastVisionScreenArea.TransformRect(item.GetGlobalTransformWithCanvas(), local);
                         if (surface == null) rect.Position += RaycastVisionProbe.WindowOffset(item);
                         if (Clip(rect, clip) is { } visible && area.TryHit(visible, out var distance, out var point))
@@ -101,9 +101,75 @@ namespace Cthangover.Core.Mods.Vision
             return start.X <= end.X && start.Y <= end.Y ? new Rect2(start, end - start) : null;
         }
 
+        private static Rect2? PickBounds(CanvasItem item, bool drawnOnly)
+        {
+            if (item is Control control)
+            {
+                if (!DrawsControl(control)) return null;
+                return control switch
+                {
+                    Label label when !VisibleStyle(label.GetThemeStylebox("normal")) => TextBounds(label),
+                    RichTextLabel rich when !VisibleStyle(rich.GetThemeStylebox("normal"))
+                        => rich.GetVisibleContentRect(),
+                    _ => new Rect2(Vector2.Zero, control.Size)
+                };
+            }
+
+            var local = LocalBounds(item);
+            if (local.HasArea() || !drawnOnly) return local;
+            var bounds = RenderingServer.DebugCanvasItemGetRect(item.GetCanvasItem());
+            return bounds.HasArea() ? bounds : null;
+        }
+
+        private static Rect2 TextBounds(Label label)
+        {
+            var size = label.GetMinimumSize().Min(label.Size);
+            var unused = label.Size - size;
+            var x = label.HorizontalAlignment switch
+            {
+                HorizontalAlignment.Center => unused.X * .5f,
+                HorizontalAlignment.Right => unused.X,
+                _ => 0
+            };
+            var y = label.VerticalAlignment switch
+            {
+                VerticalAlignment.Center => unused.Y * .5f,
+                VerticalAlignment.Bottom => unused.Y,
+                _ => 0
+            };
+            if (label.HorizontalAlignment == HorizontalAlignment.Fill) size.X = label.Size.X;
+            if (label.VerticalAlignment == VerticalAlignment.Fill) size.Y = label.Size.Y;
+            return new Rect2(x, y, size.X, size.Y);
+        }
+
+        private static bool DrawsControl(Control control) => control switch
+        {
+            Label label => !string.IsNullOrWhiteSpace(label.Text) && label.VisibleCharacters != 0,
+            RichTextLabel label => !string.IsNullOrWhiteSpace(label.GetParsedText()) && label.VisibleCharacters != 0,
+            Button { Flat: true } button => button.Icon != null || !string.IsNullOrWhiteSpace(button.Text),
+            BaseButton => true,
+            TextureRect texture => texture.Texture != null,
+            TextureProgressBar texture => texture.TextureUnder != null || texture.TextureOver != null || texture.TextureProgress != null,
+            NinePatchRect patch => patch.Texture != null,
+            ColorRect rectangle => rectangle.Color.A > 0,
+            Panel or PanelContainer => VisibleStyle(control.GetThemeStylebox("panel")),
+            LineEdit or TextEdit or ProgressBar or Slider or ScrollBar or ItemList or Tree or TabBar or MenuBar => true,
+            _ => false
+        };
+
+        private static bool VisibleStyle(StyleBox style) => style switch
+        {
+            null or StyleBoxEmpty => false,
+            StyleBoxFlat flat => flat.DrawCenter && flat.BgColor.A > 0
+                || flat.BorderColor.A > 0 && (flat.BorderWidthLeft > 0 || flat.BorderWidthTop > 0
+                    || flat.BorderWidthRight > 0 || flat.BorderWidthBottom > 0)
+                || flat.ShadowColor.A > 0 && flat.ShadowSize > 0,
+            StyleBoxTexture texture => texture.Texture != null && texture.ModulateColor.A > 0,
+            _ => true
+        };
+
         private static Rect2 LocalBounds(CanvasItem item) => item switch
         {
-            Control control => new Rect2(Vector2.Zero, control.Size),
             Sprite2D { Texture: not null } sprite => sprite.GetRect(),
             AnimatedSprite2D animated => AnimatedBounds(animated),
             MultiMeshInstance2D { Multimesh: { } batch } => PlanarBounds(

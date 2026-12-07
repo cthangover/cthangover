@@ -67,6 +67,29 @@ namespace Cthangover.Tests.Mods
         }
 
         [Fact]
+        public void InstanceContainingCameraReportsForwardSurface()
+        {
+            var cast = new RaycastVisionVolume(Vector3.Zero, Vector3.Forward, 10, 0);
+            var box = new Aabb(-Vector3.One * .5f, Vector3.One);
+            var front = new Transform3D(Basis.Identity, Vector3.Forward * .1f);
+            Assert.True(cast.TryHitInstance(box, front, out var distance, out var point));
+            Assert.Equal(.6f, distance, 4);
+            Assert.Equal(-.6f, point.Z, 4);
+            var behind = new Transform3D(Basis.Identity, Vector3.Back * .1f);
+            Assert.False(cast.TryHitInstance(box, behind, out _, out _));
+        }
+
+        [Fact]
+        public void RotatedInstanceMustIntersectBeyondItsBroadBounds()
+        {
+            var cast = new RaycastVisionVolume(Vector3.Zero, Vector3.Forward, 2.8f, 0);
+            var box = new Aabb(new Vector3(-2, -.1f, -.1f), new Vector3(4, .2f, .2f));
+            var placement = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 4), new Vector3(1, 0, -4));
+            Assert.True(cast.TryHit(placement * box, out _, out _));
+            Assert.False(cast.TryHitInstance(box, placement, out _, out _));
+        }
+
+        [Fact]
         public void ExpandedBoxCornerDoesNotCountAsSphereContact()
         {
             var cast = new RaycastVisionVolume(new Vector3(0, 1.8f, 1.8f), Vector3.Right, 10, 1);

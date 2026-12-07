@@ -16,5 +16,6 @@ namespace Cthangover.Core.Mods.Vision
         public Vector2? ScreenSize { get; init; }
         public bool Labels { get; init; } = true;
         public bool Ui { get; init; } = true;
+        public int UiMax { get; init; } = 5;
     }
 }

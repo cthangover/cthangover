@@ -46,15 +46,19 @@ Use a frame and the reviewer's judgment for rendered colour, appearance and comp
 
 In 3D the default is a 10 m centre ray. Set `depth` from 0.01 to 60 m and `radius` from 0 to 8 m. A positive
 radius sweeps a sphere of constant thickness. `scan` defaults to 100 and accepts 1–256 examined candidates.
-`max` defaults to 10 and accepts 1–64 returned hits. World hits are ordered by distance. At the same distance,
+`max` defaults to 10 and accepts 1–64 returned hits. The world ray follows the centre pixel. The body that owns
+a third-person camera and its subtree are skipped. World hits are ordered by distance. A terrain contact can
+appear in `hits` as `source:"terrain"` and is also described in `terrain`. At the same distance,
 geometry and leaves are ranked ahead of position-only group nodes. Each hit has a scene path, type and point.
 
 The core tests every kind of visible Godot node in its bounded discovery pass. In 3D it uses VisualInstance3D
 bounds when available and the node's position otherwise (`source:"node_position"`). Physics adds precise
-contacts. An unindexed MultiMesh contributes one node, its total and visible counts, and up to 16 individual
-3D transform samples charged to the remaining scan budget. `nearest_instances` describes hits among those
-samples. `instance_sample_partial` indicates that the true nearest instance may be outside the sample.
-In 2D the core uses Control sizes, known canvas bounds, or the point at the transform origin
+contacts. Batch and cell bounds select candidates for inspection. A 3D instance must intersect the cast at its
+own oriented mesh bounds in front of the camera. A cast starting inside those bounds uses the forward surface.
+An unindexed MultiMesh samples up to 16 individual transforms using the scan budget. The node's row uses
+the contact of the nearest hit sample. `nearest_instances` lists the hit samples and `instance_sample_partial`
+indicates that the true nearest instance may be outside the sample.
+In 2D the core uses painted Control sizes, known canvas bounds, or the point at the transform origin
 (`source:"canvas_position"`). A TileMapLayer, procedural drawing, or custom Node2D with unpublished bounds
 can still be found at that point.
 
@@ -83,8 +87,10 @@ Leaving the subtree unclaimed preserves the generic path. Terrain uses its resid
 recipe, model, materials, tint and wind flags. Its centre ray annotation includes the dominant layer and biome,
 with a bounded heightfield lookup when collision data is unavailable. The tile renderer reads its indexed chunks.
 
-Each result's `label` is the exact name shown above the hit in the game. Indexed placements get a short model
-name and an instance identifier. A new request replaces the current labels. Esc dismisses the overlay and
+Each result's `label` is the exact name shown at its contact in the game. Indexed placements get a short model
+name and an instance identifier. The overlay moves projected labels within the viewport and spaces overlapping
+labels apart. `overlay` reports reserved viewport rectangles for visible labels and the Esc prompt. A new
+request replaces the current labels. Esc dismisses the overlay and
 consumes that press. Use `vision.clear` to dismiss it from DebugHost or `labels:false` when you only need JSON.
 
 The command selects 3D when the viewport has an active Camera3D and selects 2D otherwise. Pass
@@ -99,10 +105,12 @@ query starts at the viewport centre or `"at":"cursor"`. Choose `"area":"point"` 
 '{"command":"vision.clear"}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
 ```
 
-In 3D the area also selects screen UI. Use `"ui":false` for the world alone. A screen control reports its
-path, type, text when available, screen rectangle and disabled state. Screen controls sort at
-distance zero before world hits. The active modal panel or exclusive embedded window replaces the
-background controls in the screen query. Invisible nodes, including children hidden by a parent, are skipped.
+In 3D the area also selects screen UI in the separate `ui` list. Set `ui_max` from 1 to 20 (default 5), or
+use `"ui":false` for the world alone. UI has its own budget of up to 32 examined candidates and distances in
+logical pixels. A painted control reports its path, type, text when available, screen rectangle and disabled state.
+Empty layout controls are skipped. A custom Control can publish its own draw bounds through a provider.
+The active modal panel or exclusive embedded window replaces the background controls in the screen query.
+Invisible nodes, including children hidden by a parent, are skipped.
 For world UI, a Label3D or Sprite3D can appear directly. A centre-ray hit on an XY plane or sprite with a
 ViewportTexture can resolve the interior Control when the texture's viewport is available and the surface
 does not billboard. Other surfaces remain ordinary 3D hits. Bounds cannot determine final pixel occlusion or

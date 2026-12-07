@@ -9,6 +9,49 @@ namespace Cthangover.Core.Mods.Vision
         /// <summary>Centre of the cast at its far end.</summary>
         public Vector3 End => Origin + Direction * Depth;
 
+        /// <summary>Tests one placement in its oriented mesh bounds. A cast starting inside reports the
+        /// forward surface of the placement, if that surface is within depth.</summary>
+        public bool TryHitInstance(Aabb meshBounds, Transform3D placement, out float distance, out Vector3 point)
+        {
+            distance = 0;
+            point = default;
+            if (!meshBounds.IsFinite() || !placement.IsFinite() || MathF.Abs(placement.Basis.Determinant()) < 1e-12f)
+                return false;
+
+            // Rotation preserves the sphere radius and distances. Scales are contained in the framed box.
+            var frame = new Transform3D(placement.Basis.Orthonormalized(), placement.Origin);
+            var inverse = frame.Inverse();
+            var bounds = (inverse * placement) * meshBounds;
+            var local = new RaycastVisionVolume(inverse * Origin, inverse.Basis * Direction, Depth, Radius);
+            var relativeCentre = bounds.GetCenter() - local.Origin;
+            if (relativeCentre.Dot(local.Direction) <= 0) return false;
+            if (!local.TryHit(bounds, out distance, out var contact)) return false;
+
+            if (distance <= .0001f)
+            {
+                if (bounds.HasPoint(local.Origin) && local.TryFindExit(bounds, out distance))
+                    contact = local.Origin + local.Direction * distance;
+                else
+                    distance = (contact - local.Origin).Dot(local.Direction);
+            }
+            if (distance <= .0001f || distance > Depth) return false;
+            point = frame * contact;
+            return true;
+        }
+
+        private bool TryFindExit(Aabb box, out float distance)
+        {
+            distance = float.PositiveInfinity;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var velocity = Direction[axis];
+                if (MathF.Abs(velocity) < 1e-8f) continue;
+                var face = velocity > 0 ? box.End[axis] : box.Position[axis];
+                distance = Math.Min(distance, (face - Origin[axis]) / velocity);
+            }
+            return distance > 0 && distance <= Depth;
+        }
+
         /// <summary>Finds first contact with a world-space box, using the unanimated bounds of the geometry.</summary>
         public bool TryHit(Aabb box, out float distance, out Vector3 point)
         {

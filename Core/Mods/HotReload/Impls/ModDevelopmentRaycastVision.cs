@@ -14,7 +14,7 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         public IReadOnlyCollection<string> Commands { get; } = new[] { "vision.raycast", "vision.clear" };
         public string Description => "Raycast vision: identify what is in the view. "
             + "3D depth=10 m, radius=0 m (positive for a swept sphere). 2D and screen UI use area=point/circle/rect/screen, "
-            + "at=center/cursor, screen_radius or size. Shared scan=100 and max=10. "
+            + "at=center/cursor, screen_radius or size. scan=100, max=10, separate 3D screen UI ui_max=5. "
             + "Results include matching player labels (labels=false to suppress). Esc or vision.clear dismisses them.";
 
         public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
@@ -40,7 +40,8 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 ScreenSize = request["size"] is JsonArray { Count: 2 } sides
                     ? new Vector2(sides[0].GetValue<float>(), sides[1].GetValue<float>()) : null,
                 Labels = request["labels"]?.GetValue<bool>() ?? true,
-                Ui = request["ui"]?.GetValue<bool>() ?? true
+                Ui = request["ui"]?.GetValue<bool>() ?? true,
+                UiMax = request["ui_max"]?.GetValue<int>() ?? 5
             };
             var result = RaycastVisionService.Cast(context.Tree, options, out var changed, token);
             if (changed) context.MarkChanged();

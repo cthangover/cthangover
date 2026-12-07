@@ -22,11 +22,12 @@ namespace Cthangover.Core.Mods.Vision
             this.space = space;
             this.probe = probe;
             this.centreRay = centreRay;
+            if (probe.CameraOwner != null) excluded.Add(probe.CameraOwner.GetRid());
             if (centreRay || probe.Volume.Radius == 0)
             {
                 ray = PhysicsRayQueryParameters3D.Create(probe.Volume.Origin, probe.Volume.End);
                 ray.CollideWithAreas = true;
-                ray.HitFromInside = true;
+                ray.HitFromInside = false;
             }
             else
             {
@@ -42,7 +43,8 @@ namespace Cthangover.Core.Mods.Vision
             if (!probe.TryReadPhysics()) return;
             var result = ray != null ? ReadRay() : ReadSphere();
             if (result == null) return;
-            if (ray != null && result.Value.Node != null && RaycastVisionScreen.VisibleWithAncestors(result.Value.Node)) probe.RecordCentreRay(result.Value);
+            if (ray != null && result.Value.Node != null && !probe.IsCameraOwned(result.Value.Node)
+                && RaycastVisionScreen.VisibleWithAncestors(result.Value.Node)) probe.RecordCentreRay(result.Value);
             // Pose discovery does not inspect metadata. Count and publish it when the frontier reaches the contact.
             var pending = new Pending(this, result.Value);
             probe.Enqueue(result.Value.Distance, pending.Record);
@@ -113,7 +115,7 @@ namespace Cthangover.Core.Mods.Vision
             internal void Record(CancellationToken token)
             {
                 var probe = Cursor.probe;
-                if (Hit.Node != null && RaycastVisionScreen.VisibleWithAncestors(Hit.Node) && probe.TryVisit()
+                if (Hit.Node != null && !probe.IsCameraOwned(Hit.Node) && RaycastVisionScreen.VisibleWithAncestors(Hit.Node) && probe.TryVisit()
                     && !Cursor.centreRay)
                     probe.Add(Hit.Node, "physics", Hit.Distance, Hit.Point);
 

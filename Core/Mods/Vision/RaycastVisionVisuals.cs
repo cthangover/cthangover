@@ -16,8 +16,8 @@ namespace Cthangover.Core.Mods.Vision
             {
                 token.ThrowIfCancellationRequested();
                 if (!probe.TryDiscover()) return;
-                if ((next == viewport || next is not Viewport) && RaycastVisionScreen.Visible(next)
-                    && !probe.InvokeProvider(next, null, token))
+                if ((next == viewport || next is not Viewport) && !probe.IsCameraOwned(next)
+                    && RaycastVisionScreen.Visible(next) && !probe.InvokeProvider(next, null, token))
                 {
                     if (next is Node3D spatial && spatial != probe.Camera) Offer(spatial, probe);
                     parents.Push((next, 0));
@@ -46,23 +46,28 @@ namespace Cthangover.Core.Mods.Vision
             var hasBounds = local.IsFinite() && world.IsFinite() && local.HasSurface();
             if (!hasBounds) world = new Aabb(node.GlobalPosition, Vector3.Zero);
             if (visual is GeometryInstance3D geometry && !probe.IsVisible(geometry, world)) return;
-            if (!world.IsFinite() || !probe.Volume.TryHit(world, out var distance, out var point)) return;
-
-            probe.EstimateNode(node);
-            if (batch?.Multimesh is { } instances)
+            if (!world.IsFinite()) return;
+            if (batch?.Multimesh is { Mesh: not null } instances)
+            {
+                if (!probe.Volume.TryHit(world, out var lowerBound, out _)) return;
                 probe.EstimateInstances(node.GetInstanceId(), 0, RaycastVisionBatch.VisibleCount(instances));
+                probe.Enqueue(lowerBound, new BatchCandidate(probe, batch, instances).Record);
+                return;
+            }
+            if (!probe.Volume.TryHitInstance(hasBounds ? local : default, node.GlobalTransform, out var distance, out var point))
+                return;
+            probe.EstimateNode(node);
             var rank = !hasBounds && node.GetChildCount() > 0 ? 1 : 0;
-            probe.Enqueue(distance, new Pending(probe, node, world, hasBounds, distance, point).Record, rank);
+            probe.Enqueue(distance, new Pending(probe, node, hasBounds, distance, point).Record, rank);
         }
 
-        private sealed record Pending(RaycastVisionProbe Probe, Node3D Node, Aabb Bounds, bool HasBounds,
+        private sealed record Pending(RaycastVisionProbe Probe, Node3D Node, bool HasBounds,
             float Distance, Vector3 Point)
         {
             internal void Record(CancellationToken token)
             {
                 if (Node is GeometryInstance3D geometry && RaycastVisionWorldUi.Collect(geometry, Probe, token)) return;
                 if (!Probe.TryVisit()) return;
-                var labelAt = new Vector3(Point.X, Bounds.End.Y, Point.Z);
                 var source = HasBounds ? "visual_bounds" : "node_position";
                 var details = new JsonObject();
                 switch (Node)
@@ -81,27 +86,52 @@ namespace Cthangover.Core.Mods.Vision
                         DescribeMesh(details, mesh, material);
                         if (material is BaseMaterial3D { AlbedoTexture: ViewportTexture }) source = "world_ui";
                         break;
-                    case MultiMeshInstance3D { Multimesh: { } batch } instance:
-                        var meshMaterial = batch.Mesh?.GetSurfaceCount() > 0 ? batch.Mesh.SurfaceGetMaterial(0) : null;
-                        DescribeMesh(details, batch.Mesh, instance.MaterialOverride ?? meshMaterial);
-                        Probe.SampleBatch(instance, row => SampleInstances(instance, batch, row, Probe));
-                        break;
                 }
                 details["camera_distance"] = Probe.Volume.Origin.DistanceTo(Point);
-                Probe.Add(Node, source, Distance, Point, details, labelAt);
+                Probe.Add(Node, source, Distance, Point, details);
             }
         }
 
-        private static void SampleInstances(MultiMeshInstance3D node, MultiMesh batch, JsonObject row, RaycastVisionProbe probe)
+        private sealed record BatchCandidate(RaycastVisionProbe Probe, MultiMeshInstance3D Node, MultiMesh Batch)
         {
-            var nodeTransform = node.GlobalTransform;
-            var meshBounds = batch.Mesh?.GetAabb() ?? default;
-            RaycastVisionBatch.Describe(row, batch, probe, index =>
+            private const int SampleLimit = 16;
+
+            internal void Record(CancellationToken token)
             {
-                var bounds = nodeTransform * batch.GetInstanceTransform(index) * meshBounds;
-                return probe.Volume.TryHit(bounds, out var distance, out var point)
-                    ? (distance, RaycastVisionProbe.Vector(point)) : null;
-            });
+                var count = RaycastVisionBatch.VisibleCount(Batch);
+                var limit = System.Math.Min(SampleLimit, count);
+                var sampled = 0;
+                var mesh = Batch.Mesh;
+                var bounds = mesh.GetAabb();
+                var world = Node.GlobalTransform;
+                var hits = new List<(int Index, float Distance, Vector3 Point)>(limit);
+                for (; sampled < limit && Probe.TryVisit(); sampled++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var index = (int)((long)sampled * count / limit);
+                    var placement = world * Batch.GetInstanceTransform(index);
+                    if (Probe.Volume.TryHitInstance(bounds, placement, out var distance, out var point))
+                        hits.Add((index, distance, point));
+                }
+                if (hits.Count == 0) return;
+                hits.Sort(static (a, b) => a.Distance == b.Distance ? a.Index.CompareTo(b.Index) : a.Distance.CompareTo(b.Distance));
+                var nearest = new JsonArray();
+                foreach (var (index, distance, point) in hits)
+                    nearest.Add(new JsonObject { ["index"] = index, ["distance"] = distance, ["point"] = RaycastVisionProbe.Vector(point) });
+                var first = hits[0];
+                var details = new JsonObject
+                {
+                    ["instance_count"] = Batch.InstanceCount,
+                    ["visible_instance_count"] = count,
+                    ["instances_sampled"] = sampled,
+                    ["instance_sample_partial"] = sampled < count,
+                    ["nearest_instances"] = nearest,
+                    ["instance"] = first.Index
+                };
+                var meshMaterial = mesh.GetSurfaceCount() > 0 ? mesh.SurfaceGetMaterial(0) : null;
+                DescribeMesh(details, mesh, Node.MaterialOverride ?? meshMaterial);
+                Probe.Add(Node, "batch_instance", first.Distance, first.Point, details);
+            }
         }
 
         private static void DescribeMesh(JsonObject details, Mesh mesh, Material material)
