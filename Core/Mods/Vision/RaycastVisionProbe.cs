@@ -225,8 +225,9 @@ namespace Cthangover.Core.Mods.Vision
             return null;
         }
 
-        internal void Run(CancellationToken token)
+        internal void Run(CancellationToken token, int stepLimit = WorkLimit)
         {
+            var stepEnd = Math.Min(WorkLimit, traversed + stepLimit);
             while (work.TryPeek(out _, out var next))
             {
                 budget.Check();
@@ -236,14 +237,22 @@ namespace Cthangover.Core.Mods.Vision
                     stoppedBy = "result_limit";
                     return;
                 }
-                if (traversed == WorkLimit)
+                if (traversed == stepEnd)
                 {
-                    stoppedBy = "work_limit";
+                    if (traversed == WorkLimit) stoppedBy = "work_limit";
                     return;
                 }
                 traversed++;
                 work.Dequeue()(token);
             }
+        }
+
+        /// <summary>Checks whether a visited contact can improve the retained result set before material lookup.</summary>
+        public bool WantsHit(float distance, float? centreDistance = null)
+        {
+            budget.Check();
+            return centreDistance < nearestCentre || hits.Count < max
+                || hits.TryPeek(out _, out var farthest) && distance <= -farthest.Distance;
         }
 
         /// <summary>Records a visited hit and keeps only the nearest requested results across all sources.</summary>

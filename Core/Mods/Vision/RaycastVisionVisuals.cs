@@ -10,17 +10,36 @@ namespace Cthangover.Core.Mods.Vision
     {
         internal static void Collect(Viewport viewport, RaycastVisionProbe probe, CancellationToken token)
         {
+            // Game geometry and its providers usually live under the current scene. Run those before autoload HUDs.
+            var scene = viewport.GetTree().CurrentScene;
+            if (scene != null && scene.GetParent() == viewport)
+                Walk(scene, null, probe, token);
+            else scene = null;
+            Walk(viewport, scene, probe, token);
+        }
+
+        private static void Walk(Node root, Node skip, RaycastVisionProbe probe, CancellationToken token)
+        {
             var parents = new Stack<(Node Node, int NextChild)>();
-            Node next = viewport;
+            var next = root;
             while (next != null)
             {
                 token.ThrowIfCancellationRequested();
                 if (!probe.TryDiscover()) return;
-                if ((next == viewport || next is not Viewport) && !probe.IsCameraOwned(next)
-                    && RaycastVisionScreen.Visible(next) && !probe.InvokeProvider(next, null, token))
+                if (next != skip && (next == root || next is not Viewport) && !probe.IsCameraOwned(next)
+                    && RaycastVisionScreen.Visible(next))
                 {
-                    if (next is Node3D spatial && spatial != probe.Camera) Offer(spatial, probe);
-                    parents.Push((next, 0));
+                    if (probe.InvokeProvider(next, null, token))
+                    {
+                        // A claimed spatial index often contains the closest objects. Give its queued work
+                        // a bounded turn before spending the rest of the deadline on scene discovery.
+                        probe.Run(token, stepLimit: 256);
+                    }
+                    else
+                    {
+                        if (next is Node3D spatial) Offer(spatial, probe);
+                        parents.Push((next, 0));
+                    }
                 }
                 next = null;
                 while (parents.TryPop(out var parent))
