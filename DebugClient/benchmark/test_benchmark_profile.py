@@ -83,8 +83,12 @@ class BenchmarkProfileTests(unittest.TestCase):
                     process = start.return_value
                     process.poll.return_value = None
                     process.pid = 29182
-                    profile.launch("godot.exe", self.temp, ["--run-tests"], report_wait=60)
+                    profile.launch("godot.exe", self.temp, ["--run-tests"],
+                                   engine_arguments=("--windowed", "--resolution", "1600x900"), report_wait=60)
                     command = start.call_args.args[0]
+                    separator = command.index("--")
+                    self.assertIn("1600x900", command[:separator])
+                    self.assertIn("--window-resolution=1600x900", command[separator + 1:])
                     self.assertIn("--test-results-in-memory", command)
                     self.assertIn("--test-report-wait=60", command)
                     self.assertIn("--development-control", command)

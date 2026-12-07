@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -12,6 +13,14 @@ import uuid
 from benchmark_build import checked_main
 from benchmark_profile import BenchmarkProfile, CACHE_DIRECTORIES, GRAPHICS_PRESETS
 from benchmark_test_run import close_owned_after_report, request
+
+
+def verify_window(client, pid, resolution):
+    display = request(client, pid, "window.read")
+    print(json.dumps({"pid": pid, "requested_window": resolution, **display}), file=sys.stderr, flush=True)
+    expected = [int(size) for size in resolution.split("x")]
+    if display["mode"] != "windowed" or display["window"] != expected or display["viewport"] != expected:
+        raise ValueError(f"Expected windowed {resolution} for both window and viewport, got {display}.")
 
 
 def wait_scene(client, process, scene, seconds):
@@ -45,6 +54,7 @@ def main():
     parser.add_argument("--lease-marker", type=Path, required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument("--resolution", default="1440x900", help="Required window client size, WIDTHxHEIGHT.")
     parser.add_argument("--game", default="ognishchanin")
     parser.add_argument("--scene", default="ognishchanin_wilderness")
     parser.add_argument("--preset", default="high", choices=GRAPHICS_PRESETS)
@@ -63,6 +73,8 @@ def main():
 
     if args.cold and args.populate_cache:
         parser.error("A cold run has no shared cache to populate")
+    if not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*", args.resolution):
+        parser.error("--resolution must be WIDTHxHEIGHT in pixels")
     client = args.project / "DebugClient" / "dev_control.py"
     directories = () if args.cold else CACHE_DIRECTORIES
     with BenchmarkProfile(args.lease_marker, warm_profile=args.warm_profile, preset=args.preset,
@@ -74,16 +86,22 @@ def main():
         if args.with_mods:
             game.append(f"--with-mods={args.with_mods}")
         process = profile.launch(args.engine, args.project, game,
-                                 engine_arguments=("--windowed", "--resolution", "1440x900", "res://scenes/menu/launcher.tscn"))
+                                 engine_arguments=("--windowed", "--resolution", args.resolution, "res://scenes/menu/launcher.tscn"))
+        scene_reached = window_verified = False
         try:
             wait_scene(client, process, args.scene, args.ready_timeout)
+            scene_reached = True
+            verify_window(client, process.pid, args.resolution)
+            window_verified = True
             extras = args.driver_args[1:] if args.driver_args[:1] == ["--"] else args.driver_args
             result = subprocess.run([sys.executable, "-B", "-X", "utf8", str(args.driver), "--pid", str(process.pid), *extras],
                                     timeout=args.driver_timeout, check=False)
         finally:
-            if process.poll() is None and args.return_to_menu:
-                return_to_menu(client, process)
-            code = close_owned_after_report(client, process)
+            try:
+                if process.poll() is None and (args.return_to_menu or (scene_reached and not window_verified)):
+                    return_to_menu(client, process)
+            finally:
+                code = close_owned_after_report(client, process)
             footprint = profile.overlay_usage()
             if args.populate_cache and code == 0:
                 footprint["seed_published_bytes"] = profile.populate_seed()

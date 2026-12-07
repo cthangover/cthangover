@@ -199,6 +199,9 @@ class BenchmarkProfile:
         if native_log is not None:
             command.extend(("--log-file", str(native_log)))
         command.extend(("--", *user_arguments))
+        if "--windowed" in engine_arguments and "--resolution" in engine_arguments:
+            resolution = engine_arguments[engine_arguments.index("--resolution") + 1]
+            command.append(f"--window-resolution={resolution}")
         if report_wait is not None:
             if type(report_wait) is not int or not 1 <= report_wait <= 600:
                 raise ValueError("The report wait must be between 1 and 600 seconds.")

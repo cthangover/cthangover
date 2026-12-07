@@ -25,6 +25,7 @@ class BenchmarkLiveRunTests(unittest.TestCase):
             patch.object(sys, "argv", argv),
             patch.object(wrapper, "BenchmarkProfile") as profile,
             patch.object(wrapper, "wait_scene"),
+            patch.object(wrapper, "verify_window") as verify_window,
             patch.object(wrapper, "close_owned_after_report", return_value=0),
             patch.object(wrapper.subprocess, "run", return_value=Mock(returncode=0)),
         ):
@@ -35,3 +36,13 @@ class BenchmarkLiveRunTests(unittest.TestCase):
         self.assertEqual(profile.call_args.kwargs["cache_directories"], ())
         active.mount_snapshots.assert_called_once_with(Path("pinned"))
         self.assertIn("--with-mods=flora,terrain", active.launch.call_args.args[2])
+        self.assertIn("1440x900", active.launch.call_args.kwargs["engine_arguments"])
+        verify_window.assert_called_once_with(Path("DebugClient/dev_control.py"), active.launch.return_value.pid, "1440x900")
+
+    def test_requires_window_and_viewport_to_match_the_request(self):
+        display = {"window": [1600, 900], "viewport": [1600, 900], "mode": "windowed"}
+        with patch.object(wrapper, "request", return_value=display), patch("sys.stderr"):
+            wrapper.verify_window(Path("client"), 100, "1600x900")
+            display["viewport"] = [1920, 1024]
+            with self.assertRaisesRegex(ValueError, "1920, 1024"):
+                wrapper.verify_window(Path("client"), 100, "1600x900")
