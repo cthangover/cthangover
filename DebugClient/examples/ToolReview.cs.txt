@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,14 +12,22 @@ using Godot;
 
 /// Opens one tool window the way ui_base tool.open does, waits, plays the steps tool_review.py inserted and
 /// captures the tool window's own viewport (not the main one) as JPEG attachments of an in-memory report.
-/// Steps: wait (frames), press (BaseButton), set (SpinBox, LineEdit, OptionButton by index or text, CheckBox),
-/// shot (attachment name). Without a shot step one "window" shot is taken at the end. The window is closed
-/// afterwards unless the driver asked to keep it.
+/// Steps: wait (frames), sleep (milliseconds of real time), press (BaseButton), set (SpinBox, LineEdit, OptionButton by index or text, CheckBox),
+/// click and drag (real mouse events pushed into the window at fractions of a node's rect), key (a key press),
+/// shot (attachment name). Every set emits the change signal a user edit emits. After each interaction the
+/// script waits until the window's one-shot timers (editor debounces) have fired, because a frame count alone
+/// is too short at high frame rates. Without a shot step one "window" shot is taken at the end. The window is
+/// closed afterwards unless the driver asked to keep it. With Reuse the window a previous run left open (marked
+/// with the tool id) is continued instead of opening a new one, so a long load can be watched across calls.
 public sealed class ToolReview : IDebugRuntimeScript
 {
     private const string Tool = "__TOOL__";
     private const int OpenFrames = __FRAMES__;
     private const bool KeepOpen = __KEEP__;
+    private const bool Reuse = __REUSE__;
+    private const string Mark = "tool_review_tool";
+    private const int Width = __WIDTH__;
+    private const int Height = __HEIGHT__;
     private static readonly string[][] Steps = { __STEPS__ };
 
     public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token)
@@ -26,11 +35,15 @@ public sealed class ToolReview : IDebugRuntimeScript
         using var report = ModTestMeasurement.Begin("tool-review", Tool);
         var tree = context.Tree;
         var provider = ToolFactory.Instance.Get(Tool) ?? throw new ArgumentException("Tool provider not found: " + Tool);
-        var window = ToolWindow.ShowWindow(provider.CreateWindow());
+        var window = Reuse ? Open() : null;
+        var reused = window != null;
+        window ??= ToolWindow.ShowWindow(provider.CreateWindow());
+        window.SetMeta(Mark, Tool);
+        if (Width > 0 && Height > 0) window.Size = new Vector2I(Width, Height);
         var shots = new JsonArray();
         try
         {
-            await Frames(tree, OpenFrames, token);
+            if (!reused) await Frames(tree, OpenFrames, token);
             var shot = false;
             foreach (var step in Steps)
             {
@@ -40,13 +53,28 @@ public sealed class ToolReview : IDebugRuntimeScript
                     case "wait":
                         await Frames(tree, int.Parse(step[1]), token);
                         break;
+                    case "sleep":
+                        await Sleep(tree, int.Parse(step[1]), token);
+                        break;
                     case "press":
                         Press(Find(window, step[1]));
-                        await Frames(tree, 2, token);
+                        await Settle(tree, window, token);
                         break;
                     case "set":
                         Set(Find(window, step[1]), step[2]);
-                        await Frames(tree, 2, token);
+                        await Settle(tree, window, token);
+                        break;
+                    case "click":
+                        await Click(tree, window, (Control)Find(window, step[1]), Point(step[2], step[3]), step[4], token);
+                        await Settle(tree, window, token);
+                        break;
+                    case "drag":
+                        await Drag(tree, window, (Control)Find(window, step[1]), Point(step[2], step[3]), Point(step[4], step[5]), token);
+                        await Settle(tree, window, token);
+                        break;
+                    case "key":
+                        Key(window, step[1]);
+                        await Settle(tree, window, token);
                         break;
                     case "shot":
                         shots.Add(Capture(report, window, step[1]));
@@ -57,14 +85,29 @@ public sealed class ToolReview : IDebugRuntimeScript
                 }
             }
             if (!shot) shots.Add(Capture(report, window, "window"));
-            report.Reports.Json("tool", new JsonObject { ["tool"] = Tool, ["path"] = window.GetPath().ToString(), ["shots"] = shots });
+            report.Reports.Json("tool", new JsonObject { ["tool"] = Tool, ["path"] = window.GetPath().ToString(), ["reused"] = reused, ["shots"] = shots });
         }
         finally
         {
             if (!KeepOpen) window.QueueFree();
         }
         report.Complete();
-        return new JsonObject { ["pid"] = System.Environment.ProcessId, ["run_id"] = report.RunId, ["shots"] = shots.DeepClone() };
+        return new JsonObject { ["pid"] = System.Environment.ProcessId, ["run_id"] = report.RunId, ["reused"] = reused, ["shots"] = shots.DeepClone() };
+    }
+
+    /// The open window an earlier review of this tool left behind, or null.
+    private static Window Open()
+    {
+        foreach (var open in ToolWindowSwitcher.OpenWindows)
+            if (GodotObject.IsInstanceValid(open) && open.IsInsideTree() && open.GetMeta(Mark, "").AsString() == Tool) return open;
+        return null;
+    }
+
+    /// Real time, independent of the frame rate and time scale.
+    private static async Task Sleep(SceneTree tree, int milliseconds, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        await tree.ToSignal(tree.CreateTimer(milliseconds / 1000.0, true, false, true), SceneTreeTimer.SignalName.Timeout);
     }
 
     private static async Task Frames(SceneTree tree, int count, CancellationToken token)
@@ -74,6 +117,82 @@ public sealed class ToolReview : IDebugRuntimeScript
             token.ThrowIfCancellationRequested();
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
+    }
+
+    /// Two frames, then until no one-shot timer under the window is running (at most 3 s).
+    private static async Task Settle(SceneTree tree, Window window, CancellationToken token)
+    {
+        await Frames(tree, 2, token);
+        var clock = Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 3000 && Running(window)) await Frames(tree, 1, token);
+        await Frames(tree, 2, token);
+    }
+
+    private static bool Running(Node node)
+    {
+        foreach (var child in node.FindChildren("*", nameof(Godot.Timer), true, false))
+            if (child is Godot.Timer { OneShot: true } timer && !timer.IsStopped()) return true;
+        return false;
+    }
+
+    private static Vector2 Point(string x, string y)
+        => new(float.Parse(x, System.Globalization.CultureInfo.InvariantCulture), float.Parse(y, System.Globalization.CultureInfo.InvariantCulture));
+
+    private static Vector2 At(Control control, Vector2 fraction)
+    {
+        var rect = control.GetGlobalRect();
+        return rect.Position + rect.Size * fraction;
+    }
+
+    /// A press and a release of the left (or right) button, optionally with Shift held.
+    private static async Task Click(SceneTree tree, Window window, Control control, Vector2 fraction, string flags, CancellationToken token)
+    {
+        var button = flags.Contains("right") ? MouseButton.Right : MouseButton.Left;
+        var shift = flags.Contains("shift");
+        var position = At(control, fraction);
+        window.PushInput(Mouse(position, button, true, shift));
+        await Frames(tree, 1, token);
+        window.PushInput(Mouse(position, button, false, shift));
+    }
+
+    /// Left press at the start, eight motion steps with the button held, release at the end.
+    private static async Task Drag(SceneTree tree, Window window, Control control, Vector2 from, Vector2 to, CancellationToken token)
+    {
+        var start = At(control, from);
+        var end = At(control, to);
+        window.PushInput(Mouse(start, MouseButton.Left, true, false));
+        await Frames(tree, 1, token);
+        var previous = start;
+        for (var i = 1; i <= 8; i++)
+        {
+            var position = start.Lerp(end, i / 8f);
+            window.PushInput(new InputEventMouseMotion
+            {
+                Position = position, GlobalPosition = position, Relative = position - previous, ButtonMask = MouseButtonMask.Left
+            });
+            previous = position;
+            await Frames(tree, 1, token);
+        }
+        window.PushInput(Mouse(end, MouseButton.Left, false, false));
+    }
+
+    private static InputEventMouseButton Mouse(Vector2 position, MouseButton button, bool pressed, bool shift)
+        => new()
+        {
+            Position = position, GlobalPosition = position, ButtonIndex = button, Pressed = pressed, ShiftPressed = shift,
+            ButtonMask = pressed ? (button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left) : 0
+        };
+
+    /// Press and release of a key named as Godot names it (Delete, Escape, A, Ctrl+S).
+    private static void Key(Window window, string name)
+    {
+        var code = OS.FindKeycodeFromString(name);
+        var bare = (Godot.Key)((long)code & (long)KeyModifierMask.CodeMask);
+        if (bare == Godot.Key.None || bare == Godot.Key.Unknown) throw new ArgumentException("Unknown key " + name);
+        var ctrl = ((long)code & (long)KeyModifierMask.MaskCtrl) != 0;
+        var shift = ((long)code & (long)KeyModifierMask.MaskShift) != 0;
+        window.PushInput(new InputEventKey { Keycode = bare, Pressed = true, CtrlPressed = ctrl, ShiftPressed = shift });
+        window.PushInput(new InputEventKey { Keycode = bare, Pressed = false, CtrlPressed = ctrl, ShiftPressed = shift });
     }
 
     /// A path with "/" is resolved under the window; a bare name is searched anywhere below it.
