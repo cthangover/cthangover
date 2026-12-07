@@ -42,6 +42,13 @@ Use [Raycast vision (Рейкастовое зрение)](site/docs/core/debug-
 objects, recipes, materials or wind response in the current view. Inspect a frame as a last resort when the
 text results cannot answer the question. Leave visual acceptance of colour and composition to the reviewer.
 
+**Core vision in every game.** Use `vision.raycast` to inspect visible 3D, 2D and UI nodes and
+`vision.clear` to dismiss the overlay. The shared implementation lives in `Core/Mods/Vision`.
+
+**Optional mod refinements.** To accelerate or enrich vision, implement `IRaycastVisionProvider` on the owner
+node. Call `ClaimSubtree(this)` during the relevant pass when the provider supplies the whole subtree.
+The core traversal works for nodes with no provider. See the [provider guide](site/docs/core/debug-host.md#optional-mod-refinements).
+
 Use the [shared testing wrapper guide](../codex-peer/TESTING.md).
 Read test outcomes, targeted logs and measurements directly from the running process.
 Write only explicitly requested exports to disk.

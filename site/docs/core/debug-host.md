@@ -24,7 +24,7 @@ For the MCP adapter, add the `debug_client` mod to the active collection or pass
 | `memory.stats`, `memory.inspect` | Read registered memory metrics and previews. |
 | `settings.read`, `settings.apply`, `settings.restore` | Read, apply or restore display settings. |
 | `window.read`, `window.apply` | Inspect the live mode and dimensions or change them in place. See [display settings](display-settings.md). |
-| `camera.cast`, `camera.cast.clear` | Raycast vision. Identifies objects, shows matching player labels and clears them. |
+| `vision.raycast`, `vision.clear` | Raycast vision. Identifies objects, shows matching player labels and clears them. |
 | `scene.switch`, `assets.refresh`, `mod.attach`, `mod.reload` | Switch scenes, refresh assets, attach a mod or reload an active mod. |
 | `operation.status` | Look up a tracked command using `operation_id`. |
 
@@ -34,49 +34,68 @@ Give mutations an `operation_id` UUID. Upon a dropped connection, query `operati
 
 ## Raycast vision (Рейкастовое зрение)
 
-Start with `camera.cast` for questions about what an object is, which recipe or material it uses, or whether the
+Start with `vision.raycast` for questions about what an object is, which recipe or material it uses, or whether the
 vegetation shader bends it in the wind. Analyse a frame only when the text cannot answer the question.
 Use a frame and the reviewer's judgment for rendered colour, appearance and composition.
 
 ```powershell
-'{"command":"camera.cast","depth":12,"radius":0.4,"scan":100,"max":10}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"vision.raycast","depth":12,"radius":0.4,"scan":100,"max":10}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
 ```
 
-In 3D, the default is a 10 m centre ray. Set `depth` from 0.01 to 60 m and `radius` from 0 to 8 m. A positive
+### Core vision in every game
+
+In 3D the default is a 10 m centre ray. Set `depth` from 0.01 to 60 m and `radius` from 0 to 8 m. A positive
 radius sweeps a sphere of constant thickness. `scan` defaults to 100 and accepts 1–256 examined candidates.
-`max` defaults to 10 and accepts 1–64 returned hits. The result gives the camera origin and direction, then hits
-ordered by distance. Each hit has a scene path, type and point. Terrain vegetation adds the recipe, model,
-materials, tint and wind flags. The centre-ray terrain result includes the dominant authored layer and biome.
-If the camera is outside the resident collision pages, a bounded walk of the terrain's height triangles can
-still report the surface as `source:"heightfield"`.
+`max` defaults to 10 and accepts 1–64 returned hits. World hits are ordered by distance. At the same distance,
+geometry and leaves are ranked ahead of position-only group nodes. Each hit has a scene path, type and point.
+
+The core tests every kind of visible Godot node in its bounded discovery pass. In 3D it uses VisualInstance3D
+bounds when available and the node's position otherwise (`source:"node_position"`). Physics adds precise
+contacts. An unindexed MultiMesh contributes one node, its total and visible counts, and up to 16 individual
+3D transform samples charged to the remaining scan budget. `nearest_instances` describes hits among those
+samples. `instance_sample_partial` indicates that the true nearest instance may be outside the sample.
+In 2D the core uses Control sizes, known canvas bounds, or the point at the transform origin
+(`source:"canvas_position"`). A TileMapLayer, procedural drawing, or custom Node2D with unpublished bounds
+can still be found at that point.
 
 `shown` and `visited` distinguish output from examined candidates. `stopped_by` reports `distance`, `scan_limit`,
 `result_limit` (the nearest requested set is resolved) or the internal `work_limit`. `truncated` flags a partial
-result. `estimated_ahead` uses published instance counts in intersecting indexed groups. It is an estimate,
-since a group's bounds can cross the cast while individual objects miss it. Use the hint to ask the reviewer
+result. `estimated_ahead` counts discovered nodes and uses instance counts for intersecting groups without
+examining their members. Group bounds can include placements outside the cast. Use the hint to ask the reviewer
 to move closer or reduce radius or depth when the results are crowded.
 
-The request uses physics queries and a near-first walk through spatial bounds. This avoids frame capture and
-per-pixel analysis. Wider or longer queries inspect more groups. Coarse discovery and queue traversal have
-separate hard caps of 2048 and 4096 steps, reported together as `work_visited`. Uncollidable meshes use static bounds, so
-shader deformation, alpha cutouts, screen-space colour and exact occlusion are outside the result.
-Hidden nodes are omitted. Use `describe` to discover the command in the live process.
+The fallback discovers at most 2048 entries per world or canvas pass. It then examines candidates near first,
+with a 4096-step hard limit on queue work. `work_visited` reports the combined work. The indexed providers can
+avoid visiting most scene nodes and read only their relevant cells. The command produces text from geometry.
+Shaded pixels, deformation, alpha cutouts and exact occlusion require a frame. Hidden nodes are ignored.
+Use `describe` to discover the commands in the live process.
+
+### Optional mod refinements
+
+The core implementation lives in `Core/Mods/Vision` and is callable independently of DebugHost.
+A mod can implement `Cthangover.Core.Mods.Vision.IRaycastVisionProvider` on a visible owner node.
+The core discovers it during either traversal. In `CollectRaycastVision`, a null screen area means the 3D
+world pass. Queue richer candidates using conservative distance bounds via `Enqueue`, charge candidates
+with `TryVisit` or `TryVisitInstance`, and report approximate group counts via `EstimateInstances`.
+Call `ClaimSubtree(this)` during collection when the mod can replace that pass for the entire owned subtree.
+Leaving the subtree unclaimed preserves the generic path. Terrain uses its resident spatial cells to add
+recipe, model, materials, tint and wind flags. Its centre ray annotation includes the dominant layer and biome,
+with a bounded heightfield lookup when collision data is unavailable. The tile renderer reads its indexed chunks.
 
 Each result's `label` is the exact name shown above the hit in the game. Indexed placements get a short model
 name and an instance identifier. A new request replaces the current labels. Esc dismisses the overlay and
-consumes that press. Use `camera.cast.clear` to dismiss it from DebugHost or `labels:false` when you only need JSON.
+consumes that press. Use `vision.clear` to dismiss it from DebugHost or `labels:false` when you only need JSON.
 
 The command selects 3D when the viewport has an active Camera3D and selects 2D otherwise. Pass
 `"dimension":"2d"` to inspect the screen and canvas without the world ray in a mixed scene. In 2D the
 query starts at the viewport centre or `"at":"cursor"`. Choose `"area":"point"` (default), `"circle"` with
 `screen_radius`, `"rect"` with `size:[width,height]`, or `"screen"` for the whole viewport. Dimensions accept
-1–4096 logical pixels and hit distances use the same units. Sprites and the tile renderer's published chunks contribute
-hits. The same candidate and result limits apply.
+1–4096 logical pixels and hit distances use the same units. The same candidate and result limits apply.
 
 ```powershell
-'{"command":"camera.cast","dimension":"2d","at":"cursor","area":"rect","size":[180,100]}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
-'{"command":"camera.cast","area":"screen","max":20,"labels":false}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
-'{"command":"camera.cast.clear"}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"vision.raycast","dimension":"2d","at":"cursor","area":"rect","size":[180,100]}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"vision.raycast","area":"screen","max":20,"labels":false}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"vision.clear"}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
 ```
 
 In 3D the area also selects screen UI. Use `"ui":false` for the world alone. A screen control reports its
