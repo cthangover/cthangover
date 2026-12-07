@@ -14,7 +14,7 @@ namespace Cthangover.Core.Mods.HotReload
         private readonly int max;
         private readonly int scan;
         private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Sequence)> work = new();
-        private readonly PriorityQueue<JsonObject, (float Distance, int Sequence)> hits = new();
+        private readonly PriorityQueue<(JsonObject Row, CameraCastMark Mark), (float Distance, int Sequence)> hits = new();
         private readonly Dictionary<(ulong Cell, int Tier), int> estimates = new();
         private readonly HashSet<(ulong Cell, int Tier, int Index)> instances = new();
         private readonly HashSet<ulong> claimed = new();
@@ -105,7 +105,7 @@ namespace Cthangover.Core.Mods.HotReload
             var sum = 0;
             foreach (var count in estimates.Values) sum += count;
             foreach (var hit in hits.UnorderedItems)
-                if (hit.Element["source"].GetValue<string>() == "instance_bounds") sum--;
+                if (hit.Element.Row["source"].GetValue<string>() == "instance_bounds") sum--;
             return Math.Max(0, sum);
         }
 
@@ -173,7 +173,8 @@ namespace Cthangover.Core.Mods.HotReload
             row["source"] = source;
             row["distance"] = distance;
             row["point"] = Vector(point);
-            hits.Enqueue(row, priority);
+            var label = row["label"]?.GetValue<string>() ?? node.Name.ToString().Trim('@').Replace('@', '#');
+            hits.Enqueue((row, new CameraCastMark(label, node.GetInstanceId(), node.ToLocal(point + Vector3.Up * .18f))), priority);
         }
 
         /// <summary>Reports the nearest terrain contact seen on the centre ray.</summary>
@@ -186,10 +187,25 @@ namespace Cthangover.Core.Mods.HotReload
             Terrain = details;
         }
 
-        internal JsonArray ReadHits()
+        internal JsonArray ReadHits(out CameraCastMark[] marks)
         {
             var rows = new JsonNode[hits.Count];
-            for (var i = rows.Length - 1; i >= 0; i--) rows[i] = hits.Dequeue();
+            marks = new CameraCastMark[rows.Length];
+            var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var i = rows.Length - 1; i >= 0; i--)
+            {
+                var (row, mark) = hits.Dequeue();
+                rows[i] = row;
+                marks[i] = mark;
+                names[mark.Text] = names.GetValueOrDefault(mark.Text) + 1;
+            }
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var mark = marks[i];
+                if (names[mark.Text] > 1) mark = mark with { Text = $"{mark.Text}#{mark.NodeId:x}" };
+                marks[i] = mark;
+                rows[i]["label"] = mark.Text;
+            }
             return new JsonArray(rows);
         }
 

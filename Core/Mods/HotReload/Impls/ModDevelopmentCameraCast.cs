@@ -12,13 +12,21 @@ namespace Cthangover.Core.Mods.HotReload.Impls
     /// <summary>Read-only raycast vision from the active gameplay camera.</summary>
     public sealed class ModDevelopmentCameraCast : IModDevelopmentCommand
     {
-        public IReadOnlyCollection<string> Commands { get; } = new[] { "camera.cast" };
+        public IReadOnlyCollection<string> Commands { get; } = new[] { "camera.cast", "camera.cast.clear" };
         public string Description => "Raycast vision: identify what is in front of the active camera without a frame. "
             + "depth 10 m, radius 0 m (ray; positive, swept sphere), scan 100 candidates, max 10 shown. "
-            + "Returns ordered contacts, vegetation recipes, materials, wind, terrain and the search limits reached.";
+            + "Returns ordered contacts, vegetation recipes, materials, wind, terrain and the search limits reached. "
+            + "Matching player labels are enabled by default (labels=false to suppress). Esc or camera.cast.clear dismisses them.";
 
         public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
         {
+            if (command == "camera.cast.clear")
+            {
+                var removed = CameraCastOverlay.Clear(context.Tree);
+                if (removed) context.MarkChanged();
+                return Task.FromResult<JsonNode>(new JsonObject { ["cleared"] = removed });
+            }
+            var labels = context.Request["labels"]?.GetValue<bool>() ?? true;
             var depth = ReadDistance(context.Request, "depth", 10, .01f, 60);
             var radius = ReadDistance(context.Request, "radius", 0, 0, 8);
             var scan = ReadLimit(context.Request, "scan", 100, 256);
@@ -38,6 +46,15 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             probe.Run(token);
             foreach (var provider in providers) provider.DescribeCameraCastTerrain(probe, token);
             var ahead = probe.EstimateAhead();
+            var shown = probe.Shown;
+            var hint = probe.Hint(ahead);
+            var hits = probe.ReadHits(out var marks);
+            if (labels)
+            {
+                CameraCastOverlay.Show(context.Tree, marks);
+                context.MarkChanged();
+            }
+            else if (CameraCastOverlay.Clear(context.Tree)) context.MarkChanged();
             return Task.FromResult<JsonNode>(new JsonObject
             {
                 ["camera"] = camera.GetPath().ToString(),
@@ -47,15 +64,16 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 ["radius"] = radius,
                 ["scan"] = scan,
                 ["max"] = max,
-                ["shown"] = probe.Shown,
+                ["shown"] = shown,
                 ["visited"] = probe.Visited,
                 ["work_visited"] = probe.WorkVisited,
                 ["stopped_by"] = probe.StoppedBy,
                 ["truncated"] = probe.Incomplete || probe.StoppedBy != "distance",
                 ["estimated_ahead"] = ahead,
                 ["estimate_scope"] = "intersecting indexed group bounds",
-                ["hint"] = probe.Hint(ahead),
-                ["hits"] = probe.ReadHits(),
+                ["hint"] = hint,
+                ["hits"] = hits,
+                ["labels"] = labels,
                 ["terrain"] = probe.Terrain
             });
         }

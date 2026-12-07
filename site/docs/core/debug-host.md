@@ -24,7 +24,7 @@ For the MCP adapter, add the `debug_client` mod to the active collection or pass
 | `memory.stats`, `memory.inspect` | Read registered memory metrics and previews. |
 | `settings.read`, `settings.apply`, `settings.restore` | Read, apply or restore display settings. |
 | `window.read`, `window.apply` | Inspect the live mode and dimensions or change them in place. See [display settings](display-settings.md). |
-| `camera.cast` | Raycast vision. Identifies objects in the active view and reports search limits. |
+| `camera.cast`, `camera.cast.clear` | Raycast vision. Identifies objects, shows matching player labels and clears them. |
 | `scene.switch`, `assets.refresh`, `mod.attach`, `mod.reload` | Switch scenes, refresh assets, attach a mod or reload an active mod. |
 | `operation.status` | Look up a tracked command using `operation_id`. |
 
@@ -59,6 +59,10 @@ The request uses physics queries and a near-first walk through spatial bounds. T
 per-pixel analysis. Wider or longer queries inspect more groups. Uncollidable meshes use static bounds, so
 shader deformation, alpha cutouts, screen-space colour and exact occlusion are outside the result.
 Hidden nodes are omitted. Use `describe` to discover the command in the live process.
+
+Each result's `label` is the exact name shown above the hit in the game. A new request replaces the current
+labels. Esc dismisses the overlay and consumes that press. Use `camera.cast.clear` to dismiss it from
+DebugHost or `labels:false` when you only need JSON.
 
 ## Inspect a live scene
 
