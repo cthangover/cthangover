@@ -46,8 +46,9 @@ In 3D, the default is a 10 m centre ray. Set `depth` from 0.01 to 60 m and `radi
 radius sweeps a sphere of constant thickness. `scan` defaults to 100 and accepts 1–256 examined candidates.
 `max` defaults to 10 and accepts 1–64 returned hits. The result gives the camera origin and direction, then hits
 ordered by distance. Each hit has a scene path, type and point. Terrain vegetation adds the recipe, model,
-materials, tint and wind flags. The centre-ray terrain result includes the dominant authored layer and biome
-when the traversal reaches the ground.
+materials, tint and wind flags. The centre-ray terrain result includes the dominant authored layer and biome.
+If the camera is outside the resident collision pages, a bounded walk of the terrain's height triangles can
+still report the surface as `source:"heightfield"`.
 
 `shown` and `visited` distinguish output from examined candidates. `stopped_by` reports `distance`, `scan_limit`,
 `result_limit` (the nearest requested set is resolved) or the internal `work_limit`. `truncated` flags a partial
@@ -56,7 +57,8 @@ since a group's bounds can cross the cast while individual objects miss it. Use 
 to move closer or reduce radius or depth when the results are crowded.
 
 The request uses physics queries and a near-first walk through spatial bounds. This avoids frame capture and
-per-pixel analysis. Wider or longer queries inspect more groups. Uncollidable meshes use static bounds, so
+per-pixel analysis. Wider or longer queries inspect more groups. Coarse discovery and queue traversal have
+separate hard caps of 2048 and 4096 steps, reported together as `work_visited`. Uncollidable meshes use static bounds, so
 shader deformation, alpha cutouts, screen-space colour and exact occlusion are outside the result.
 Hidden nodes are omitted. Use `describe` to discover the command in the live process.
 
@@ -67,8 +69,8 @@ consumes that press. Use `camera.cast.clear` to dismiss it from DebugHost or `la
 The command selects 3D when the viewport has an active Camera3D and selects 2D otherwise. Pass
 `"dimension":"2d"` to inspect the screen and canvas without the world ray in a mixed scene. In 2D the
 query starts at the viewport centre or `"at":"cursor"`. Choose `"area":"point"` (default), `"circle"` with
-`screen_radius`, `"rect"` with `size:[width,height]`, or `"screen"` for the whole viewport. These dimensions
-and hit distances are in logical viewport pixels. Sprites and the tile renderer's published chunks contribute
+`screen_radius`, `"rect"` with `size:[width,height]`, or `"screen"` for the whole viewport. Dimensions accept
+1–4096 logical pixels and hit distances use the same units. Sprites and the tile renderer's published chunks contribute
 hits. The same candidate and result limits apply.
 
 ```powershell
@@ -78,7 +80,7 @@ hits. The same candidate and result limits apply.
 ```
 
 In 3D the area also selects screen UI. Use `"ui":false` for the world alone. A screen control reports its
-path, type, text when available, screen rectangle and disabled state for buttons. Screen controls sort at
+path, type, text when available, screen rectangle and disabled state. Screen controls sort at
 distance zero before world hits. The active modal panel or exclusive embedded window replaces the
 background controls in the screen query. Invisible nodes, including children hidden by a parent, are skipped.
 For world UI, a Label3D or Sprite3D can appear directly. A centre-ray hit on an XY plane or sprite with a

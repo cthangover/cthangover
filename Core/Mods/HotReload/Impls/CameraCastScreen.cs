@@ -165,8 +165,18 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         private static JsonObject Describe(CanvasItem item)
         {
             var details = new JsonObject();
-            if (item is Control) details["visible"] = true;
-            if (item is BaseButton button) details["disabled"] = button.Disabled;
+            if (item is Control)
+            {
+                details["visible"] = true;
+                details["disabled"] = item switch
+                {
+                    BaseButton button => button.Disabled,
+                    LineEdit line => !line.Editable,
+                    TextEdit editor => !editor.Editable,
+                    Slider slider => !slider.Editable,
+                    _ => false
+                };
+            }
             var text = item switch
             {
                 Label label => label.Text,

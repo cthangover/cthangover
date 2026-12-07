@@ -69,13 +69,14 @@ namespace Cthangover.Core.Mods.HotReload
         }
 
         /// <summary>Whether the group contributes visible geometry under the active camera's batch ranges.</summary>
-        public bool IsVisible(GeometryInstance3D node)
+        public bool IsVisible(GeometryInstance3D node, Aabb? worldBounds = null)
         {
             if (!node.IsVisibleInTree() || (node.Layers & Camera.CullMask) == 0
                 || node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
                 return false;
 
-            var distance = Volume.Origin.DistanceTo((node.GlobalTransform * node.GetAabb()).GetCenter());
+            if (node.VisibilityRangeBegin == 0 && node.VisibilityRangeEnd == 0) return true;
+            var distance = Volume.Origin.DistanceTo((worldBounds ?? node.GlobalTransform * node.GetAabb()).GetCenter());
             return distance >= Math.Max(0, node.VisibilityRangeBegin - node.VisibilityRangeBeginMargin)
                 && (node.VisibilityRangeEnd == 0 || distance <= node.VisibilityRangeEnd + node.VisibilityRangeEndMargin);
         }
