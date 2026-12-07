@@ -1,12 +1,14 @@
 namespace Cthangover.Core.Settings
 {
+    using Cthangover.Core.Games;
+    using Cthangover.Core.Games.LaunchParameters;
     using Cthangover.Core.Utils;
     using Godot;
 
     /// <summary>
     /// Puts the saved display settings (<see cref="SettingsData"/>) on the game
     /// window: monitor, window mode, window size, V-Sync, frame rate cap, and the optional 3D scale.
-    /// The launcher calls <see cref="Apply"/> at start, the settings menu calls
+    /// The game data autoload applies the profile at start. The settings menu calls
     /// <see cref="ApplyWindow"/> / <see cref="ApplyRendering"/> on every change,
     /// so what the player sees is always what the next start restores.
     /// <para/>
@@ -27,6 +29,26 @@ namespace Cthangover.Core.Settings
         public static int ClampScreen(int screen) =>
             screen >= 0 && screen < ScreenCount ? screen : DisplayServer.GetPrimaryScreen();
 
+        /// <summary>Applies startup overrides without changing the loaded profile.</summary>
+        internal static void ApplyStartup(SettingsData settings, Window root)
+        {
+            if (DisplayServer.GetName() != "headless")
+            {
+                var before = $"window {DisplayServer.WindowGetSize()}, viewport {root.GetVisibleRect().Size}";
+                // A fixed content scale size keeps GetVisibleRect in virtual units.
+                // With no fixed size the main viewport follows the native client area.
+                root.ContentScaleSize = Vector2I.Zero;
+                var requested = GameLaunchArgs.Startup.Get<WindowResolutionParameter>();
+                if (requested.IsSpecified)
+                    ApplyWindow(settings.CurrentScreen, DisplayServer.WindowMode.Windowed, requested.Value);
+                else
+                    ApplyWindow(settings);
+                GameLogger.Log("UI", $"Startup display: {before} -> window {DisplayServer.WindowGetSize()}, viewport {root.GetVisibleRect().Size}");
+            }
+            ApplyRendering(settings);
+            ApplyProfileScale(settings);
+        }
+
         /// <summary>Applies the full display profile, including the project 3D scale when no override is saved.</summary>
         public static void Apply(SettingsData settings)
         {
@@ -40,8 +62,13 @@ namespace Cthangover.Core.Settings
         /// <summary>Monitor, window mode and (in windowed mode) the centred window size.</summary>
         public static void ApplyWindow(SettingsData settings)
         {
-            var screen = ClampScreen(settings.CurrentScreen);
             var mode = DisplayOptions.WindowModes[DisplayOptions.WindowModeIndex(settings.WindowMode)];
+            ApplyWindow(settings.CurrentScreen, mode, new Vector2I(settings.ResolutionWidth, settings.ResolutionHeight));
+        }
+
+        internal static void ApplyWindow(int screen, DisplayServer.WindowMode mode, Vector2I windowSize)
+        {
+            screen = ClampScreen(screen);
 
             if (DisplayServer.WindowGetCurrentScreen() != screen)
             {
@@ -55,7 +82,7 @@ namespace Cthangover.Core.Settings
                 if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed)
                     DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
                 var area = DisplayServer.ScreenGetUsableRect(screen);
-                var size = DisplayOptions.Fit(new Vector2I(settings.ResolutionWidth, settings.ResolutionHeight), area.Size);
+                var size = DisplayOptions.Fit(windowSize, area.Size);
                 DisplayServer.WindowSetSize(size);
                 DisplayServer.WindowSetPosition(area.Position + (area.Size - size) / 2);
             }

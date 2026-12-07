@@ -63,7 +63,7 @@ namespace Cthangover.Core.UI.Menu
 
             if (GameData.Instance?.Settings?.LauncherShown == true)
             {
-                CallDeferred(nameof(SkipToMainMenu));
+                CallDeferred(nameof(OpenMainMenu));
                 return;
             }
 
@@ -204,7 +204,7 @@ namespace Cthangover.Core.UI.Menu
 
             if (GameData.Instance?.Settings?.LauncherShown == true)
             {
-                SkipToMainMenu();
+                OpenMainMenu();
                 return;
             }
 
@@ -309,12 +309,6 @@ namespace Cthangover.Core.UI.Menu
             }
             GameLogger.Log("MODTEST", $"Mod test run finished, success={success}, quitting");
             Cthangover.Core.Bootstrap.ApplicationExit.Quit(tree, success ? 0 : 1);
-        }
-
-        private void SkipToMainMenu()
-        {
-            DisplaySettingsService.Apply(GameData.Instance?.Settings);
-            OpenMainMenu();
         }
 
         private void OpenMainMenu() => Games.GameSession.OpenMainMenu(GetTree());

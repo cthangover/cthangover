@@ -192,6 +192,7 @@ namespace Cthangover.Core.Settings
             }
 
             Settings.Load();
+            DisplaySettingsService.ApplyStartup(Settings, GetTree().Root);
             GameLogger.Log("GAME", $"Game initialized, version={ProjectSettings.GetSetting("application/config/version")}");
         }
     }

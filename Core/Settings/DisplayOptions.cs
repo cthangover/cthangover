@@ -11,8 +11,7 @@ namespace Cthangover.Core.Settings
     /// chosen values on the window.
     /// <para/>
     /// Window size ("resolution") matters only in windowed mode: the fullscreen
-    /// modes run at the monitor's own resolution, and the canvas_items stretch
-    /// scales the base viewport into whatever the window is. The size list is
+    /// modes run at the monitor's own resolution. The size list is
     /// therefore built per monitor and never offers a window larger than the
     /// monitor; a size the player saved earlier stays selectable even when it is
     /// not a common one (a window resized on another machine).
