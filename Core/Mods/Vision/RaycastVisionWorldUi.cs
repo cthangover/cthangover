@@ -1,13 +1,13 @@
-namespace Cthangover.Core.Mods.HotReload.Impls
+namespace Cthangover.Core.Mods.Vision
 {
     using System;
     using System.Threading;
     using Godot;
 
     /// <summary>Maps a centre-ray hit on a viewport-textured XY plane to its nested canvas.</summary>
-    internal static class CameraCastWorldUi
+    internal static class RaycastVisionWorldUi
     {
-        internal static bool Collect(GeometryInstance3D surface, CameraCastProbe probe, CancellationToken token)
+        internal static bool Collect(GeometryInstance3D surface, RaycastVisionProbe probe, CancellationToken token)
         {
             ViewportTexture texture;
             bool flipH = false, flipV = false;
@@ -33,12 +33,12 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             var size = viewport.GetVisibleRect();
             var pixel = size.Position + size.Size * uv;
             var point = probe.Volume.Origin + probe.Volume.Direction * distance;
-            var area = new CameraCastScreenArea(pixel, new Rect2(pixel, Vector2.Zero));
-            return CameraCastScreen.Collect(viewport, area, probe, false, token,
-                new CameraCastScreen.WorldSurface(surface, distance, point));
+            var area = new RaycastVisionScreenArea(pixel, new Rect2(pixel, Vector2.Zero));
+            return RaycastVisionScreen.Collect(viewport, area, probe, true, token,
+                new RaycastVisionScreen.WorldSurface(surface, distance, point));
         }
 
-        private static SubViewport Resolve(Node surface, ViewportTexture texture, CameraCastProbe probe)
+        private static SubViewport Resolve(Node surface, ViewportTexture texture, RaycastVisionProbe probe)
         {
             var scene = surface.GetTree().CurrentScene;
             if (!texture.ViewportPath.IsEmpty)
@@ -58,7 +58,7 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             return null;
         }
 
-        internal static bool TryMap(CameraCastVolume cast, Transform3D inverse, Aabb plane, bool flipH, bool flipV,
+        internal static bool TryMap(RaycastVisionVolume cast, Transform3D inverse, Aabb plane, bool flipH, bool flipV,
             out Vector2 uv, out float distance)
         {
             uv = default;

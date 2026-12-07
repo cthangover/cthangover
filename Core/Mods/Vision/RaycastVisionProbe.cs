@@ -1,4 +1,4 @@
-namespace Cthangover.Core.Mods.HotReload
+namespace Cthangover.Core.Mods.Vision
 {
     using System;
     using System.Collections.Generic;
@@ -7,41 +7,47 @@ namespace Cthangover.Core.Mods.HotReload
     using Godot;
 
     /// <summary>Request-scoped raycast vision traversal. Mod producers contribute distance-bounded work.</summary>
-    public sealed class CameraCastProbe
+    public sealed class RaycastVisionProbe
     {
         private const int WorkLimit = 4096;
         private const int DiscoveryLimit = 2048;
         private readonly int max;
         private readonly int scan;
         private readonly float queueDepth;
-        private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Sequence)> work = new();
-        private readonly PriorityQueue<(JsonObject Row, CameraCastMark Mark), (float Distance, int Sequence)> hits = new();
+        private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Rank, int Sequence)> work = new();
+        private readonly PriorityQueue<(JsonObject Row, RaycastVisionMark Mark, bool IsNode), (float Distance, int Rank, int Sequence)> hits = new();
         private readonly Dictionary<(ulong Cell, int Tier), int> estimates = new();
         private readonly HashSet<(ulong Cell, int Tier, int Index)> instances = new();
-        private readonly HashSet<ulong> claimed = new();
-        private readonly List<CameraCastContact> centreRay = new();
+        private readonly HashSet<ulong> nodes = new();
+        private readonly Dictionary<ulong, Action<JsonObject>> batchSamples = new();
+        private readonly List<IRaycastVisionProvider> providers = new();
+        private Node providerOwner;
+        private bool claimed;
+        private readonly List<RaycastVisionContact> centreRay = new();
         private int sequence;
-        private int discovered;
+        private int worldDiscovered;
+        private int canvasDiscovered;
+        private bool collectingCanvas;
         private bool discoveryStopped;
         private int traversed;
         private int tested;
 
         /// <summary>Active camera and its query volume. The camera is borrowed only during this command.</summary>
         public Camera3D Camera { get; }
-        public CameraCastVolume Volume { get; }
+        public RaycastVisionVolume Volume { get; }
 
         /// <summary>Physics contacts of the centre ray observed within the search budget.</summary>
-        public IReadOnlyList<CameraCastContact> CentreRay => centreRay;
+        public IReadOnlyList<RaycastVisionContact> CentreRay => centreRay;
 
         private string stoppedBy = "distance";
         internal string StoppedBy => stoppedBy == "distance" && discoveryStopped ? "work_limit" : stoppedBy;
         internal bool Incomplete { get; set; }
         internal int Visited => tested;
-        internal int WorkVisited => traversed + discovered;
+        internal int WorkVisited => traversed + worldDiscovered + canvasDiscovered;
         internal int Shown => hits.Count;
         internal JsonObject Terrain { get; private set; }
 
-        internal CameraCastProbe(Camera3D camera, CameraCastVolume volume, int max, int scan, float? queueDepth = null)
+        internal RaycastVisionProbe(Camera3D camera, RaycastVisionVolume volume, int max, int scan, float? queueDepth = null)
         {
             Camera = camera;
             Volume = volume;
@@ -51,13 +57,48 @@ namespace Cthangover.Core.Mods.HotReload
         }
 
         /// <summary>Leaves a subtree's visual results to its owning provider.</summary>
-        public void ClaimSubtree(Node node) => claimed.Add(node.GetInstanceId());
+        public void ClaimSubtree(Node node)
+        {
+            if (node != providerOwner || node == null)
+                throw new InvalidOperationException("A vision provider can claim only its own subtree during collection.");
+            claimed = true;
+        }
 
-        internal bool IsClaimed(Node node) => claimed.Contains(node.GetInstanceId());
+        internal bool HasProviders => providers.Count > 0;
+        internal bool InvokeProvider(Node node, RaycastVisionScreenArea? area, CancellationToken token)
+        {
+            if (node is not IRaycastVisionProvider provider) return false;
+            if (area == null) providers.Add(provider);
+            providerOwner = node;
+            collectingCanvas = area != null;
+            claimed = false;
+            try
+            {
+                provider.CollectRaycastVision(this, area, token);
+                return claimed;
+            }
+            finally
+            {
+                providerOwner = null;
+                collectingCanvas = false;
+            }
+        }
+
+        internal void DescribeSurfaces(CancellationToken token)
+        {
+            foreach (var provider in providers)
+            {
+                token.ThrowIfCancellationRequested();
+                provider.DescribeRaycastVisionSurface(this, token);
+            }
+        }
 
         /// <summary>Bounds the coarse traversal of cells, groups and ordinary scene nodes.</summary>
-        public bool TryDiscover()
+        public bool TryDiscover() => TryDiscover(collectingCanvas);
+
+        internal bool TryDiscover(bool canvas)
         {
+            ref var discovered = ref (canvas ? ref canvasDiscovered : ref worldDiscovered);
             if (discovered == DiscoveryLimit)
             {
                 discoveryStopped = true;
@@ -82,22 +123,47 @@ namespace Cthangover.Core.Mods.HotReload
         }
 
         /// <summary>Queues a subtree or candidate at a conservative lower bound on its first contact distance.</summary>
-        public void Enqueue(float lowerBound, Action<CancellationToken> examine)
+        public void Enqueue(float lowerBound, Action<CancellationToken> examine) => Enqueue(lowerBound, examine, 0);
+
+        internal void Enqueue(float lowerBound, Action<CancellationToken> examine, int rank)
         {
             if (lowerBound >= 0 && lowerBound <= queueDepth)
-                work.Enqueue(examine, (lowerBound, sequence++));
+                work.Enqueue(examine, (lowerBound, rank, sequence++));
         }
 
-        /// <summary>Charges one candidate. Multipart geometry can use TryVisitInstance for logical deduplication.</summary>
-        public void Visit() => tested++;
+        internal void EstimateNode(Node node) => nodes.Add(node.GetInstanceId());
+
+        internal void SampleBatch(Node node, Action<JsonObject> sample) => batchSamples[node.GetInstanceId()] = sample;
+
+        internal void EnrichBatches(CancellationToken token)
+        {
+            if (batchSamples.Count == 0) return;
+            var ordered = new List<(JsonObject Row, (float Distance, int Rank, int Sequence) Priority)>(hits.Count);
+            foreach (var hit in hits.UnorderedItems)
+                if (hit.Element.Row["source"].GetValue<string>() is "visual_bounds" or "node_position")
+                    ordered.Add((hit.Element.Row, hit.Priority));
+            ordered.Sort(static (a, b) => b.Priority.CompareTo(a.Priority));
+            foreach (var (row, _) in ordered)
+            {
+                token.ThrowIfCancellationRequested();
+                if (batchSamples.TryGetValue(row["id"].GetValue<ulong>(), out var sample)) sample(row);
+            }
+        }
+
+        /// <summary>Converts a screen distance to the probe's sort units in 2D or a 3D HUD.</summary>
+        public float CanvasDistance(float pixels) => Camera == null ? pixels : 0;
+
+        /// <summary>Charges one candidate if there is investigation budget left.</summary>
+        public bool TryVisit()
+        {
+            if (tested >= scan) return false;
+            tested++;
+            return true;
+        }
 
         /// <summary>Charges a unique placement after its nearest part or LOD was found.</summary>
         public bool TryVisitInstance(ulong cell, int tier, int index)
-        {
-            if (!instances.Add((cell, tier, index))) return false;
-            Visit();
-            return true;
-        }
+            => tested < scan && instances.Add((cell, tier, index)) && TryVisit();
 
         /// <summary>Uses the published count of an intersecting group as a coarse estimate, without visiting its instances.</summary>
         public void EstimateInstances(ulong cell, int tier, int visibleCount)
@@ -108,11 +174,18 @@ namespace Cthangover.Core.Mods.HotReload
 
         internal int EstimateAhead()
         {
-            var sum = 0;
+            long sum = nodes.Count;
             foreach (var count in estimates.Values) sum += count;
+            var shownNodes = new HashSet<ulong>();
             foreach (var hit in hits.UnorderedItems)
-                if (hit.Element.Row["source"].GetValue<string>() is "instance_bounds" or "tile_bounds") sum--;
-            return Math.Max(0, sum);
+            {
+                var row = hit.Element.Row;
+                var id = row["id"].GetValue<ulong>();
+                if (row["source"].GetValue<string>() is "instance_bounds" or "tile_bounds") sum--;
+                else if (nodes.Contains(id) && shownNodes.Add(id)) sum--;
+                if (row["nearest_instances"] is JsonArray samples) sum -= samples.Count;
+            }
+            return (int)Math.Clamp(sum, 0, int.MaxValue);
         }
 
         internal string Hint(int estimatedAhead)
@@ -140,12 +213,12 @@ namespace Cthangover.Core.Mods.HotReload
             while (work.TryPeek(out _, out var next))
             {
                 token.ThrowIfCancellationRequested();
-                if (tested == scan)
+                if (tested >= scan)
                 {
                     stoppedBy = "scan_limit";
                     return;
                 }
-                if (hits.Count == max && hits.TryPeek(out _, out var farthest) && next.Distance >= -farthest.Distance)
+                if (hits.Count == max && hits.TryPeek(out _, out var farthest) && (next.Distance > -farthest.Distance || next.Distance == -farthest.Distance && next.Rank >= -farthest.Rank))
                 {
                     stoppedBy = "result_limit";
                     return;
@@ -160,7 +233,7 @@ namespace Cthangover.Core.Mods.HotReload
             }
         }
 
-        internal void RecordCentreRay(CameraCastContact contact) => centreRay.Add(contact);
+        internal void RecordCentreRay(RaycastVisionContact contact) => centreRay.Add(contact);
 
         /// <summary>Records a visited hit and keeps only the nearest requested results across all sources.</summary>
         public void Add(Node3D node, string source, float distance, Vector3 point, JsonObject details = null, Vector3? labelAt = null)
@@ -183,7 +256,14 @@ namespace Cthangover.Core.Mods.HotReload
         private void AddHit(Node node, string source, float distance, JsonArray point, ulong anchorNode, Vector3 anchor,
             bool onCanvas, JsonObject details)
         {
-            var priority = (-distance, -sequence++);
+            var id = node.GetInstanceId();
+            // The same ordinary node can be discovered through both physics and its rendered or positional bounds.
+            var isNode = details?["label"] == null;
+            if (isNode)
+                foreach (var hit in hits.UnorderedItems)
+                    if (hit.Element.IsNode && hit.Element.Row["id"].GetValue<ulong>() == id) return;
+            var rank = source is "node_position" or "canvas_position" && node.GetChildCount() > 0 ? 1 : 0;
+            var priority = (-distance, -rank, -sequence++);
             if (hits.Count == max)
             {
                 hits.TryPeek(out _, out var farthest);
@@ -193,17 +273,17 @@ namespace Cthangover.Core.Mods.HotReload
 
             var row = details ?? new JsonObject();
             row["path"] = node.GetPath().ToString();
-            row["id"] = node.GetInstanceId();
+            row["id"] = id;
             row["type"] = node.GetType().Name;
             row["source"] = source;
             row["distance"] = distance;
             row["point"] = point;
             var label = row["label"]?.GetValue<string>() ?? node.Name.ToString().Trim('@').Replace('@', '#');
-            hits.Enqueue((row, new CameraCastMark(label, anchorNode, anchor, onCanvas)), priority);
+            hits.Enqueue((row, new RaycastVisionMark(label, anchorNode, anchor, onCanvas), isNode), priority);
         }
 
         /// <summary>Reports the nearest terrain contact seen on the centre ray.</summary>
-        public void SetTerrain(CameraCastContact contact, JsonObject details)
+        public void SetTerrain(RaycastVisionContact contact, JsonObject details)
         {
             if (Terrain != null && Terrain["distance"].GetValue<float>() <= contact.Distance) return;
             details["path"] = contact.Node.GetPath().ToString();
@@ -212,14 +292,14 @@ namespace Cthangover.Core.Mods.HotReload
             Terrain = details;
         }
 
-        internal JsonArray ReadHits(out CameraCastMark[] marks)
+        internal JsonArray ReadHits(out RaycastVisionMark[] marks)
         {
             var rows = new JsonNode[hits.Count];
-            marks = new CameraCastMark[rows.Length];
+            marks = new RaycastVisionMark[rows.Length];
             var names = new Dictionary<string, int>(StringComparer.Ordinal);
             for (var i = rows.Length - 1; i >= 0; i--)
             {
-                var (row, mark) = hits.Dequeue();
+                var (row, mark, _) = hits.Dequeue();
                 rows[i] = row;
                 marks[i] = mark;
                 names[mark.Text] = names.GetValueOrDefault(mark.Text) + 1;

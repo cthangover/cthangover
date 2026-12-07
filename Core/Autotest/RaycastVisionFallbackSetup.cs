@@ -1,0 +1,150 @@
+#if TOOLS
+namespace Cthangover.Core.Autotest
+{
+    using System;
+    using System.Linq;
+    using System.Text.Json.Nodes;
+    using Cthangover.Core.Mods.Vision;
+    using Godot;
+
+    public partial class RaycastVisionFallbackSetup : Node
+    {
+        private int passed;
+        private int failed;
+        private int gameplayEscPresses;
+
+        public override void _Input(InputEvent input)
+        {
+            if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) gameplayEscPresses++;
+        }
+
+        public override async void _Ready()
+        {
+            try
+            {
+                BuildWorld();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                CheckWorld();
+
+                BuildCanvas();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                CheckCanvas();
+            }
+            catch (Exception exception)
+            {
+                failed++;
+                GD.PushError(exception.ToString());
+            }
+            GD.Print($"[TEST_RESULT] name=raycast_vision_fallback passed={passed} failed={failed}");
+            GetTree().Quit(failed == 0 ? 0 : 1);
+        }
+
+        private void BuildWorld()
+        {
+            AddChild(new Camera3D { Name = "CastCamera", Current = true });
+            var group = new CustomSpatial { Name = "Group", Position = new Vector3(0, 0, -2) };
+            AddChild(group);
+            group.AddChild(new CustomSpatial { Name = "Leaf" });
+            AddChild(new CustomSpatial { Name = "Hidden3D", Visible = false, Position = new Vector3(0, 0, -1) });
+            AddChild(new CustomSpatial { Name = "OutOfRange", Position = new Vector3(0, 0, -11) });
+
+            var batch = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh(),
+                InstanceCount = 512, VisibleInstanceCount = 500,
+                CustomAabb = new Aabb(new Vector3(-.5f, -.5f, -8), new Vector3(1, 1, 4))
+            };
+            for (var index = 0; index < batch.InstanceCount; index++)
+                batch.SetInstanceTransform(index, new Transform3D(Basis.Identity, new Vector3(0, 0, -5 - index / 512f)));
+            AddChild(new MultiMeshInstance3D { Name = "Batch", Multimesh = batch });
+        }
+
+        private void CheckWorld()
+        {
+            var tree = GetTree();
+            var response = RaycastVisionService.Cast(tree, new RaycastVisionRequest(), out _);
+            var hits = response["hits"].AsArray();
+            Assert(hits.Count == 3 && Label(hits[0]) == "Leaf" && Label(hits[1]) == "Group",
+                "3D leaf outranks a group at equal distance; invisible and distant nodes are absent");
+            Assert(hits[0]["source"].GetValue<string>() == "node_position", "custom 3D type uses its position");
+            var batch = hits.Single(hit => Label(hit) == "Batch");
+            Assert(Int(batch, "instance_count") == 512 && Int(batch, "visible_instance_count") == 500,
+                "MultiMesh is one node with visible and total instance counts");
+            Assert(Int(batch, "instances_sampled") is > 0 and <= 16 && batch["nearest_instances"].AsArray().Count > 0
+                && Int(response, "estimated_ahead") >= 480, "bounded batch samples and a coarse estimate");
+            CheckLabels(hits);
+
+            response = RaycastVisionService.Cast(tree, new RaycastVisionRequest { Scan = 1, Labels = false }, out _);
+            Assert(Int(response, "visited") == 1 && response["stopped_by"].GetValue<string>() == "scan_limit"
+                && tree.Root.GetNodeOrNull("RaycastVisionOverlay") == null, "scan limit and no-label mode");
+
+            response = RaycastVisionService.Cast(tree, new RaycastVisionRequest { Max = 1, Labels = false }, out _);
+            Assert(Int(response, "shown") == 1 && Label(response["hits"][0]) == "Leaf"
+                && response["stopped_by"].GetValue<string>() == "result_limit", "result limit preserves leaf priority");
+        }
+
+        private void BuildCanvas()
+        {
+            GetNode<Camera3D>("CastCamera").QueueFree();
+            var centre = GetViewport().GetVisibleRect().GetCenter();
+            AddChild(new CustomCanvas { Name = "CustomCanvas", Position = centre });
+            AddChild(new CustomControl
+            {
+                Name = "CustomControl", Position = centre - new Vector2(30, 10), Size = new Vector2(60, 20)
+            });
+            var hidden = new Control { Name = "HiddenCanvas", Visible = false, Position = centre };
+            AddChild(hidden);
+            hidden.AddChild(new CustomCanvas { Name = "HiddenDescendant" });
+        }
+
+        private void CheckCanvas()
+        {
+            var tree = GetTree();
+            var response = RaycastVisionService.Cast(tree, new RaycastVisionRequest(), out _);
+            var hits = response["hits"].AsArray();
+            Assert(response["dimension"].GetValue<string>() == "2d" && hits.Count == 2,
+                "2D automatically uses canvas and skips hidden children");
+            Assert(hits.Any(hit => Label(hit) == "CustomCanvas" && hit["source"].GetValue<string>() == "canvas_position"),
+                "custom Node2D is selectable by position");
+            Assert(hits.Any(hit => Label(hit) == "CustomControl" && hit["screen_rect"][2].GetValue<float>() == 60),
+                "custom Control is selectable by size");
+            CheckLabels(hits);
+
+            response = RaycastVisionService.Cast(tree, new RaycastVisionRequest { Max = 1 }, out _);
+            Assert(Int(response, "estimated_ahead") == 1, "2D estimate includes the remaining node");
+            CheckLabels(response["hits"].AsArray());
+            using var esc = new InputEventKey { Pressed = true, Keycode = Key.Escape };
+            GetViewport().PushInput(esc);
+            Assert(tree.Root.GetNodeOrNull("RaycastVisionOverlay") == null && gameplayEscPresses == 0,
+                "Esc dismisses the overlay without reaching gameplay");
+            GetViewport().PushInput(esc);
+            Assert(gameplayEscPresses == 1, "the next Esc reaches gameplay");
+        }
+
+        private void CheckLabels(JsonArray hits)
+        {
+            var overlay = GetTree().Root.GetNode("RaycastVisionOverlay");
+            var labels = overlay.GetChildren().OfType<Label>().Where(label => label.Visible).Select(label => label.Text).ToArray();
+            Assert(labels.Length == hits.Count + 1 && hits.All(hit => labels.Contains(Label(hit))),
+                "visible overlay labels exactly match the hit names and include the help prompt");
+        }
+
+        private static string Label(JsonNode hit) => hit["label"].GetValue<string>();
+        private static int Int(JsonNode row, string key) => row[key].GetValue<int>();
+
+        private void Assert(bool condition, string message)
+        {
+            if (condition) passed++;
+            else
+            {
+                failed++;
+                GD.PushError(message);
+            }
+        }
+
+        private partial class CustomSpatial : Node3D;
+        private partial class CustomCanvas : Node2D;
+        private partial class CustomControl : Control;
+    }
+}
+#endif

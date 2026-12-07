@@ -2121,6 +2121,33 @@
       "seconds": 2.41
     },
     {
+      "name": "raycast_vision_fallback",
+      "scene": "res://tests/Cthangover.Tests.Integration/Scenes/raycast_vision_fallback.tscn",
+      "timeoutSeconds": 60,
+      "args": [],
+      "result": {
+        "name": "raycast_vision_fallback",
+        "expectedErrors": []
+      },
+      "kind": "integration",
+      "owners": [
+        "core"
+      ],
+      "profiles": [
+        "full",
+        "headless"
+      ],
+      "tags": [
+        "integration",
+        "headless"
+      ],
+      "game": null,
+      "renderer": null,
+      "source": "tests/tests.manifest.json",
+      "dependsOn": [],
+      "project": "read"
+    },
+    {
       "name": "tscn",
       "scene": "res://tests/Cthangover.Tests.Integration/Scenes/tscn_test_scene.tscn",
       "timeoutSeconds": 120,

@@ -1,9 +1,9 @@
-namespace Cthangover.Core.Mods.HotReload
+namespace Cthangover.Core.Mods.Vision
 {
     using Godot;
 
     /// <summary>A point or bounded area in logical viewport pixels, with distances measured from its centre.</summary>
-    public readonly record struct CameraCastScreenArea(Vector2 Centre, Rect2 Bounds, float? Radius = null)
+    public readonly record struct RaycastVisionScreenArea(Vector2 Centre, Rect2 Bounds, float? Radius = null)
     {
         /// <summary>Finds the nearest point of a rectangle within the bounds and, for circles, the radius.</summary>
         public bool TryHit(Rect2 rectangle, out float distance, out Vector2 point)

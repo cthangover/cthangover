@@ -1,10 +1,10 @@
-namespace Cthangover.Core.Mods.HotReload
+namespace Cthangover.Core.Mods.Vision
 {
     using System;
     using Godot;
 
     /// <summary>A finite ray or swept sphere in world metres. Direction must be normalized.</summary>
-    public readonly record struct CameraCastVolume(Vector3 Origin, Vector3 Direction, float Depth, float Radius)
+    public readonly record struct RaycastVisionVolume(Vector3 Origin, Vector3 Direction, float Depth, float Radius)
     {
         /// <summary>Centre of the cast at its far end.</summary>
         public Vector3 End => Origin + Direction * Depth;
@@ -12,6 +12,7 @@ namespace Cthangover.Core.Mods.HotReload
         /// <summary>Finds first contact with a world-space box, using the unanimated bounds of the geometry.</summary>
         public bool TryHit(Aabb box, out float distance, out Vector3 point)
         {
+            if (box.Size == Vector3.Zero) return TryHitPoint(box.Position, out distance, out point);
             distance = 0;
             point = default;
             var minimum = box.Position;
@@ -64,6 +65,28 @@ namespace Cthangover.Core.Mods.HotReload
                 enter += gap * (gap + Radius) / approach;
             }
             return false;
+        }
+
+        private bool TryHitPoint(Vector3 target, out float distance, out Vector3 point)
+        {
+            distance = 0;
+            point = target;
+            var offset = target - Origin;
+            var projection = Direction.Dot(offset);
+            var lateralSquared = (offset - Direction * projection).LengthSquared();
+            if (Radius == 0)
+            {
+                // A zero-size bound can disagree across the three slab axes after a rotated camera transform.
+                const float tolerance = .0001f;
+                distance = projection;
+                return projection >= 0 && projection <= Depth && lateralSquared <= tolerance * tolerance;
+            }
+
+            var chordSquared = Radius * Radius - lateralSquared;
+            if (chordSquared < 0) return false;
+            var chord = MathF.Sqrt(chordSquared);
+            distance = Math.Max(0, projection - chord);
+            return distance <= Depth && projection + chord >= 0;
         }
     }
 }

@@ -1,4 +1,4 @@
-namespace Cthangover.Core.Mods.HotReload.Impls
+namespace Cthangover.Core.Mods.Vision
 {
     using System;
     using System.Text.Json.Nodes;
@@ -6,10 +6,10 @@ namespace Cthangover.Core.Mods.HotReload.Impls
     using Godot;
 
     /// <summary>Near-first physics iterator. Excluding one collider at a time reveals objects behind it.</summary>
-    internal sealed class CameraCastPhysics : IDisposable
+    internal sealed class RaycastVisionPhysics : IDisposable
     {
         private readonly PhysicsDirectSpaceState3D space;
-        private readonly CameraCastProbe probe;
+        private readonly RaycastVisionProbe probe;
         private readonly bool centreRay;
         private readonly PhysicsRayQueryParameters3D ray;
         private readonly PhysicsShapeQueryParameters3D sphere;
@@ -17,7 +17,7 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         private readonly Godot.Collections.Array<Rid> excluded = new();
         private float lowerBound;
 
-        internal CameraCastPhysics(PhysicsDirectSpaceState3D space, CameraCastProbe probe, bool centreRay)
+        internal RaycastVisionPhysics(PhysicsDirectSpaceState3D space, RaycastVisionProbe probe, bool centreRay)
         {
             this.space = space;
             this.probe = probe;
@@ -40,23 +40,23 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         {
             var result = ray != null ? ReadRay() : ReadSphere();
             if (result == null) return;
-            if (ray != null && result.Value.Node?.IsVisibleInTree() == true) probe.RecordCentreRay(result.Value);
+            if (ray != null && result.Value.Node != null && RaycastVisionScreen.VisibleWithAncestors(result.Value.Node)) probe.RecordCentreRay(result.Value);
             // Pose discovery does not inspect metadata. Count and publish it when the frontier reaches the contact.
             var pending = new Pending(this, result.Value);
             probe.Enqueue(result.Value.Distance, pending.Record);
         }
 
-        private CameraCastContact? ReadRay()
+        private RaycastVisionContact? ReadRay()
         {
             ray.Exclude = excluded;
             using var hit = space.IntersectRay(ray);
             if (hit.Count == 0 || !Exclude(hit["rid"].AsRid())) return null;
             var point = hit["position"].AsVector3();
             var distance = Math.Clamp((point - probe.Volume.Origin).Dot(probe.Volume.Direction), lowerBound, probe.Volume.Depth);
-            return new CameraCastContact(hit["collider"].AsGodotObject() as Node3D, distance, point);
+            return new RaycastVisionContact(hit["collider"].AsGodotObject() as Node3D, distance, point);
         }
 
-        private CameraCastContact? ReadSphere()
+        private RaycastVisionContact? ReadSphere()
         {
             var cast = probe.Volume;
             sphere.Exclude = excluded;
@@ -81,11 +81,11 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             return null;
         }
 
-        private CameraCastContact? FromRest(Godot.Collections.Dictionary hit, float distance)
+        private RaycastVisionContact? FromRest(Godot.Collections.Dictionary hit, float distance)
         {
             if (!Exclude(hit["rid"].AsRid())) return null;
             var node = GodotObject.InstanceFromId(hit["collider_id"].AsUInt64()) as Node3D;
-            return new CameraCastContact(node, distance, hit["point"].AsVector3());
+            return new RaycastVisionContact(node, distance, hit["point"].AsVector3());
         }
 
         private bool Exclude(Rid rid)
@@ -106,16 +106,14 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             ray?.Dispose();
         }
 
-        private sealed record Pending(CameraCastPhysics Cursor, CameraCastContact Hit)
+        private sealed record Pending(RaycastVisionPhysics Cursor, RaycastVisionContact Hit)
         {
             internal void Record(CancellationToken token)
             {
                 var probe = Cursor.probe;
-                if (Hit.Node?.IsVisibleInTree() == true)
-                {
-                    probe.Visit();
-                    if (!Cursor.centreRay) probe.Add(Hit.Node, "physics", Hit.Distance, Hit.Point);
-                }
+                if (Hit.Node != null && RaycastVisionScreen.VisibleWithAncestors(Hit.Node) && probe.TryVisit()
+                    && !Cursor.centreRay)
+                    probe.Add(Hit.Node, "physics", Hit.Distance, Hit.Point);
 
                 Cursor.lowerBound = Hit.Distance;
                 probe.Enqueue(Hit.Distance, Cursor.ReadNext);

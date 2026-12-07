@@ -1,29 +1,29 @@
-namespace Cthangover.Core.Mods.HotReload.Impls
+namespace Cthangover.Core.Mods.Vision
 {
     using System.Collections.Generic;
     using Godot;
 
     /// <summary>Shares the selected hit names with the player without intercepting ordinary gameplay input.</summary>
-    internal sealed partial class CameraCastOverlay : CanvasLayer
+    internal sealed partial class RaycastVisionOverlay : CanvasLayer
     {
         private const string NodeName = "RaycastVisionOverlay";
         private const string DismissHint = "Нажмите Esc, чтобы выйти из помощника рейкаст-зрения";
-        private readonly List<(CameraCastMark Mark, Label Label)> labels = new();
+        private readonly List<(RaycastVisionMark Mark, Label Label)> labels = new();
         private Label hint;
         private ulong scene;
 
         internal static bool Clear(SceneTree tree)
         {
-            var overlay = tree?.Root.GetNodeOrNull<CameraCastOverlay>(NodeName);
+            var overlay = tree?.Root.GetNodeOrNull<RaycastVisionOverlay>(NodeName);
             if (overlay == null) return false;
             overlay.Dismiss();
             return true;
         }
 
-        internal static void Show(SceneTree tree, CameraCastMark[] marks)
+        internal static void Show(SceneTree tree, RaycastVisionMark[] marks)
         {
             Clear(tree);
-            var overlay = new CameraCastOverlay
+            var overlay = new RaycastVisionOverlay
             {
                 Name = NodeName, Layer = 100, ProcessMode = ProcessModeEnum.Always,
                 scene = tree.CurrentScene?.GetInstanceId() ?? 0
@@ -68,12 +68,12 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 label.Hide();
                 var target = GodotObject.InstanceFromId(mark.NodeId);
                 Vector2 screen;
-                if (mark.OnCanvas && target is CanvasItem item && item.IsVisibleInTree())
+                if (mark.OnCanvas && target is CanvasItem { SelfModulate.A: > 0 } item && RaycastVisionScreen.VisibleWithAncestors(item))
                 {
                     var local = new Vector2(mark.LocalPoint.X, mark.LocalPoint.Y);
-                    screen = item.GetGlobalTransformWithCanvas() * local + CameraCastProbe.WindowOffset(item);
+                    screen = item.GetGlobalTransformWithCanvas() * local + RaycastVisionProbe.WindowOffset(item);
                 }
-                else if (camera != null && target is Node3D spatial && spatial.IsVisibleInTree())
+                else if (camera != null && target is Node3D spatial && RaycastVisionScreen.VisibleWithAncestors(spatial))
                 {
                     var point = spatial.ToGlobal(mark.LocalPoint);
                     if (camera.IsPositionBehind(point)) continue;
