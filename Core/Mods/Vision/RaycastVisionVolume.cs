@@ -58,27 +58,9 @@ namespace Cthangover.Core.Mods.Vision
             if (box.Size == Vector3.Zero) return TryHitPoint(box.Position, out distance, out point);
             distance = 0;
             point = default;
+            if (!TrySlabs(box, out var enter, out var exit)) return false;
             var minimum = box.Position;
             var maximum = box.End;
-            var enter = 0f;
-            var exit = Depth;
-            for (var axis = 0; axis < 3; axis++)
-            {
-                var low = minimum[axis] - Radius - Origin[axis];
-                var high = maximum[axis] + Radius - Origin[axis];
-                var velocity = Direction[axis];
-                if (MathF.Abs(velocity) < 1e-8f)
-                {
-                    if (low > 0 || high < 0) return false;
-                    continue;
-                }
-
-                var a = low / velocity;
-                var b = high / velocity;
-                enter = Math.Max(enter, Math.Min(a, b));
-                exit = Math.Min(exit, Math.Max(a, b));
-                if (enter > exit) return false;
-            }
 
             if (Radius == 0)
             {
@@ -108,6 +90,38 @@ namespace Cthangover.Core.Mods.Vision
                 enter += gap * (gap + Radius) / approach;
             }
             return false;
+        }
+
+        /// <summary>Conservative, constant-work bounds check for spatial indexes.</summary>
+        public bool TryBounds(Aabb box, out float distance) => box.Size == Vector3.Zero
+            ? TryHitPoint(box.Position, out distance, out _)
+            : TrySlabs(box, out distance, out _);
+
+        private bool TrySlabs(Aabb box, out float enter, out float exit)
+        {
+            var minimum = box.Position;
+            var maximum = box.End;
+            enter = 0f;
+            exit = Depth;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var low = minimum[axis] - Radius - Origin[axis];
+                var high = maximum[axis] + Radius - Origin[axis];
+                var velocity = Direction[axis];
+                if (MathF.Abs(velocity) < 1e-8f)
+                {
+                    if (low > 0 || high < 0) return false;
+                    continue;
+                }
+
+                var a = low / velocity;
+                var b = high / velocity;
+                enter = Math.Max(enter, Math.Min(a, b));
+                exit = Math.Min(exit, Math.Max(a, b));
+                if (enter > exit) return false;
+            }
+
+            return true;
         }
 
         private bool TryHitPoint(Vector3 target, out float distance, out Vector3 point)

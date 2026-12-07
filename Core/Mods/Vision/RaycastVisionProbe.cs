@@ -9,47 +9,52 @@ namespace Cthangover.Core.Mods.Vision
     /// <summary>Request-scoped raycast vision traversal. Mod producers contribute distance-bounded work.</summary>
     public sealed class RaycastVisionProbe
     {
-        private const int WorkLimit = 4096;
+        private const int WorkLimit = 2048;
         private const int DiscoveryLimit = 2048;
-        private const int PhysicsLimit = 64;
+        private const int FrontierLimit = 1024;
+        private readonly RaycastVisionBudget budget;
         private readonly int max;
         private readonly int scan;
         private readonly float queueDepth;
-        private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Rank, int Sequence)> work = new();
+        private readonly PriorityQueue<Action<CancellationToken>, (int Lane, float Distance, int Rank, int Sequence)> work = new();
         private readonly PriorityQueue<(JsonObject Row, RaycastVisionMark Mark, bool IsNode), (float Distance, int Rank, int Sequence)> hits = new();
         private readonly Dictionary<(ulong Cell, int Tier), int> estimates = new();
         private readonly HashSet<ulong> nodes = new();
-        private readonly List<IRaycastVisionProvider> providers = new();
         private Node providerOwner;
         private bool claimed;
-        private readonly List<RaycastVisionContact> centreRay = new();
         private int sequence;
         private int worldDiscovered;
         private int canvasDiscovered;
         private bool collectingCanvas;
         private bool workCapped;
-        private int physicsSteps;
+        private bool unindexedBatch;
         private int traversed;
         private int tested;
+        private int offered;
+        private (JsonObject Row, RaycastVisionMark Mark)? centreHit;
+        private float nearestCentre = float.PositiveInfinity;
 
         /// <summary>Active camera and its query volume. The camera is borrowed only during this command.</summary>
         public Camera3D Camera { get; }
         internal CollisionObject3D CameraOwner { get; }
         public RaycastVisionVolume Volume { get; }
 
-        /// <summary>Physics contacts of the centre ray observed within the search budget.</summary>
-        public IReadOnlyList<RaycastVisionContact> CentreRay => centreRay;
+        /// <summary>The centre ray, used to retain the foremost object under the crosshair for a sphere query.</summary>
+        public RaycastVisionVolume CentreVolume => Volume with { Radius = 0 };
 
         private string stoppedBy = "distance";
-        internal string StoppedBy => stoppedBy == "distance" && workCapped ? "work_limit" : stoppedBy;
+        internal string StoppedBy => budget.TimedOut ? "time_limit"
+            : workCapped ? "work_limit" : stoppedBy == "distance" && unindexedBatch ? "batch_limit" : stoppedBy;
         internal bool Incomplete { get; set; }
         internal int Visited => tested;
         internal int WorkVisited => traversed + worldDiscovered + canvasDiscovered;
-        internal int Shown => hits.Count;
+        internal int Shown => centreHit != null && !HasCentreInQueue() ? Math.Min(max, hits.Count + 1) : hits.Count;
         internal JsonObject Terrain { get; private set; }
 
-        internal RaycastVisionProbe(Camera3D camera, RaycastVisionVolume volume, int max, int scan, float? queueDepth = null)
+        internal RaycastVisionProbe(Camera3D camera, RaycastVisionVolume volume, int max, int scan, RaycastVisionBudget budget,
+            float? queueDepth = null)
         {
+            this.budget = budget;
             Camera = camera;
             for (var ancestor = camera?.GetParent(); ancestor != null; ancestor = ancestor.GetParent())
                 if (ancestor is PhysicsBody3D body)
@@ -66,22 +71,23 @@ namespace Cthangover.Core.Mods.Vision
         /// <summary>Leaves a subtree's visual results to its owning provider.</summary>
         public void ClaimSubtree(Node node)
         {
+            budget.Check();
             if (node != providerOwner || node == null)
                 throw new InvalidOperationException("A vision provider can claim only its own subtree during collection.");
             claimed = true;
         }
 
-        internal bool HasProviders => providers.Count > 0;
         internal bool InvokeProvider(Node node, RaycastVisionScreenArea? area, CancellationToken token)
         {
+            budget.Check();
             if (node is not IRaycastVisionProvider provider) return false;
-            if (area == null) providers.Add(provider);
             providerOwner = node;
             collectingCanvas = area != null;
             claimed = false;
             try
             {
                 provider.CollectRaycastVision(this, area, token);
+                budget.Check();
                 return claimed;
             }
             finally
@@ -91,20 +97,15 @@ namespace Cthangover.Core.Mods.Vision
             }
         }
 
-        internal void DescribeSurfaces(CancellationToken token)
-        {
-            foreach (var provider in providers)
-            {
-                token.ThrowIfCancellationRequested();
-                provider.DescribeRaycastVisionSurface(this, token);
-            }
-        }
+        /// <summary>Checks the common request deadline during provider work without charging a new element.</summary>
+        public void Checkpoint() => budget.Check();
 
         /// <summary>Bounds the coarse traversal of cells, groups and ordinary scene nodes.</summary>
         public bool TryDiscover() => TryDiscover(collectingCanvas);
 
         internal bool TryDiscover(bool canvas)
         {
+            budget.Check();
             ref var discovered = ref (canvas ? ref canvasDiscovered : ref worldDiscovered);
             if (discovered == DiscoveryLimit)
             {
@@ -112,17 +113,6 @@ namespace Cthangover.Core.Mods.Vision
                 return false;
             }
             discovered++;
-            return true;
-        }
-
-        internal bool TryReadPhysics()
-        {
-            if (physicsSteps == PhysicsLimit)
-            {
-                MarkWorkCap();
-                return false;
-            }
-            physicsSteps++;
             return true;
         }
 
@@ -135,6 +125,7 @@ namespace Cthangover.Core.Mods.Vision
         /// <summary>Whether the group contributes visible geometry under the active camera's batch ranges.</summary>
         public bool IsVisible(GeometryInstance3D node, Aabb? worldBounds = null)
         {
+            budget.Check();
             if (!node.IsVisibleInTree() || (node.Layers & Camera.CullMask) == 0
                 || node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
                 return false;
@@ -145,13 +136,27 @@ namespace Cthangover.Core.Mods.Vision
                 && (node.VisibilityRangeEnd == 0 || distance <= node.VisibilityRangeEnd + node.VisibilityRangeEndMargin);
         }
 
-        /// <summary>Queues a subtree or candidate at a conservative lower bound on its first contact distance.</summary>
-        public void Enqueue(float lowerBound, Action<CancellationToken> examine) => Enqueue(lowerBound, examine, 0);
+        /// <summary>Queues bounded work at a conservative first contact distance.</summary>
+        public void Enqueue(float lowerBound, Action<CancellationToken> examine, bool onCentre = false)
+            => Enqueue(lowerBound, examine, 0, onCentre);
 
-        internal void Enqueue(float lowerBound, Action<CancellationToken> examine, int rank)
+        internal void Enqueue(float lowerBound, Action<CancellationToken> examine, int rank, bool onCentre = false)
         {
-            if (lowerBound >= 0 && lowerBound <= queueDepth)
-                work.Enqueue(examine, (lowerBound, rank, sequence++));
+            budget.Check();
+            if (!float.IsFinite(lowerBound) || lowerBound < 0 || lowerBound > queueDepth) return;
+            if (work.Count == FrontierLimit)
+            {
+                MarkWorkCap();
+                return;
+            }
+            var lane = Volume.Radius > 0 && !onCentre ? 1 : 0;
+            work.Enqueue(examine, (lane, lowerBound, rank, sequence++));
+        }
+
+        internal void MarkUnindexedBatch()
+        {
+            unindexedBatch = true;
+            Incomplete = true;
         }
 
         internal void EstimateNode(Node node) => nodes.Add(node.GetInstanceId());
@@ -165,7 +170,13 @@ namespace Cthangover.Core.Mods.Vision
         /// <summary>Charges one candidate if there is investigation budget left.</summary>
         public bool TryVisit()
         {
-            if (tested >= scan) return false;
+            budget.Check();
+            if (tested >= scan)
+            {
+                stoppedBy = "scan_limit";
+                Incomplete = true;
+                return false;
+            }
             tested++;
             return true;
         }
@@ -173,6 +184,7 @@ namespace Cthangover.Core.Mods.Vision
         /// <summary>Uses the published count of an intersecting group as a coarse estimate, without visiting its instances.</summary>
         public void EstimateInstances(ulong cell, int tier, int visibleCount)
         {
+            budget.Check();
             var key = (cell, tier);
             estimates[key] = Math.Max(estimates.GetValueOrDefault(key), visibleCount);
         }
@@ -186,7 +198,7 @@ namespace Cthangover.Core.Mods.Vision
             {
                 var row = hit.Element.Row;
                 var id = row["id"].GetValue<ulong>();
-                if (row["source"].GetValue<string>() is "instance_bounds" or "tile_bounds") sum--;
+                if (row["source"].GetValue<string>() is "instance_bounds" or "tile_bounds" or "batch_instance") sum--;
                 else if (nodes.Contains(id) && shownNodes.Add(id)) sum--;
                 if (row["nearest_instances"] is JsonArray samples) sum -= samples.Count;
             }
@@ -217,13 +229,9 @@ namespace Cthangover.Core.Mods.Vision
         {
             while (work.TryPeek(out _, out var next))
             {
-                token.ThrowIfCancellationRequested();
-                if (tested >= scan)
-                {
-                    stoppedBy = "scan_limit";
-                    return;
-                }
-                if (hits.Count == max && hits.TryPeek(out _, out var farthest) && (next.Distance > -farthest.Distance || next.Distance == -farthest.Distance && next.Rank >= -farthest.Rank))
+                budget.Check();
+                if (stoppedBy == "scan_limit") return;
+                if ((Volume.Radius == 0 || next.Lane > 0) && hits.Count == max && hits.TryPeek(out _, out var farthest) && (next.Distance > -farthest.Distance || next.Distance == -farthest.Distance && next.Rank >= -farthest.Rank))
                 {
                     stoppedBy = "result_limit";
                     return;
@@ -238,17 +246,15 @@ namespace Cthangover.Core.Mods.Vision
             }
         }
 
-        internal void RecordCentreRay(RaycastVisionContact contact) => centreRay.Add(contact);
-
         /// <summary>Records a visited hit and keeps only the nearest requested results across all sources.</summary>
-        public void Add(Node3D node, string source, float distance, Vector3 point, JsonObject details = null, Vector3? labelAt = null)
-            => AddWorldHit(node, node, source, distance, point, details, labelAt);
+        public void Add(Node3D node, string source, float distance, Vector3 point, JsonObject details = null, float? centreDistance = null)
+            => AddWorldHit(node, node, source, distance, point, details, centreDistance);
 
-        internal void AddWorldHit(Node node, Node3D anchor, string source, float distance, Vector3 point, JsonObject details, Vector3? labelAt = null)
+        internal void AddWorldHit(Node node, Node3D anchor, string source, float distance, Vector3 point, JsonObject details, float? centreDistance = null)
         {
             if (Camera == null || Camera.IsPositionBehind(point) || IsCameraOwned(anchor)) return;
-            AddHit(node, source, distance, Vector(point), anchor.GetInstanceId(), anchor.ToLocal(labelAt ?? point),
-                false, details);
+            AddHit(node, source, distance, Vector(point), anchor.GetInstanceId(), anchor.ToLocal(point),
+                false, details, centreDistance);
         }
 
         /// <summary>Records a canvas hit and anchors the matching label above the screen rectangle.</summary>
@@ -262,32 +268,15 @@ namespace Cthangover.Core.Mods.Vision
         }
 
         private void AddHit(Node node, string source, float distance, JsonArray point, ulong anchorNode, Vector3 anchor,
-            bool onCanvas, JsonObject details)
+            bool onCanvas, JsonObject details, float? centreDistance = null)
         {
+            budget.Check();
+            if (++offered > scan + 1) { MarkWorkCap(); return; }
             var id = node.GetInstanceId();
             var explicitLabel = details?["label"]?.GetValue<string>();
             var isNode = explicitLabel == null;
-            // Colliders may overlap visual rows, and several terrain parts can represent the same placement.
-            foreach (var hit in hits.UnorderedItems)
-            {
-                var same = isNode ? hit.Element.IsNode && hit.Element.Row["id"].GetValue<ulong>() == id
-                    : !hit.Element.IsNode && hit.Element.Mark.Text == explicitLabel;
-                if (!same) continue;
-                var nearer = distance < -hit.Priority.Distance;
-                var annotatesPhysics = source == "terrain" && hit.Element.Row["source"].GetValue<string>() == "physics";
-                if (!nearer && !annotatesPhysics) return;
-                hits.Remove(hit.Element, out _, out _);
-                break;
-            }
             var rank = source is "node_position" or "canvas_position" && node.GetChildCount() > 0 ? 1 : 0;
             var priority = (-distance, -rank, -sequence++);
-            if (hits.Count == max)
-            {
-                hits.TryPeek(out _, out var farthest);
-                if (priority.CompareTo(farthest) <= 0) return;
-                hits.Dequeue();
-            }
-
             var row = details ?? new JsonObject();
             row["path"] = node.GetPath().ToString();
             row["id"] = id;
@@ -296,42 +285,85 @@ namespace Cthangover.Core.Mods.Vision
             row["distance"] = distance;
             row["point"] = point;
             var label = explicitLabel ?? (source == "terrain" ? "Terrain" : node.Name.ToString().Trim('@').Replace('@', '#'));
-            hits.Enqueue((row, new RaycastVisionMark(label, anchorNode, anchor, onCanvas), isNode), priority);
+            var mark = new RaycastVisionMark(label, anchorNode, anchor, onCanvas);
+            if (Volume.Radius > 0 && centreDistance is { } central && central < nearestCentre)
+            {
+                nearestCentre = central;
+                centreHit = (row, mark);
+            }
+
+            // Several mesh parts or LODs can describe the same placement.
+            foreach (var hit in hits.UnorderedItems)
+            {
+                if (!SameHit(hit.Element.Row, row)) continue;
+                if (distance >= -hit.Priority.Distance) return;
+                hits.Remove(hit.Element, out _, out _);
+                break;
+            }
+            if (hits.Count == max)
+            {
+                hits.TryPeek(out _, out var farthest);
+                if (priority.CompareTo(farthest) <= 0) return;
+                hits.Dequeue();
+            }
+            hits.Enqueue((row, mark, isNode), priority);
+        }
+
+        private static bool SameHit(JsonObject a, JsonObject b)
+        {
+            var label = a["label"]?.GetValue<string>();
+            var other = b["label"]?.GetValue<string>();
+            return label == null && other == null
+                ? a["id"].GetValue<ulong>() == b["id"].GetValue<ulong>()
+                : label != null && label == other;
+        }
+
+        private bool HasCentreInQueue()
+        {
+            if (centreHit is not { } centre) return false;
+            foreach (var hit in hits.UnorderedItems)
+                if (SameHit(hit.Element.Row, centre.Row)) return true;
+            return false;
         }
 
         /// <summary>Reports the nearest terrain contact seen on the centre ray.</summary>
         public void SetTerrain(RaycastVisionContact contact, JsonObject details)
         {
+            budget.Check();
             if (Terrain != null && Terrain["distance"].GetValue<float>() <= contact.Distance) return;
             details["path"] = contact.Node.GetPath().ToString();
             details["distance"] = contact.Distance;
             details["point"] = Vector(contact.Point);
             Terrain = details;
-            terrainContact = contact;
-        }
-
-        internal void IncludeTerrain()
-        {
-            if (Terrain == null || terrainContact is not { } contact) return;
             Add(contact.Node, "terrain", contact.Distance, contact.Point, new JsonObject
             {
                 ["terrain"] = Terrain.DeepClone()
-            });
+            }, contact.Distance);
         }
-
-        private RaycastVisionContact? terrainContact;
 
         internal JsonArray ReadHits(out RaycastVisionMark[] marks)
         {
-            var rows = new JsonNode[hits.Count];
-            marks = new RaycastVisionMark[rows.Length];
+            var count = Shown;
+            var rows = new JsonNode[count];
+            marks = new RaycastVisionMark[count];
             var names = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (var i = rows.Length - 1; i >= 0; i--)
+            var first = centreHit != null ? 1 : 0;
+            if (centreHit is { } centre)
             {
-                var (row, mark, _) = hits.Dequeue();
-                rows[i] = row;
-                marks[i] = mark;
-                names[mark.Text] = names.GetValueOrDefault(mark.Text) + 1;
+                rows[0] = centre.Row;
+                marks[0] = centre.Mark;
+                names[centre.Mark.Text] = 1;
+                // Keep the remaining nearest results by swept contact distance.
+                if (hits.Count == max && !HasCentreInQueue()) hits.Dequeue();
+            }
+            var index = rows.Length - 1;
+            while (index >= first && hits.TryDequeue(out var hit, out _))
+            {
+                if (centreHit is { } selected && SameHit(hit.Row, selected.Row)) continue;
+                rows[index] = hit.Row;
+                marks[index] = hit.Mark;
+                names[hit.Mark.Text] = names.GetValueOrDefault(hit.Mark.Text) + 1;
+                index--;
             }
             for (var i = 0; i < rows.Length; i++)
             {

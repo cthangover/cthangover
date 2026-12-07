@@ -6,10 +6,8 @@ namespace Cthangover.Core.Mods.Vision
     public interface IRaycastVisionProvider
     {
         /// <summary>Queues additional results. ClaimSubtree replaces the owner's generic traversal.
-        /// Screen area is absent for the 3D world pass.</summary>
+        /// Screen area is absent for the 3D world pass. Use the probe's counters and checkpoint in bounded
+        /// loops, and publish CPU-side data ahead of time.</summary>
         void CollectRaycastVision(RaycastVisionProbe probe, RaycastVisionScreenArea? area, CancellationToken token);
-
-        /// <summary>Annotates owned 3D surfaces after centre-ray contacts become available.</summary>
-        void DescribeRaycastVisionSurface(RaycastVisionProbe probe, CancellationToken token) { }
     }
 }

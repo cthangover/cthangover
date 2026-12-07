@@ -14,12 +14,12 @@ namespace Cthangover.Core.Mods.Vision
             CancellationToken token, WorldSurface surface = null, bool drawnOnly = false)
         {
             var root = (Node)viewport;
-            var embedded = LastModal(viewport);
+            var embedded = LastModal(viewport, probe);
             if (embedded != null)
             {
                 root = embedded;
             }
-            else if (surface == null && TopPanel(viewport) is { } top)
+            else if (surface == null && TopPanel(viewport, probe) is { } top)
             {
                 root = top;
             }
@@ -40,17 +40,16 @@ namespace Cthangover.Core.Mods.Vision
                         && (includeControls || item is not Control)
                         && PickBounds(item, drawnOnly || surface != null) is { } local)
                     {
+                        if (!probe.TryVisit()) return found;
                         var rect = RaycastVisionScreenArea.TransformRect(item.GetGlobalTransformWithCanvas(), local);
                         if (surface == null) rect.Position += RaycastVisionProbe.WindowOffset(item);
                         if (Clip(rect, clip) is { } visible && area.TryHit(visible, out var distance, out var point))
                         {
                             var sortDistance = surface?.Distance ?? probe.CanvasDistance(distance);
-                            var rank = !local.HasArea() && item is not Control && item.GetChildCount() > 0 ? 1 : 0;
                             probe.EstimateNode(item);
                             if (item is MultiMeshInstance2D { Multimesh: { } batch })
                                 probe.EstimateInstances(item.GetInstanceId(), 0, RaycastVisionBatch.VisibleCount(batch));
-                            probe.Enqueue(sortDistance, new Hit(probe, item, sortDistance, point, visible,
-                                local.HasArea(), surface).Record, rank);
+                            Record(probe, item, sortDistance, point, visible, local.HasArea(), surface);
                             found = true;
                         }
                     }
@@ -173,7 +172,7 @@ namespace Cthangover.Core.Mods.Vision
             Sprite2D { Texture: not null } sprite => sprite.GetRect(),
             AnimatedSprite2D animated => AnimatedBounds(animated),
             MultiMeshInstance2D { Multimesh: { } batch } => PlanarBounds(
-                batch.CustomAabb.HasSurface() ? batch.CustomAabb : batch.GetAabb()),
+                batch.CustomAabb),
             GpuParticles2D particles => particles.VisibilityRect,
             _ => default
         };
@@ -189,23 +188,26 @@ namespace Cthangover.Core.Mods.Vision
             return new Rect2(node.Centered ? node.Offset - size * .5f : node.Offset, size);
         }
 
-        private static Window LastModal(Viewport viewport)
+        private static Window LastModal(Viewport viewport, RaycastVisionProbe probe)
         {
             var windows = viewport.GetEmbeddedSubwindows();
-            for (var index = windows.Count - 1; index >= 0; index--)
+            for (var index = windows.Count - 1; index >= 0 && probe.TryDiscover(canvas: true); index--)
                 if (windows[index] is { Visible: true, Exclusive: true } window) return window;
             return null;
         }
 
-        private static Control TopPanel(Viewport viewport)
+        private static Control TopPanel(Viewport viewport, RaycastVisionProbe probe)
         {
             var host = UiHost.Instance;
             if (host == null || !host.IsInsideTree() || host.GetViewport() != viewport) return null;
             Control top = null;
             foreach (var entry in AppServices.Current.Ui.AllPanels)
+            {
+                if (!probe.TryDiscover(canvas: true)) break;
                 if (host.TryGetInstance(entry.Id, out var panel) && panel.IsVisibleInTree() && panel.Modulate.A > 0
                     && (top == null || panel.ZIndex > top.ZIndex || panel.ZIndex == top.ZIndex && panel.GetIndex() > top.GetIndex()))
                     top = panel;
+            }
             return top;
         }
 
@@ -245,22 +247,18 @@ namespace Cthangover.Core.Mods.Vision
 
         internal sealed record WorldSurface(Node3D Node, float Distance, Vector3 Point);
 
-        private sealed record Hit(RaycastVisionProbe Probe, CanvasItem Item, float Distance, Vector2 Point, Rect2 Rect,
-            bool HasBounds, WorldSurface Surface)
+        private static void Record(RaycastVisionProbe probe, CanvasItem item, float distance, Vector2 point,
+            Rect2 rect, bool hasBounds, WorldSurface surface)
         {
-            internal void Record(CancellationToken token)
+            var details = Describe(item);
+            if (surface != null)
             {
-                if (!Probe.TryVisit()) return;
-                var details = Describe(Item);
-                if (Surface != null)
-                {
-                    details["screen_rect"] = RaycastVisionProbe.Rect(Rect);
-                    details["surface"] = Surface.Node.GetPath().ToString();
-                    Probe.AddWorldHit(Item, Surface.Node, "world_ui", Distance, Surface.Point, details);
-                }
-                else Probe.AddCanvas(Item, Item is Control ? "screen_ui" : HasBounds ? "canvas_bounds" : "canvas_position",
-                    Distance, Point, Rect, details);
+                details["screen_rect"] = RaycastVisionProbe.Rect(rect);
+                details["surface"] = surface.Node.GetPath().ToString();
+                probe.AddWorldHit(item, surface.Node, "world_ui", distance, surface.Point, details);
             }
+            else probe.AddCanvas(item, item is Control ? "screen_ui" : hasBounds ? "canvas_bounds" : "canvas_position",
+                distance, point, rect, details);
         }
     }
 }

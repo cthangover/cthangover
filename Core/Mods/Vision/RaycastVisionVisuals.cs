@@ -37,38 +37,63 @@ namespace Cthangover.Core.Mods.Vision
         {
             var visual = node as VisualInstance3D;
             if (visual != null && (visual.Layers & probe.Camera.CullMask) == 0) return;
-            var batch = node as MultiMeshInstance3D;
-            var local = batch?.Multimesh is { } data && data.CustomAabb.HasSurface()
-                ? data.CustomAabb : visual?.GetAabb() ?? default;
-            var world = node.GlobalTransform * local;
             if (node is SpriteBase3D { Modulate.A: <= 0 } or Label3D { Modulate.A: <= 0 }) return;
+            var transform = node.GlobalTransform;
+            if (node is MultiMeshInstance3D { Multimesh: { } batch } group)
+            {
+                // Both GetAabb and GetInstanceTransform can make the renderer read back a cold batch.
+                var hasSnapshot = RaycastVisionBatch.TryGet(batch, out var transforms, out var meshBounds, out var batchBounds);
+                var localBounds = hasSnapshot ? batchBounds : batch.CustomAabb;
+                var groupBounds = transform * localBounds;
+                if (!probe.IsVisible(group, groupBounds) || !probe.Volume.TryBounds(groupBounds, out var lowerBound))
+                    return;
 
+                var count = RaycastVisionBatch.VisibleCount(batch);
+                probe.EstimateInstances(group.GetInstanceId(), 0, count);
+                if (hasSnapshot)
+                {
+                    var centre = probe.Volume.Radius > 0 && probe.CentreVolume.TryHit(groupBounds, out _, out _);
+                    probe.Enqueue(lowerBound, new BatchCandidate(probe, group, transforms, meshBounds, transform,
+                        System.Math.Min(count, transforms.Length)).Record, centre);
+                }
+                else probe.MarkUnindexedBatch();
+                return;
+            }
+
+            var local = node is CollisionShape3D { Disabled: false } shape
+                ? CollisionBounds(shape.Shape) : visual?.GetAabb() ?? default;
+            var world = transform * local;
             var hasBounds = local.IsFinite() && world.IsFinite() && local.HasSurface();
             if (!hasBounds) world = new Aabb(node.GlobalPosition, Vector3.Zero);
             if (visual is GeometryInstance3D geometry && !probe.IsVisible(geometry, world)) return;
-            if (!world.IsFinite()) return;
-            if (batch?.Multimesh is { Mesh: not null } instances)
-            {
-                if (!probe.Volume.TryHit(world, out var lowerBound, out _)) return;
-                probe.EstimateInstances(node.GetInstanceId(), 0, RaycastVisionBatch.VisibleCount(instances));
-                probe.Enqueue(lowerBound, new BatchCandidate(probe, batch, instances).Record);
-                return;
-            }
-            if (!probe.Volume.TryHitInstance(hasBounds ? local : default, node.GlobalTransform, out var distance, out var point))
-                return;
+            if (!world.IsFinite() || !probe.Volume.TryBounds(world, out var lower)) return;
             probe.EstimateNode(node);
             var rank = !hasBounds && node.GetChildCount() > 0 ? 1 : 0;
-            probe.Enqueue(distance, new Pending(probe, node, hasBounds, distance, point).Record, rank);
+            var onCentre = probe.Volume.Radius > 0 && probe.CentreVolume.TryHit(world, out _, out _);
+            probe.Enqueue(lower, new Pending(probe, node, hasBounds ? local : default, transform).Record, rank, onCentre);
         }
 
-        private sealed record Pending(RaycastVisionProbe Probe, Node3D Node, bool HasBounds,
-            float Distance, Vector3 Point)
+        private static Aabb CollisionBounds(Shape3D shape)
+        {
+            var size = shape switch
+            {
+                BoxShape3D box => box.Size,
+                SphereShape3D sphere => Vector3.One * (2 * sphere.Radius),
+                CylinderShape3D cylinder => new Vector3(2 * cylinder.Radius, cylinder.Height, 2 * cylinder.Radius),
+                CapsuleShape3D capsule => new Vector3(2 * capsule.Radius, capsule.Height, 2 * capsule.Radius),
+                _ => Vector3.Zero
+            };
+            return new Aabb(-size * .5f, size);
+        }
+
+        private sealed record Pending(RaycastVisionProbe Probe, Node3D Node, Aabb Bounds, Transform3D Transform)
         {
             internal void Record(CancellationToken token)
             {
+                if (!Probe.TryVisit() || !Probe.Volume.TryHitInstance(Bounds, Transform, out var distance, out var point))
+                    return;
                 if (Node is GeometryInstance3D geometry && RaycastVisionWorldUi.Collect(geometry, Probe, token)) return;
-                if (!Probe.TryVisit()) return;
-                var source = HasBounds ? "visual_bounds" : "node_position";
+                var source = !Bounds.HasSurface() ? "node_position" : Node is CollisionShape3D ? "collision_bounds" : "visual_bounds";
                 var details = new JsonObject();
                 switch (Node)
                 {
@@ -87,50 +112,34 @@ namespace Cthangover.Core.Mods.Vision
                         if (material is BaseMaterial3D { AlbedoTexture: ViewportTexture }) source = "world_ui";
                         break;
                 }
-                details["camera_distance"] = Probe.Volume.Origin.DistanceTo(Point);
-                Probe.Add(Node, source, Distance, Point, details);
+                details["camera_distance"] = Probe.Volume.Origin.DistanceTo(point);
+                float? centreDistance = Probe.Volume.Radius > 0 && Probe.CentreVolume.TryHitInstance(Bounds, Transform, out var centre, out _)
+                    ? centre : null;
+                Probe.Add(Node, source, distance, point, details, centreDistance);
             }
         }
 
-        private sealed record BatchCandidate(RaycastVisionProbe Probe, MultiMeshInstance3D Node, MultiMesh Batch)
+        private sealed record BatchCandidate(RaycastVisionProbe Probe, MultiMeshInstance3D Node, Transform3D[] Transforms,
+            Aabb MeshBounds, Transform3D World, int Count)
         {
-            private const int SampleLimit = 16;
+            private const int SampleLimit = 64;
 
             internal void Record(CancellationToken token)
             {
-                var count = RaycastVisionBatch.VisibleCount(Batch);
-                var limit = System.Math.Min(SampleLimit, count);
-                var sampled = 0;
-                var mesh = Batch.Mesh;
-                var bounds = mesh.GetAabb();
-                var world = Node.GlobalTransform;
-                var hits = new List<(int Index, float Distance, Vector3 Point)>(limit);
-                for (; sampled < limit && Probe.TryVisit(); sampled++)
+                var limit = System.Math.Min(SampleLimit, Count);
+                for (var sampled = 0; sampled < limit && Probe.TryVisit(); sampled++)
                 {
-                    token.ThrowIfCancellationRequested();
-                    var index = (int)((long)sampled * count / limit);
-                    var placement = world * Batch.GetInstanceTransform(index);
-                    if (Probe.Volume.TryHitInstance(bounds, placement, out var distance, out var point))
-                        hits.Add((index, distance, point));
+                    var index = (int)((long)sampled * Count / limit);
+                    var placement = World * Transforms[index];
+                    if (!Probe.Volume.TryHitInstance(MeshBounds, placement, out var distance, out var point)) continue;
+                    float? centreDistance = Probe.Volume.Radius > 0
+                        && Probe.CentreVolume.TryHitInstance(MeshBounds, placement, out var centre, out _) ? centre : null;
+                    Probe.Add(Node, "batch_instance", distance, point, new JsonObject
+                    {
+                        ["label"] = $"{Node.Name}#{index}", ["instance"] = index, ["visible_instance_count"] = Count
+                    }, centreDistance);
                 }
-                if (hits.Count == 0) return;
-                hits.Sort(static (a, b) => a.Distance == b.Distance ? a.Index.CompareTo(b.Index) : a.Distance.CompareTo(b.Distance));
-                var nearest = new JsonArray();
-                foreach (var (index, distance, point) in hits)
-                    nearest.Add(new JsonObject { ["index"] = index, ["distance"] = distance, ["point"] = RaycastVisionProbe.Vector(point) });
-                var first = hits[0];
-                var details = new JsonObject
-                {
-                    ["instance_count"] = Batch.InstanceCount,
-                    ["visible_instance_count"] = count,
-                    ["instances_sampled"] = sampled,
-                    ["instance_sample_partial"] = sampled < count,
-                    ["nearest_instances"] = nearest,
-                    ["instance"] = first.Index
-                };
-                var meshMaterial = mesh.GetSurfaceCount() > 0 ? mesh.SurfaceGetMaterial(0) : null;
-                DescribeMesh(details, mesh, Node.MaterialOverride ?? meshMaterial);
-                Probe.Add(Node, "batch_instance", first.Distance, first.Point, details);
+                if (limit < Count) Probe.MarkUnindexedBatch();
             }
         }
 

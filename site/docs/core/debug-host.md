@@ -44,33 +44,35 @@ Use a frame and the reviewer's judgment for rendered colour, appearance and comp
 
 ### Core vision in every game
 
-In 3D the default is a 10 m centre ray. Set `depth` from 0.01 to 60 m and `radius` from 0 to 8 m. A positive
-radius sweeps a sphere of constant thickness. `scan` defaults to 100 and accepts 1–256 examined candidates.
+In 3D the default is a 10 m centre ray. Set `depth` from 0.01 to 100 m and `radius` from 0 to 8 m. A positive
+radius sweeps a sphere of constant thickness. `scan` defaults to 100 and accepts 1–256 examined candidates, including placements that fail the bounds test.
 `max` defaults to 10 and accepts 1–64 returned hits. The world ray follows the centre pixel. The body that owns
 a third-person camera and its subtree are skipped. World hits are ordered by distance. A terrain contact can
 appear in `hits` as `source:"terrain"` and is also described in `terrain`. At the same distance,
 geometry and leaves are ranked ahead of position-only group nodes. Each hit has a scene path, type and point.
 
 The core tests every kind of visible Godot node in its bounded discovery pass. In 3D it uses VisualInstance3D
-bounds when available and the node's position otherwise (`source:"node_position"`). Physics adds precise
-contacts. Batch and cell bounds select candidates for inspection. A 3D instance must intersect the cast at its
-own oriented mesh bounds in front of the camera. A cast starting inside those bounds uses the forward surface.
-An unindexed MultiMesh samples up to 16 individual transforms using the scan budget. The node's row uses
-the contact of the nearest hit sample. `nearest_instances` lists the hit samples and `instance_sample_partial`
-indicates that the true nearest instance may be outside the sample.
+bounds when available and the node's position otherwise (`source:"node_position"`). Simple collision shapes
+supply `collision_bounds`. Batch and cell bounds select candidates. Each instance must intersect the cast at
+its own oriented mesh bounds in front of the camera. A cast starting inside those bounds uses the forward
+surface. A sphere keeps the nearest centre-ray hit first and sorts the remaining rows by swept distance.
+A producer can publish CPU transforms using `RaycastVisionBatch.Publish`. The unindexed sampler tests up to
+64 entries in that snapshot. With no CPU transforms, a batch contributes to the estimate using authored bounds.
+The query avoids reading back the render buffer and running a native physics sweep.
 In 2D the core uses painted Control sizes, known canvas bounds, or the point at the transform origin
 (`source:"canvas_position"`). A TileMapLayer, procedural drawing, or custom Node2D with unpublished bounds
 can still be found at that point.
 
 `shown` and `visited` distinguish output from examined candidates. `stopped_by` reports `distance`, `scan_limit`,
-`result_limit` (the nearest requested set is resolved) or the internal `work_limit`. `truncated` flags a partial
-result. `estimated_ahead` counts discovered nodes and uses instance counts for intersecting groups without
+`result_limit`, `batch_limit`, `work_limit`, or `time_limit`. `truncated` flags a partial result.
+`elapsed_ms` is measured in the game and excludes the named-pipe round trip. `estimated_ahead` counts discovered nodes and uses instance counts for intersecting groups without
 examining their members. Group bounds can include placements outside the cast. Use the hint to ask the reviewer
 to move closer or reduce radius or depth when the results are crowded.
 
-The fallback discovers at most 2048 entries per world or canvas pass. It then examines candidates near first,
-with a 4096-step hard limit on queue work and up to 64 physics discovery steps within it.
-`work_visited` reports the combined work. The indexed providers can
+The world and UI share an 8 ms search deadline. On expiry the query returns completed results from that pass.
+The linked token also requests cancellation at 200 ms. Each pass has up to 2048 coarse checks, 2048 queue
+steps, and 1024 pending jobs. `work_visited` includes scene nodes, cells and index branches, including discarded
+ones. Candidates and rejected instance leaves count toward `visited`. The indexed providers can
 avoid visiting most scene nodes and read only their relevant cells. The command produces text from geometry.
 Shaded pixels, deformation, alpha cutouts and exact occlusion require a frame. Hidden nodes are ignored.
 Use `describe` to discover the commands in the live process.
@@ -81,11 +83,14 @@ The core implementation lives in `Core/Mods/Vision` and is callable independentl
 A mod can implement `Cthangover.Core.Mods.Vision.IRaycastVisionProvider` on a visible owner node.
 The core discovers it during either traversal. In `CollectRaycastVision`, a null screen area means the 3D
 world pass. Queue richer candidates using conservative distance bounds via `Enqueue`, charge candidates
-with `TryVisit` or `TryVisitInstance`, and report approximate group counts via `EstimateInstances`.
+with `TryVisit` before examining a placement, even if it is rejected. Charge index and node visits with
+`TryDiscover`, and report group counts via `EstimateInstances`. The probe aborts the pass at its deadline.
+Provider callbacks run synchronously. Keep work between checkpoints bounded and publish CPU data ahead of
+queries, since cancellation cannot interrupt arbitrary managed code or a blocking native call.
 Call `ClaimSubtree(this)` during collection when the mod can replace that pass for the entire owned subtree.
 Leaving the subtree unclaimed preserves the generic path. Terrain uses its resident spatial cells to add
 recipe, model, materials, tint and wind flags. Its centre ray annotation includes the dominant layer and biome,
-with a bounded heightfield lookup when collision data is unavailable. The tile renderer reads its indexed chunks.
+through a bounded CPU heightfield lookup. The tile renderer reads its indexed chunks.
 
 Each result's `label` is the exact name shown at its contact in the game. Indexed placements get a short model
 name and an instance identifier. The overlay moves projected labels within the viewport and spaces overlapping
