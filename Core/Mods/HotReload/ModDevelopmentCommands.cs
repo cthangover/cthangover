@@ -35,6 +35,9 @@ namespace Cthangover.Core.Mods.HotReload
         private static bool builtInsRegistered;
         private static long revision;
 
+        internal static IEnumerable<ICameraCastProvider> CameraCastProviders()
+            => Strategies.Values.SelectMany(entries => entries).OfType<ICameraCastProvider>();
+
         /// <summary>Registers one strategy under its owner namespace (empty for kernel built-ins).</summary>
         internal static void Add(string owner, IModDevelopmentCommand strategy)
         {

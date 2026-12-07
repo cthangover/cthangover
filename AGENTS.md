@@ -38,6 +38,10 @@ Wait for `status` on the Godot PID, verify world readiness and frame progress, a
 Use an operation UUID for mutations and recover their status after a lost reply. A scheduling receipt covers admission only.
 The guide includes the battle experiment and the separate window/render check. Measure cold startup in separate processes.
 
+Use [Raycast vision (Рейкастовое зрение)](site/docs/core/debug-host.md#raycast-vision) first when identifying
+objects, recipes, materials or wind response in the current view. Inspect a frame as a last resort when the
+text results cannot answer the question. Leave visual acceptance of colour and composition to the reviewer.
+
 Use the [shared testing wrapper guide](../codex-peer/TESTING.md).
 Read test outcomes, targeted logs and measurements directly from the running process.
 Write only explicitly requested exports to disk.
