@@ -22,6 +22,8 @@ namespace Cthangover.Core.Settings
     /// </summary>
     public static class DisplaySettingsService
     {
+        private const float ReferenceUiHeight = 1080f;
+
         /// <summary>Number of monitors, at least 1.</summary>
         public static int ScreenCount => Mathf.Max(1, DisplayServer.GetScreenCount());
 
@@ -35,18 +37,36 @@ namespace Cthangover.Core.Settings
             if (DisplayServer.GetName() != "headless")
             {
                 var before = $"window {DisplayServer.WindowGetSize()}, viewport {root.GetVisibleRect().Size}";
-                // A fixed content scale size keeps GetVisibleRect in virtual units.
-                // With no fixed size the main viewport follows the native client area.
+                // A zero base size leaves the render target at the native client size.
+                // The content scale factor changes the canvas coordinates only.
                 root.ContentScaleSize = Vector2I.Zero;
+                root.SizeChanged += ApplyContentScale;
                 var requested = GameLaunchArgs.Startup.Get<WindowResolutionParameter>();
                 if (requested.IsSpecified)
                     ApplyWindow(settings.CurrentScreen, DisplayServer.WindowMode.Windowed, requested.Value);
                 else
                     ApplyWindow(settings);
-                GameLogger.Log("UI", $"Startup display: {before} -> window {DisplayServer.WindowGetSize()}, viewport {root.GetVisibleRect().Size}");
+                ApplyContentScale();
+                GameLogger.Log("UI", $"Startup display: {before} -> window {DisplayServer.WindowGetSize()}, viewport {RenderViewportSize(root)}, UI scale {root.ContentScaleFactor}");
             }
             ApplyRendering(settings);
             ApplyProfileScale(settings);
+        }
+
+        private static void ApplyContentScale()
+        {
+            if (Engine.GetMainLoop() is not SceneTree tree || tree.Root.Size.Y <= 0)
+                return;
+
+            var scale = tree.Root.Size.Y / ReferenceUiHeight;
+            if (!Mathf.IsEqualApprox(tree.Root.ContentScaleFactor, scale))
+                tree.Root.ContentScaleFactor = scale;
+        }
+
+        internal static Vector2I RenderViewportSize(Window root)
+        {
+            var renderSize = root.GetVisibleRect().Size * root.GetStretchTransform().Scale;
+            return (Vector2I)renderSize.Round();
         }
 
         /// <summary>Applies the full display profile, including the project 3D scale when no override is saved.</summary>

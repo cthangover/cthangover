@@ -48,12 +48,15 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             }
 
             var window = DisplayServer.WindowGetSize();
-            var viewport = root.GetVisibleRect().Size;
+            var viewport = DisplaySettingsService.RenderViewportSize(root);
+            var uiViewport = root.GetVisibleRect().Size;
             return new JsonObject
             {
                 ["mode"] = DisplayServer.WindowGetMode().ToString().ToLowerInvariant(),
                 ["window"] = new JsonArray(window.X, window.Y),
                 ["viewport"] = new JsonArray(viewport.X, viewport.Y),
+                ["ui_viewport"] = new JsonArray(uiViewport.X, uiViewport.Y),
+                ["ui_scale"] = root.ContentScaleFactor,
                 ["render_scale_3d"] = root.Scaling3DScale
             };
         }

@@ -10,11 +10,11 @@
 
 `DisplaySettingsService.Apply` applies the full profile, including the 3D scale. The scale changes the internal 3D rendering resolution and can reduce GPU work on slower hardware. Godot applies it to the viewport's 3D rendering. Window size and 2D UI layout have their own settings.
 
-The game applies the display profile when it loads the device settings, before entering the launcher or gameplay. The main viewport follows the native client size. Pass `--window-resolution=1600x900` as a Godot user argument after `--` to override the saved mode and size for one launch. The windowed size is limited by the monitor's usable area.
+The game applies the display profile when it loads the device settings, before entering the launcher or gameplay. The main render target follows the native client size. The canvas layout uses a reference height of 1080 pixels, with its width determined by the window aspect ratio. Pass `--window-resolution=1600x900` as a Godot user argument after `--` to override the saved mode and size for one launch. The windowed size is limited by the monitor's usable area.
 
 ## Inspect and change live settings
 
-`window.read` reports the live window mode, client size, viewport size and 3D scale. Use `window.apply` to change the mode or the windowed client size in the current process. The response includes the effective values after the change. To return to the earlier size and mode, record them with `window.read` first. The saved display profile is unaffected.
+`window.read` reports the live window mode, client size, render viewport size and 3D scale. The `ui_viewport` and `ui_scale` fields describe the logical canvas size and its display scale. Use `window.apply` to change the mode or the windowed client size in the current process. The response includes the effective values after the change. To return to the earlier size and mode, record them with `window.read` first. The saved display profile is unaffected.
 
 ```json
 {"command":"window.apply","mode":"windowed","width":1600,"height":900}

@@ -8,8 +8,8 @@ namespace Cthangover.Core.Settings.Configs
     /// WindowMode uses Godot's DisplayServer.WindowMode enum values:
     /// 0=Windowed, 1=Minimized, 2=Maximized, 3=Fullscreen, 4=ExclusiveFullscreen.
     /// The resolution is the window size in windowed mode; fullscreen modes
-    /// always run at the monitor's resolution and the canvas_items stretch
-    /// scales the 1920×1024 base viewport into the window.
+    /// run at the monitor's resolution. The main canvas scales relative to a
+    /// window height of 1080 pixels while the render target follows the window.
     /// </summary>
     [Serializable]
     public class DisplaySection
