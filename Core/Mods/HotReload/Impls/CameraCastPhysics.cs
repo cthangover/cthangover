@@ -40,6 +40,7 @@ namespace Cthangover.Core.Mods.HotReload.Impls
         {
             var result = ray != null ? ReadRay() : ReadSphere();
             if (result == null) return;
+            if (ray != null && result.Value.Node?.IsVisibleInTree() == true) probe.RecordCentreRay(result.Value);
             // Pose discovery does not inspect metadata. Count and publish it when the frontier reaches the contact.
             var pending = new Pending(this, result.Value);
             probe.Enqueue(result.Value.Distance, pending.Record);
@@ -113,7 +114,6 @@ namespace Cthangover.Core.Mods.HotReload.Impls
                 if (Hit.Node?.IsVisibleInTree() == true)
                 {
                     probe.Visit();
-                    if (Cursor.ray != null) probe.RecordCentreRay(Hit);
                     if (!Cursor.centreRay) probe.Add(Hit.Node, "physics", Hit.Distance, Hit.Point);
                 }
 

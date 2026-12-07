@@ -60,9 +60,31 @@ per-pixel analysis. Wider or longer queries inspect more groups. Uncollidable me
 shader deformation, alpha cutouts, screen-space colour and exact occlusion are outside the result.
 Hidden nodes are omitted. Use `describe` to discover the command in the live process.
 
-Each result's `label` is the exact name shown above the hit in the game. A new request replaces the current
-labels. Esc dismisses the overlay and consumes that press. Use `camera.cast.clear` to dismiss it from
-DebugHost or `labels:false` when you only need JSON.
+Each result's `label` is the exact name shown above the hit in the game. Indexed placements get a short model
+name and an instance identifier. A new request replaces the current labels. Esc dismisses the overlay and
+consumes that press. Use `camera.cast.clear` to dismiss it from DebugHost or `labels:false` when you only need JSON.
+
+The command selects 3D when the viewport has an active Camera3D and selects 2D otherwise. Pass
+`"dimension":"2d"` to inspect the screen and canvas without the world ray in a mixed scene. In 2D the
+query starts at the viewport centre or `"at":"cursor"`. Choose `"area":"point"` (default), `"circle"` with
+`screen_radius`, `"rect"` with `size:[width,height]`, or `"screen"` for the whole viewport. These dimensions
+and hit distances are in logical viewport pixels. Sprites and the tile renderer's published chunks contribute
+hits. The same candidate and result limits apply.
+
+```powershell
+'{"command":"camera.cast","dimension":"2d","at":"cursor","area":"rect","size":[180,100]}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"camera.cast","area":"screen","max":20,"labels":false}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+'{"command":"camera.cast.clear"}' | py -3 -B DebugClient/dev_control.py --pid $pidGame raw -
+```
+
+In 3D the area also selects screen UI. Use `"ui":false` for the world alone. A screen control reports its
+path, type, text when available, screen rectangle and disabled state for buttons. Screen controls sort at
+distance zero before world hits. The active modal panel or exclusive embedded window replaces the
+background controls in the screen query. Invisible nodes, including children hidden by a parent, are skipped.
+For world UI, a Label3D or Sprite3D can appear directly. A centre-ray hit on an XY plane or sprite with a
+ViewportTexture can resolve the interior Control when the texture's viewport is available and the surface
+does not billboard. Other surfaces remain ordinary 3D hits. Bounds cannot determine final pixel occlusion or
+read text baked into a texture.
 
 ## Inspect a live scene
 

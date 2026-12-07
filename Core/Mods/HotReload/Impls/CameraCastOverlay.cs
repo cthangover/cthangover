@@ -66,11 +66,20 @@ namespace Cthangover.Core.Mods.HotReload.Impls
             foreach (var (mark, label) in labels)
             {
                 label.Hide();
-                if (camera == null || GodotObject.InstanceFromId(mark.NodeId) is not Node3D target || !target.IsVisibleInTree())
-                    continue;
-                var point = target.ToGlobal(mark.LocalPoint);
-                if (camera.IsPositionBehind(point)) continue;
-                var screen = camera.UnprojectPosition(point);
+                var target = GodotObject.InstanceFromId(mark.NodeId);
+                Vector2 screen;
+                if (mark.OnCanvas && target is CanvasItem item && item.IsVisibleInTree())
+                {
+                    var local = new Vector2(mark.LocalPoint.X, mark.LocalPoint.Y);
+                    screen = item.GetGlobalTransformWithCanvas() * local + CameraCastProbe.WindowOffset(item);
+                }
+                else if (camera != null && target is Node3D spatial && spatial.IsVisibleInTree())
+                {
+                    var point = spatial.ToGlobal(mark.LocalPoint);
+                    if (camera.IsPositionBehind(point)) continue;
+                    screen = camera.UnprojectPosition(point);
+                }
+                else continue;
                 if (!area.HasPoint(screen)) continue;
                 label.Position = screen - new Vector2(label.Size.X * .5f, label.Size.Y + 4);
                 label.Show();

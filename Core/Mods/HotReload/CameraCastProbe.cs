@@ -13,6 +13,7 @@ namespace Cthangover.Core.Mods.HotReload
         private const int DiscoveryLimit = 2048;
         private readonly int max;
         private readonly int scan;
+        private readonly float queueDepth;
         private readonly PriorityQueue<Action<CancellationToken>, (float Distance, int Sequence)> work = new();
         private readonly PriorityQueue<(JsonObject Row, CameraCastMark Mark), (float Distance, int Sequence)> hits = new();
         private readonly Dictionary<(ulong Cell, int Tier), int> estimates = new();
@@ -21,6 +22,7 @@ namespace Cthangover.Core.Mods.HotReload
         private readonly List<CameraCastContact> centreRay = new();
         private int sequence;
         private int discovered;
+        private bool discoveryStopped;
         private int traversed;
         private int tested;
 
@@ -31,19 +33,21 @@ namespace Cthangover.Core.Mods.HotReload
         /// <summary>Physics contacts of the centre ray observed within the search budget.</summary>
         public IReadOnlyList<CameraCastContact> CentreRay => centreRay;
 
-        internal string StoppedBy { get; private set; } = "distance";
+        private string stoppedBy = "distance";
+        internal string StoppedBy => stoppedBy == "distance" && discoveryStopped ? "work_limit" : stoppedBy;
         internal bool Incomplete { get; set; }
         internal int Visited => tested;
         internal int WorkVisited => traversed + discovered;
         internal int Shown => hits.Count;
         internal JsonObject Terrain { get; private set; }
 
-        internal CameraCastProbe(Camera3D camera, CameraCastVolume volume, int max, int scan)
+        internal CameraCastProbe(Camera3D camera, CameraCastVolume volume, int max, int scan, float? queueDepth = null)
         {
             Camera = camera;
             Volume = volume;
             this.max = max;
             this.scan = scan;
+            this.queueDepth = queueDepth ?? volume.Depth;
         }
 
         /// <summary>Leaves a subtree's visual results to its owning provider.</summary>
@@ -56,6 +60,7 @@ namespace Cthangover.Core.Mods.HotReload
         {
             if (discovered == DiscoveryLimit)
             {
+                discoveryStopped = true;
                 Incomplete = true;
                 return false;
             }
@@ -78,7 +83,7 @@ namespace Cthangover.Core.Mods.HotReload
         /// <summary>Queues a subtree or candidate at a conservative lower bound on its first contact distance.</summary>
         public void Enqueue(float lowerBound, Action<CancellationToken> examine)
         {
-            if (lowerBound >= 0 && lowerBound <= Volume.Depth)
+            if (lowerBound >= 0 && lowerBound <= queueDepth)
                 work.Enqueue(examine, (lowerBound, sequence++));
         }
 
@@ -105,7 +110,7 @@ namespace Cthangover.Core.Mods.HotReload
             var sum = 0;
             foreach (var count in estimates.Values) sum += count;
             foreach (var hit in hits.UnorderedItems)
-                if (hit.Element.Row["source"].GetValue<string>() == "instance_bounds") sum--;
+                if (hit.Element.Row["source"].GetValue<string>() is "instance_bounds" or "tile_bounds") sum--;
             return Math.Max(0, sum);
         }
 
@@ -136,17 +141,17 @@ namespace Cthangover.Core.Mods.HotReload
                 token.ThrowIfCancellationRequested();
                 if (tested == scan)
                 {
-                    StoppedBy = "scan_limit";
+                    stoppedBy = "scan_limit";
                     return;
                 }
                 if (hits.Count == max && hits.TryPeek(out _, out var farthest) && next.Distance >= -farthest.Distance)
                 {
-                    StoppedBy = "result_limit";
+                    stoppedBy = "result_limit";
                     return;
                 }
                 if (traversed == WorkLimit)
                 {
-                    StoppedBy = "work_limit";
+                    stoppedBy = "work_limit";
                     return;
                 }
                 traversed++;
@@ -157,7 +162,25 @@ namespace Cthangover.Core.Mods.HotReload
         internal void RecordCentreRay(CameraCastContact contact) => centreRay.Add(contact);
 
         /// <summary>Records a visited hit and keeps only the nearest requested results across all sources.</summary>
-        public void Add(Node3D node, string source, float distance, Vector3 point, JsonObject details = null)
+        public void Add(Node3D node, string source, float distance, Vector3 point, JsonObject details = null, Vector3? labelAt = null)
+            => AddWorldHit(node, node, source, distance, point, details, labelAt);
+
+        internal void AddWorldHit(Node node, Node3D anchor, string source, float distance, Vector3 point, JsonObject details, Vector3? labelAt = null)
+            => AddHit(node, source, distance, Vector(point), anchor.GetInstanceId(), anchor.ToLocal((labelAt ?? point) + Vector3.Up * .18f),
+                false, details);
+
+        /// <summary>Records a canvas hit and anchors the matching label above the screen rectangle.</summary>
+        public void AddCanvas(CanvasItem node, string source, float distance, Vector2 point, Rect2 rectangle, JsonObject details = null)
+        {
+            details ??= new JsonObject();
+            details["screen_rect"] = Rect(rectangle);
+            var top = rectangle.Position + Vector2.Right * (rectangle.Size.X * .5f) - WindowOffset(node);
+            var local = node.GetGlobalTransformWithCanvas().AffineInverse() * top;
+            AddHit(node, source, distance, Vector(point), node.GetInstanceId(), new Vector3(local.X, local.Y, 0), true, details);
+        }
+
+        private void AddHit(Node node, string source, float distance, JsonArray point, ulong anchorNode, Vector3 anchor,
+            bool onCanvas, JsonObject details)
         {
             var priority = (-distance, -sequence++);
             if (hits.Count == max)
@@ -169,12 +192,13 @@ namespace Cthangover.Core.Mods.HotReload
 
             var row = details ?? new JsonObject();
             row["path"] = node.GetPath().ToString();
+            row["id"] = node.GetInstanceId();
             row["type"] = node.GetType().Name;
             row["source"] = source;
             row["distance"] = distance;
-            row["point"] = Vector(point);
+            row["point"] = point;
             var label = row["label"]?.GetValue<string>() ?? node.Name.ToString().Trim('@').Replace('@', '#');
-            hits.Enqueue((row, new CameraCastMark(label, node.GetInstanceId(), node.ToLocal(point + Vector3.Up * .18f))), priority);
+            hits.Enqueue((row, new CameraCastMark(label, anchorNode, anchor, onCanvas)), priority);
         }
 
         /// <summary>Reports the nearest terrain contact seen on the centre ray.</summary>
@@ -202,7 +226,7 @@ namespace Cthangover.Core.Mods.HotReload
             for (var i = 0; i < rows.Length; i++)
             {
                 var mark = marks[i];
-                if (names[mark.Text] > 1) mark = mark with { Text = $"{mark.Text}#{mark.NodeId:x}" };
+                if (names[mark.Text] > 1) mark = mark with { Text = $"{mark.Text}#{rows[i]["id"].GetValue<ulong>():x}" };
                 marks[i] = mark;
                 rows[i]["label"] = mark.Text;
             }
@@ -210,5 +234,10 @@ namespace Cthangover.Core.Mods.HotReload
         }
 
         internal static JsonArray Vector(Vector3 value) => new(value.X, value.Y, value.Z);
+        internal static JsonArray Vector(Vector2 value) => new(value.X, value.Y);
+        internal static JsonArray Rect(Rect2 value) => new(value.Position.X, value.Position.Y, value.Size.X, value.Size.Y);
+
+        internal static Vector2 WindowOffset(CanvasItem item)
+            => item.GetViewport() is Window window && window.GetParent() != null ? (Vector2)window.Position : Vector2.Zero;
     }
 }
