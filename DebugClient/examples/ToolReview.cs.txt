@@ -1,0 +1,126 @@
+using System;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.Host;
+using Cthangover.Core.Mods.Testing;
+using Cthangover.Core.UI.Tool;
+using Cthangover.Mods.Interface.Tool;
+using Cthangover.Mods.Interface.View;
+using Godot;
+
+/// Opens one tool window the way ui_base tool.open does, waits, plays the steps tool_review.py inserted and
+/// captures the tool window's own viewport (not the main one) as JPEG attachments of an in-memory report.
+/// Steps: wait (frames), press (BaseButton), set (SpinBox, LineEdit, OptionButton by index or text, CheckBox),
+/// shot (attachment name). Without a shot step one "window" shot is taken at the end. The window is closed
+/// afterwards unless the driver asked to keep it.
+public sealed class ToolReview : IDebugRuntimeScript
+{
+    private const string Tool = "__TOOL__";
+    private const int OpenFrames = __FRAMES__;
+    private const bool KeepOpen = __KEEP__;
+    private static readonly string[][] Steps = { __STEPS__ };
+
+    public async Task<JsonNode> RunAsync(DebugScriptContext context, CancellationToken token)
+    {
+        using var report = ModTestMeasurement.Begin("tool-review", Tool);
+        var tree = context.Tree;
+        var provider = ToolFactory.Instance.Get(Tool) ?? throw new ArgumentException("Tool provider not found: " + Tool);
+        var window = ToolWindow.ShowWindow(provider.CreateWindow());
+        var shots = new JsonArray();
+        try
+        {
+            await Frames(tree, OpenFrames, token);
+            var shot = false;
+            foreach (var step in Steps)
+            {
+                token.ThrowIfCancellationRequested();
+                switch (step[0])
+                {
+                    case "wait":
+                        await Frames(tree, int.Parse(step[1]), token);
+                        break;
+                    case "press":
+                        Press(Find(window, step[1]));
+                        await Frames(tree, 2, token);
+                        break;
+                    case "set":
+                        Set(Find(window, step[1]), step[2]);
+                        await Frames(tree, 2, token);
+                        break;
+                    case "shot":
+                        shots.Add(Capture(report, window, step[1]));
+                        shot = true;
+                        break;
+                    default:
+                        throw new ArgumentException("Unknown step " + step[0]);
+                }
+            }
+            if (!shot) shots.Add(Capture(report, window, "window"));
+            report.Reports.Json("tool", new JsonObject { ["tool"] = Tool, ["path"] = window.GetPath().ToString(), ["shots"] = shots });
+        }
+        finally
+        {
+            if (!KeepOpen) window.QueueFree();
+        }
+        report.Complete();
+        return new JsonObject { ["pid"] = System.Environment.ProcessId, ["run_id"] = report.RunId, ["shots"] = shots.DeepClone() };
+    }
+
+    private static async Task Frames(SceneTree tree, int count, CancellationToken token)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+    }
+
+    /// A path with "/" is resolved under the window; a bare name is searched anywhere below it.
+    private static Node Find(Window window, string name)
+        => (name.Contains('/') ? window.GetNodeOrNull(name) : window.FindChild(name, true, false))
+           ?? throw new ArgumentException("No node " + name + " under the tool window");
+
+    private static void Press(Node node)
+    {
+        var button = node as BaseButton ?? throw new ArgumentException(node.Name + " is not a button");
+        if (button.ToggleMode) button.ButtonPressed = !button.ButtonPressed;
+        button.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    private static void Set(Node node, string value)
+    {
+        switch (node)
+        {
+            case SpinBox spin:
+                spin.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case LineEdit line:
+                line.Text = value;
+                line.EmitSignal(LineEdit.SignalName.TextChanged, value);
+                line.EmitSignal(LineEdit.SignalName.TextSubmitted, value);
+                break;
+            case OptionButton option:
+                var index = -1;
+                for (var i = 0; i < option.ItemCount; i++)
+                    if (option.GetItemText(i) == value) index = i;
+                if (index < 0 && !int.TryParse(value, out index)) throw new ArgumentException("No item " + value + " in " + node.Name);
+                option.Select(index);
+                option.EmitSignal(OptionButton.SignalName.ItemSelected, index);
+                break;
+            case BaseButton { ToggleMode: true } toggle:
+                toggle.ButtonPressed = value is "1" or "true" or "on";
+                break;
+            default:
+                throw new ArgumentException(node.Name + " (" + node.GetClass() + ") cannot be set");
+        }
+    }
+
+    private static JsonObject Capture(ModTestMeasurement report, Window window, string name)
+    {
+        using var image = ViewportCapture.Take(window) ?? throw new InvalidOperationException("No frame from the tool window for " + name);
+        if (!report.Reports.Blob(name, image.SaveJpgToBuffer(.92f), "image/jpeg"))
+            throw new InvalidOperationException("Attachment budget exceeded for " + name);
+        return new JsonObject { ["name"] = name, ["size"] = new JsonArray(image.GetWidth(), image.GetHeight()) };
+    }
+}

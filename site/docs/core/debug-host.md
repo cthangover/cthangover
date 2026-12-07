@@ -147,6 +147,10 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
     py -3 -B DebugClient/dev_control.py --pid $gamePid raw -
 ```
 
+### Capture a tool window
+
+`py -3 -B DebugClient/tool_review.py --pid <pid> --tool <tool id> --sheet-dir <directory>` opens a tool in a running game the way `tool.open` does. It then runs the repeatable `--step` items in order: `wait:<frames>`, `press:<node>` (emits `pressed` on a button), `set:<node>=<value>` (SpinBox, LineEdit, CheckBox, or OptionButton by item text or index) and `shot:<name>`. A node is a name searched below the window, or a path under it when it contains `/`. The driver captures the tool window's own viewport through `ViewportCapture` and writes `<tool>-<shot>.jpg` files. Without a `shot` step it takes one `window` picture at the end. It waits until the tool is registered, `--frames` sets the frames to wait after opening, and `--keep-open` leaves the window open. All steps run in one debug-script call with a 30 s budget, so split long sequences into separate runs. The `benchmark_live_run.py` wrapper can start a disposable game for it.
+
 For example, the Ognishchanin battle profiling fixture exposes `battle.status` and `battle.profile` from `ognishchanin_game__battle_profile`. The matrix can schedule multiple variants in one Godot process. Compare `process_id` and `scene_host_id` in the reports to verify process reuse and the expected scene reset. `result.scheduled` only counts scheduled cases. The first collision experiment included opening-strike failures, so its measurements did not establish a performance comparison.
 
 <a id="repeated-location-preparation-after-editing-textures"></a>
