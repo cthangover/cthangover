@@ -23,6 +23,8 @@ STAGES = {
     'sunset-cloudy': (1045, 'weather/cloudy:5'),
     'dusk-clear': (1095, 'weather/clear:5'),
     'night-clear': (1375, 'weather/clear:5'),
+    'dawn-clear': (355, 'weather/clear:5'),
+    'noon-fog': (715, 'weather/fog:5'),
 }
 
 READY = """using System.Linq;

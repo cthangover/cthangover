@@ -78,7 +78,11 @@ public sealed class RainReview : IDebugRuntimeScript
                   ("ground-near",new(69,137),new(66,133),1.65f,0f), ("ground-top",new(69,137),new(69,137),9f,0f),
                   ("lake",new(46,-134),new(31,-117),1.65f,.75f), ("birch-bough",new(-95,74),new(-99,70),1.7f,3.2f),
                   ("sky-sun",new(69,137),new(69,137),1.65f,0f), ("sky-moon",new(69,137),new(69,137),1.65f,0f),
-                  ("sky-up",new(69,137),new(69,137),1.65f,0f) })
+                  ("sky-up",new(69,137),new(69,137),1.65f,0f),
+                  ("mire-inside",new(-300,-140),new(-345,-150),1.7f,1.2f), ("mire-outside",new(-395,-145),new(-325,-145),1.7f,1.5f),
+                  ("mire-east",new(-249,-100),new(-249,-150),1.7f,1.2f),
+                  ("mire-ground",new(-300,-140),new(-306,-144),1.7f,0f), ("mire-bank",new(-360,-120),new(-350,-130),1.7f,0f),
+                  ("mire-east-ground",new(-249,-100),new(-253,-108),1.7f,0f) })
             {
                 if (!requested.Contains(station.Name)) continue;
                 var site = station.Eye;
