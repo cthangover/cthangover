@@ -10,7 +10,17 @@
 
 `DisplaySettingsService.Apply` applies the full profile, including the 3D scale. The scale changes the internal 3D rendering resolution and can reduce GPU work on slower hardware. Godot applies it to the viewport's 3D rendering. Window size and 2D UI layout have their own settings.
 
+The game applies the display profile when it loads the device settings, before entering the launcher or gameplay. The main viewport follows the native client size. Pass `--window-resolution=1600x900` as a Godot user argument after `--` to override the saved mode and size for one launch. The windowed size is limited by the monitor's usable area.
+
 ## Inspect and change live settings
+
+`window.read` reports the live window mode, client size, viewport size and 3D scale. Use `window.apply` to change the mode or the windowed client size in the current process. The response includes the effective values after the change. To return to the earlier size and mode, record them with `window.read` first. The saved display profile is unaffected.
+
+```json
+{"command":"window.apply","mode":"windowed","width":1600,"height":900}
+```
+
+In windowed mode, provide both `width` and `height` or omit both. For `maximized`, `fullscreen` and `exclusivefullscreen`, pass only the mode and let the display determine the size.
 
 `settings.read` returns `effective` values from the current process and `profile` values from the user settings. `settings.apply` accepts `preset: "low_power"`, `values`, or both. `values` overrides the corresponding preset fields.
 

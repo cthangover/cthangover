@@ -23,6 +23,7 @@ For the MCP adapter, add the `debug_client` mod to the active collection or pass
 | `args.read`, `args.catalog`, `args.set` | Read or change effective launch arguments. |
 | `memory.stats`, `memory.inspect` | Read registered memory metrics and previews. |
 | `settings.read`, `settings.apply`, `settings.restore` | Read, apply or restore display settings. |
+| `window.read`, `window.apply` | Inspect the live mode and dimensions or change them in place. See [display settings](display-settings.md). |
 | `scene.switch`, `assets.refresh`, `mod.attach`, `mod.reload` | Switch scenes, refresh assets, attach a mod or reload an active mod. |
 | `operation.status` | Look up a tracked command using `operation_id`. |
 
