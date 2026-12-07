@@ -11,6 +11,7 @@ namespace Cthangover.Core.Mods.Vision
     {
         private const int WorkLimit = 4096;
         private const int DiscoveryLimit = 2048;
+        private const int PhysicsLimit = 64;
         private readonly int max;
         private readonly int scan;
         private readonly float queueDepth;
@@ -28,7 +29,8 @@ namespace Cthangover.Core.Mods.Vision
         private int worldDiscovered;
         private int canvasDiscovered;
         private bool collectingCanvas;
-        private bool discoveryStopped;
+        private bool workCapped;
+        private int physicsSteps;
         private int traversed;
         private int tested;
 
@@ -40,7 +42,7 @@ namespace Cthangover.Core.Mods.Vision
         public IReadOnlyList<RaycastVisionContact> CentreRay => centreRay;
 
         private string stoppedBy = "distance";
-        internal string StoppedBy => stoppedBy == "distance" && discoveryStopped ? "work_limit" : stoppedBy;
+        internal string StoppedBy => stoppedBy == "distance" && workCapped ? "work_limit" : stoppedBy;
         internal bool Incomplete { get; set; }
         internal int Visited => tested;
         internal int WorkVisited => traversed + worldDiscovered + canvasDiscovered;
@@ -101,12 +103,28 @@ namespace Cthangover.Core.Mods.Vision
             ref var discovered = ref (canvas ? ref canvasDiscovered : ref worldDiscovered);
             if (discovered == DiscoveryLimit)
             {
-                discoveryStopped = true;
-                Incomplete = true;
+                MarkWorkCap();
                 return false;
             }
             discovered++;
             return true;
+        }
+
+        internal bool TryReadPhysics()
+        {
+            if (physicsSteps == PhysicsLimit)
+            {
+                MarkWorkCap();
+                return false;
+            }
+            physicsSteps++;
+            return true;
+        }
+
+        private void MarkWorkCap()
+        {
+            workCapped = true;
+            Incomplete = true;
         }
 
         /// <summary>Whether the group contributes visible geometry under the active camera's batch ranges.</summary>

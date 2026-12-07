@@ -65,7 +65,8 @@ examining their members. Group bounds can include placements outside the cast. U
 to move closer or reduce radius or depth when the results are crowded.
 
 The fallback discovers at most 2048 entries per world or canvas pass. It then examines candidates near first,
-with a 4096-step hard limit on queue work. `work_visited` reports the combined work. The indexed providers can
+with a 4096-step hard limit on queue work and up to 64 physics discovery steps within it.
+`work_visited` reports the combined work. The indexed providers can
 avoid visiting most scene nodes and read only their relevant cells. The command produces text from geometry.
 Shaded pixels, deformation, alpha cutouts and exact occlusion require a frame. Hidden nodes are ignored.
 Use `describe` to discover the commands in the live process.

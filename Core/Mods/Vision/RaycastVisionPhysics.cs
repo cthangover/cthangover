@@ -38,6 +38,8 @@ namespace Cthangover.Core.Mods.Vision
 
         private void ReadNext(CancellationToken token)
         {
+            // Hidden colliders must not consume candidate slots, but skipping them still costs native queries.
+            if (!probe.TryReadPhysics()) return;
             var result = ray != null ? ReadRay() : ReadSphere();
             if (result == null) return;
             if (ray != null && result.Value.Node != null && RaycastVisionScreen.VisibleWithAncestors(result.Value.Node)) probe.RecordCentreRay(result.Value);
