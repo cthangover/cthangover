@@ -288,14 +288,18 @@
   function cardHtml(a) {
     var L = texts(a);
     var codes = langCodes(a);
-    return '<article class="art-card">' +
+    var cover = a.cover
+      ? '<a class="art-cover" href="#/articles/' + a.slug + '" tabindex="-1"><img src="' + attr(MEDIA_BASE + a.slug + "/" + a.cover) +
+        '" alt="' + attr(a.cover_alt || "") + '" loading="lazy" decoding="async"></a><div class="art-cbody">'
+      : "";
+    return '<article class="art-card' + (a.cover ? " has-cover" : "") + '">' + cover +
       '<div class="art-cmeta"><span class="art-date">' + esc(a.date) + "</span>" +
       (codes.length > 1 ? '<span class="art-clangs">' + esc(codes.join(" · ").toUpperCase()) + "</span>" : "") + "</div>" +
       '<h3 class="art-ctitle"><a href="#/articles/' + a.slug + '">' + esc(L.title) + "</a></h3>" +
       '<p class="art-csum">' + esc(L.summary) + "</p>" +
       '<div class="art-tags">' + tagChips(a.tags) + "</div>" +
       (a.mods.length ? '<div class="art-cmods">' + modsHtml(a.mods) + "</div>" : "") +
-      "</article>";
+      (a.cover ? "</div>" : "") + "</article>";
   }
 
   /* ---------------- article view ---------------- */

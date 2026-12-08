@@ -4,7 +4,7 @@ Output:
     {
       "topics":   [ {"path", "titles": {...}, "children": [...], "articles": [slug, ...]} ],
       "tags":     [ {"tag", "count"} ],
-      "articles": [ {"slug", "date", "topic", "tags", "mods": [{"id", "public"}],
+      "articles": [ {"slug", "date", "topic", "tags", "mods": [{"id", "public"}], "cover", "cover_alt",
                      "langs": {"en": {"title", "summary", "markdown"}, ...},
                      "refs": [{"id", "title", ..., "passages": [{"kind", "text"}], "fetched"}]} ]
     }
@@ -37,7 +37,10 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RESERVED_SLUGS = {"topic"}  # #/articles/topic/<path> is the topic route
 EN_REQUIRED = ("title", "summary", "date", "topic", "tags")
 TR_REQUIRED = ("title", "summary")
-KNOWN_KEYS = {"title", "summary", "date", "topic", "tags", "mods"}
+KNOWN_KEYS = {"title", "summary", "date", "topic", "tags", "mods", "cover"}
+COVER_EXT_RE = re.compile(r"\.(jpe?g|png|webp|gif)$", re.I)
+# first image of the body, in document order: markdown image (alt, file) or <img src>
+FIRST_IMG_RE = re.compile(r"""!\[([^\]]*)\]\(\s*<?([^)\s>]+)|<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 IMG_MD_RE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)")
 SRC_RE = re.compile(r"""\b(?:src|poster)\s*=\s*["']([^"']+)["']""", re.I)
 H1_RE = re.compile(r"^ {0,3}#(?:[ \t]|$)")
@@ -97,6 +100,28 @@ def media_problems(where, slug_dir, body):
         elif not os.path.isfile(full):
             out.append(f"{where}: media file {ref!r} does not exist in articles/{os.path.basename(slug_dir)}/")
     return out
+
+
+def find_cover(where, slug_dir, meta, body, problems):
+    """(cover file, alt) for the list card: front-matter 'cover', else the first relative image of the body."""
+    cover = meta.get("cover", "")
+    if cover:
+        path = cover.split("?", 1)[0]
+        full = os.path.normpath(os.path.join(slug_dir, path))
+        if re.match(r"^([a-z][a-z0-9+.-]*:|//|/|#)", cover, re.I) \
+                or not full.startswith(os.path.normpath(slug_dir) + os.sep):
+            problems.append(f"{where}: cover {cover!r} must be a file in the article folder")
+        elif not COVER_EXT_RE.search(path):
+            problems.append(f"{where}: cover {cover!r} must be an image (jpg, jpeg, png, webp, gif), not a video or other file")
+        elif not os.path.isfile(full):
+            problems.append(f"{where}: cover file {cover!r} does not exist in articles/{os.path.basename(slug_dir)}/")
+        return cover, ""
+    for m in FIRST_IMG_RE.finditer(article_refs.strip_code(body)):
+        src = (m.group(2) or m.group(3)).split("#", 1)[0].split("?", 1)[0]
+        if re.match(r"^([a-z][a-z0-9+.-]*:|//|/)", src, re.I) or not COVER_EXT_RE.search(src):
+            continue
+        return src, (m.group(1) or "").strip() if m.group(2) else ""
+    return None, ""
 
 
 def resolve_mods(where, value, problems):
@@ -168,6 +193,7 @@ def read_article(slug, topics, problems):
             problems.append(f"{where}: duplicate tags")
         article["tags"] = tags
         article["mods"] = resolve_mods(where, meta.get("mods", ""), problems)
+        article["cover"], article["cover_alt"] = find_cover(where, slug_dir, meta, body, problems)
 
     if "en" not in article["langs"]:
         return None
@@ -239,7 +265,7 @@ def main():
     output = {
         "topics": build_topics(topics, articles),
         "tags": [{"tag": t, "count": c} for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))],
-        "articles": [{k: a[k] for k in ("slug", "date", "topic", "tags", "mods", "langs", "refs")} for a in articles],
+        "articles": [{k: a[k] for k in ("slug", "date", "topic", "tags", "mods", "cover", "cover_alt", "langs", "refs")} for a in articles],
     }
     with open(OUT_FILE, "w", encoding="utf-8", newline="\n") as f:
         json.dump(output, f, ensure_ascii=False)

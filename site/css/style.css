@@ -687,6 +687,10 @@ footer .fseller a{white-space:normal}
 .prose .art-gh{font-size:19px}
 .art-card{border:1px solid var(--line-card);border-radius:var(--r);background:var(--surface);padding:14px 18px;margin:12px 0;transition:border-color .15s}
 .art-card:hover{border-color:var(--gold-line)}
+.art-card.has-cover{display:flex;align-items:flex-start;gap:18px}
+.prose a.art-cover{flex:none;display:block;width:220px;aspect-ratio:16/10;border:1px solid var(--line-card);border-radius:var(--r);overflow:hidden;background:var(--well)}
+.prose .art-cover img{width:100%;height:100%;object-fit:cover;display:block;margin:0;border:0;border-radius:0}
+.art-cbody{flex:1;min-width:0}
 .art-cmeta{display:flex;align-items:center;gap:12px}
 .art-date{font-family:var(--mono);font-size:11.5px;color:var(--seal-text)}
 .art-clangs{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint)}
@@ -739,5 +743,7 @@ footer .fseller a{white-space:normal}
 }
 @media (max-width:760px){
   .art-stamp{align-items:flex-start}
+  .art-card.has-cover{flex-direction:column;align-items:stretch;gap:12px}
+  .prose a.art-cover{width:100%;aspect-ratio:16/9}
   .prose .art-ctitle{font-size:20px}
 }

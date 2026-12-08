@@ -37,6 +37,7 @@ mods: ui_base, actor3d_base
 | `topic` | English only | place in the tree, a path from `topics.json` |
 | `tags` | English only | comma-separated, lowercase; reuse existing tags before adding one |
 | `mods` | English only, optional | mods whose code the article shows |
+| `cover` | English only, optional | picture for the list card, a file of the article; by default the first picture of the body |
 
 A mod from `mods/` is public and is linked to its repository on git.cthangover.ru. A mod from `mods_private/` is
 shown by name only; refer to its classes by name and do not link to its sources.
