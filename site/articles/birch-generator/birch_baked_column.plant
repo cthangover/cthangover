@@ -1,0 +1,354 @@
+{
+  "Format": "cth.plant.v1",
+  "Species": "birch_baked_column",
+  "GrowthForm": "branching",
+  "AuthoringCategory": "tree",
+  "Seed": 1207,
+  "Height": 12.33,
+  "Radius": 0.066,
+  "Trunks": 1,
+  "TrunkQuality": 2,
+  "Lean": 0.027,
+  "Wobble": 0.24,
+  "Flare": 0.0,
+  "Branches": [],
+  "BarkVisible": true,
+  "LeafDouble": false,
+  "LeafTip": false,
+  "LeafTint": [
+    1.36,
+    1.252,
+    1.43
+  ],
+  "LeafSpecular": 0.02,
+  "WindResponse": 0.067,
+  "TrunkWindResponse": 0.012,
+  "MaxTriangles": 3000,
+  "BoughAtlas": "boughs/birch_bough_atlas.json",
+  "BoughCrown": {
+    "PrimarySupports": 44,
+    "RollDegrees": 49,
+    "EnvelopeScale": 1.095,
+    "Trunk": {
+      "RingHeightFractions": [
+        0,
+        0.004,
+        0.009,
+        0.017,
+        0.029,
+        0.042,
+        0.054,
+        0.068,
+        0.084,
+        0.101,
+        0.117,
+        0.134,
+        0.15,
+        0.161,
+        0.185,
+        0.225,
+        0.28,
+        0.34,
+        0.408,
+        0.47,
+        0.54,
+        0.615,
+        0.69,
+        0.748,
+        0.78,
+        0.797
+      ],
+      "RadiusMetres": [
+        0.112,
+        0.105,
+        0.094,
+        0.084,
+        0.075,
+        0.066,
+        0.063,
+        0.061,
+        0.06,
+        0.0585,
+        0.057,
+        0.0555,
+        0.055,
+        0.054,
+        0.053,
+        0.052,
+        0.054,
+        0.052,
+        0.049,
+        0.048,
+        0.045,
+        0.043,
+        0.033,
+        0.026,
+        0.016,
+        0.006
+      ],
+      "BaseSides": 12,
+      "UpperSides": 6,
+      "DenseBaseHeight": 2,
+      "BaseSweepMetres": 0.091
+    },
+    "Bands": [
+      {
+        "Cards": 0,
+        "RadiusMin": 0.15,
+        "RadiusMax": 0.45,
+        "PitchMin": -8,
+        "PitchMax": 26,
+        "ScaleMin": 0.57,
+        "ScaleMax": 0.82,
+        "VariantWeights": {
+          "bare-lateral": 6,
+          "short-tip": 3,
+          "sparse-cascade": 2
+        }
+      },
+      {
+        "Cards": 3,
+        "RadiusMin": 0.55,
+        "RadiusMax": 1.2,
+        "PitchMin": -5,
+        "PitchMax": 9,
+        "ScaleMin": 0.59,
+        "ScaleMax": 0.76,
+        "VariantWeights": {
+          "short-tip": 4,
+          "sparse-cascade": 3,
+          "bare-lateral": 3
+        },
+        "Basal": {
+          "Sectors": 2,
+          "HeadingDegrees": 9,
+          "SpreadDegrees": 3,
+          "ReachMin": 0.81,
+          "ReachMax": 0.89
+        }
+      },
+      {
+        "Cards": 5,
+        "RadiusMin": 0.31,
+        "RadiusMax": 0.89,
+        "PitchMin": -12,
+        "PitchMax": 21,
+        "ScaleMin": 0.75,
+        "ScaleMax": 0.92,
+        "VariantWeights": {
+          "short-tip": 4,
+          "sparse-cascade": 4,
+          "bare-lateral": 6
+        },
+        "Basal": {
+          "Sectors": 4,
+          "HeadingDegrees": 13,
+          "SpreadDegrees": 6,
+          "ReachMin": 1.24,
+          "ReachMax": 1.37
+        }
+      },
+      {
+        "Cards": 5,
+        "RadiusMin": 0.45,
+        "RadiusMax": 1.1,
+        "PitchMin": -14,
+        "PitchMax": 18,
+        "ScaleMin": 0.53,
+        "ScaleMax": 0.74,
+        "VariantWeights": {
+          "bare-lateral": 6,
+          "short-tip": 3,
+          "sparse-cascade": 2
+        },
+        "Basal": {
+          "Sectors": 4,
+          "HeadingDegrees": 12,
+          "SpreadDegrees": 6,
+          "ReachMin": 1.44,
+          "ReachMax": 1.62
+        }
+      },
+      {
+        "Cards": 27,
+        "RadiusMin": 0.55,
+        "RadiusMax": 1.52,
+        "PitchMin": -10,
+        "PitchMax": 50,
+        "ScaleMin": 0.5883,
+        "ScaleMax": 0.917,
+        "VariantWeights": {
+          "sparse-cascade": 4,
+          "pendulous": 6,
+          "long-arch": 3,
+          "bare-lateral": 3
+        }
+      },
+      {
+        "Cards": 62,
+        "RadiusMin": 0.68,
+        "RadiusMax": 1.8,
+        "PitchMin": -10,
+        "PitchMax": 51,
+        "ScaleMin": 0.6662,
+        "ScaleMax": 1.0036,
+        "VariantWeights": {
+          "pendulous": 6,
+          "long-arch": 4,
+          "dense-cascade": 10,
+          "flat-fan": 3,
+          "bare-lateral": 1
+        }
+      },
+      {
+        "Cards": 88,
+        "RadiusMin": 0.64,
+        "RadiusMax": 1.79,
+        "PitchMin": -10,
+        "PitchMax": 52,
+        "ScaleMin": 0.6575,
+        "ScaleMax": 1.0122,
+        "VariantWeights": {
+          "pendulous": 6,
+          "dense-cascade": 10,
+          "short-arch": 3,
+          "flat-fan": 3,
+          "bare-lateral": 1
+        }
+      },
+      {
+        "Cards": 87,
+        "RadiusMin": 0.6,
+        "RadiusMax": 1.68,
+        "PitchMin": -7,
+        "PitchMax": 61,
+        "ScaleMin": 0.6315,
+        "ScaleMax": 0.9343,
+        "VariantWeights": {
+          "pendulous": 6,
+          "dense-cascade": 10,
+          "short-arch": 4,
+          "flat-fan": 3,
+          "ascending-leader": 3
+        }
+      },
+      {
+        "Cards": 78,
+        "RadiusMin": 0.46108999999999994,
+        "RadiusMax": 1.62,
+        "PitchMin": 20,
+        "PitchMax": 69,
+        "ScaleMin": 0.5292,
+        "ScaleMax": 0.8304,
+        "VariantWeights": {
+          "ascending-leader": 8,
+          "short-tip": 5,
+          "short-arch": 5,
+          "pendulous": 2
+        }
+      },
+      {
+        "Cards": 10,
+        "RadiusMin": 0.2,
+        "RadiusMax": 0.62,
+        "PitchMin": 66,
+        "PitchMax": 81,
+        "ScaleMin": 0.72,
+        "ScaleMax": 0.97,
+        "VariantWeights": {
+          "ascending-leader": 9,
+          "short-tip": 4
+        }
+      }
+    ],
+    "Cutout": 0.366,
+    "Lods": [
+      {
+        "RingIndices": [
+          0,
+          2,
+          4,
+          6,
+          9,
+          13,
+          16,
+          19,
+          21,
+          23,
+          25
+        ],
+        "BaseSides": 8,
+        "UpperSides": 5,
+        "Keep": 1,
+        "TriangleLimit": 1300
+      },
+      {
+        "RingIndices": [
+          0,
+          4,
+          9,
+          14,
+          19,
+          23,
+          25
+        ],
+        "BaseSides": 4,
+        "UpperSides": 3,
+        "Keep": 0.7,
+        "TriangleLimit": 500
+      }
+    ],
+    "TierBounds": {
+      "LowerWidthMin": 3.395,
+      "LowerWidthMax": 3.66,
+      "UpperWidthMin": 2.51,
+      "UpperWidthMax": 3.12,
+      "LeaderRise": 0.35
+    }
+  },
+  "BarkTexture": "textures/birch_column_forest_bark.png",
+  "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png",
+  "BarkRoughnessTexture": "textures/birch_column_dry_roughness.png",
+  "BarkUvMetres": 10.0,
+  "BarkUvFitTaper": false,
+  "BarkParallaxDepth": 0.002,
+  "BarkTaperDensityMultiplier": 8,
+  "TextureSets": [
+    {
+      "Id": "forest",
+      "Variants": [
+        {
+          "BarkTexture": "textures/birch_column_forest_bark.png",
+          "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png"
+        },
+        {
+          "BarkTexture": "textures/birch_column_field_bark.png",
+          "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png"
+        },
+        {
+          "BarkTexture": "textures/birch_column_swamp_bark.png",
+          "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png"
+        }
+      ]
+    },
+    {
+      "Id": "field",
+      "Variants": [
+        {
+          "BarkTexture": "textures/birch_column_field_bark.png",
+          "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png"
+        }
+      ]
+    },
+    {
+      "Id": "swamp",
+      "Variants": [
+        {
+          "BarkTexture": "textures/birch_column_swamp_bark.png",
+          "BarkNormalTexture": "textures/birch_baked_trunk_normal_height.png"
+        }
+      ]
+    }
+  ],
+  "BarkSpecular": 0.085
+}
