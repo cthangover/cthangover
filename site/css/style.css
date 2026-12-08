@@ -694,7 +694,7 @@ footer .fseller a{white-space:normal}
 .art-cmeta{display:flex;align-items:center;gap:12px}
 .art-date{font-family:var(--mono);font-size:11.5px;color:var(--seal-text)}
 .art-clangs{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint)}
-.prose .art-ctitle{font-family:var(--display);font-size:22px;line-height:1.2;margin:4px 0 6px}
+.prose .art-ctitle{font-family:var(--display);font-size:40px;line-height:1.2;margin:4px 0 6px}
 .prose .art-ctitle a{border:0;color:var(--bright)}
 .prose .art-ctitle a:hover{color:var(--gold-bright)}
 .prose .art-csum{margin:0 0 10px;font-size:14.5px}
