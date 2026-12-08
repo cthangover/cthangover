@@ -25,6 +25,7 @@ class SpaHandler(http.server.SimpleHTTPRequestHandler):
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         **{ext: "text/plain; charset=utf-8"
            for ext in (".plant", ".gdshader", ".gdshaderinc", ".cs", ".gd", ".scenario", ".tscn", ".tres", ".txt")},
+        ".md": "text/markdown; charset=utf-8",
     }
 
     def __init__(self, *args, **kwargs):

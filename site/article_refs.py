@@ -91,22 +91,48 @@ def split_front_matter(text):
 
 
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# Inline code: a backtick run closes only with a run of the same length.
+INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
 
 
-def iter_fences(md):
-    """Yield (line number, info string, body) for every fenced code block (backtick or tilde)."""
-    fence = None
-    for n, line in enumerate(md.split("\n"), 1):
+def fence_segments(md):
+    """Split markdown into text and fenced-code segments, in document order: yields (kind, lines, closed)
+    with kind "text" or "fence". Joining all lines with "\n" gives md back. A fence segment holds its
+    opening line, the body and the closing line; an unclosed fence runs to the end (closed False)."""
+    fence, cur = None, []
+    for line in md.split("\n"):
         m = FENCE_RE.match(line)
         if fence is None:
             if m:
-                fence, info, start, body = m.group(1), line.strip()[len(m.group(1)):].strip(), n, []
+                if cur:
+                    yield "text", cur, True
+                fence, cur = m.group(1), [line]
+            else:
+                cur.append(line)
             continue
+        cur.append(line)
         if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
-            yield start, info, "\n".join(body)
-            fence = None
-        else:
-            body.append(line)
+            yield "fence", cur, True
+            fence, cur = None, []
+    if fence is not None:
+        yield "fence", cur, False
+    elif cur:
+        yield "text", cur, True
+
+
+def fence_opening(line):
+    """(indent, fence run, info string) of a fence's opening line."""
+    m = FENCE_RE.match(line)
+    return line[:len(line) - len(line.lstrip(" "))], m.group(1), line.strip()[len(m.group(1)):].strip()
+
+
+def iter_fences(md):
+    """Yield (line number, info string, body) for every closed fenced code block (backtick or tilde)."""
+    n = 1
+    for kind, lines, closed in fence_segments(md):
+        if kind == "fence" and closed:
+            yield n, fence_opening(lines[0])[2], "\n".join(lines[1:-1])
+        n += len(lines)
 
 
 def parse_info(info):
@@ -138,8 +164,7 @@ def strip_code(md):
             continue
         out.append(line)
     text = "\n".join(out)
-    # Inline code: a backtick run closes only with a run of the same length.
-    return re.sub(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", lambda m: " " * len(m.group(0)), text, flags=re.S)
+    return INLINE_CODE_RE.sub(lambda m: " " * len(m.group(0)), text)
 
 
 def citations(md):

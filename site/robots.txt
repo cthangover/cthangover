@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /*.md$
+Allow: /articles/*.md$
+Disallow: /articles/*/*.md$
+Disallow: /articles/README.md$
 
 Sitemap: https://cthangover.ru/sitemap.xml
