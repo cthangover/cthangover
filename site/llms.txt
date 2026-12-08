@@ -1,0 +1,12 @@
+# cthangover
+
+> cthangover is a game platform on Godot 4.6 .NET: a C# kernel discovers mods, compiles them with Roslyn at
+> launch and runs the selected game collection. The site holds its documentation and technical articles.
+
+Each technical article is published as plain Markdown, one file per language, with absolute links to its media
+and a numbered reference list. The pages under https://cthangover.ru/articles/ show the same articles in a
+browser.
+
+## Articles
+
+- [A Birch from Baked Boughs](https://cthangover.ru/articles/birch-generator.md): The procedural birch went from 22,000 triangles to 2,600 and started to look better. We describe the options we tried, why we settled on cards with baked boughs, how the seed changes the tree, how the levels of detail are built and what holds the grove together in the background. Other languages: [ru](https://cthangover.ru/articles/birch-generator.ru.md), [es](https://cthangover.ru/articles/birch-generator.es.md), [zh](https://cthangover.ru/articles/birch-generator.zh.md), [ja](https://cthangover.ru/articles/birch-generator.ja.md), [ko](https://cthangover.ru/articles/birch-generator.ko.md), [vi](https://cthangover.ru/articles/birch-generator.vi.md).
