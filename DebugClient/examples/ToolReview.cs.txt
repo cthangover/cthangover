@@ -8,13 +8,15 @@ using Cthangover.Core.Mods.Testing;
 using Cthangover.Core.UI.Tool;
 using Cthangover.Mods.Interface.Tool;
 using Cthangover.Mods.Interface.View;
+using Cthangover.Tools.EntityEditor;
 using Godot;
 
 /// Opens one tool window the way ui_base tool.open does, waits, plays the steps tool_review.py inserted and
 /// captures the tool window's own viewport (not the main one) as JPEG attachments of an in-memory report.
 /// Steps: wait (frames), sleep (milliseconds of real time), press (BaseButton), set (SpinBox, LineEdit, OptionButton by index or text, CheckBox),
 /// click and drag (real mouse events pushed into the window at fractions of a node's rect), key (a key press),
-/// shot (attachment name). Every set emits the change signal a user edit emits. After each interaction the
+/// entity (selects a record of an EntityEditorWindow by key through its public Select, as a list click does; the
+/// optional mod is opened first), shot (attachment name). Every set emits the change signal a user edit emits. After each interaction the
 /// script waits until the window's one-shot timers (editor debounces) have fired, because a frame count alone
 /// is too short at high frame rates. Without a shot step one "window" shot is taken at the end. The window is
 /// closed afterwards unless the driver asked to keep it. With Reuse the window a previous run left open (marked
@@ -74,6 +76,10 @@ public sealed class ToolReview : IDebugRuntimeScript
                         break;
                     case "key":
                         Key(window, step[1]);
+                        await Settle(tree, window, token);
+                        break;
+                    case "entity":
+                        Entity(window, step[1], step[2]);
                         await Settle(tree, window, token);
                         break;
                     case "shot":
@@ -193,6 +199,20 @@ public sealed class ToolReview : IDebugRuntimeScript
         var shift = ((long)code & (long)KeyModifierMask.MaskShift) != 0;
         window.PushInput(new InputEventKey { Keycode = bare, Pressed = true, CtrlPressed = ctrl, ShiftPressed = shift });
         window.PushInput(new InputEventKey { Keycode = bare, Pressed = false, CtrlPressed = ctrl, ShiftPressed = shift });
+    }
+
+    /// Selects the record with this key (own or foreign) the way a click in the entity list does.
+    private static void Entity(Window window, string key, string mod)
+    {
+        var editor = window as EntityEditorWindow
+            ?? throw new ArgumentException("entity:" + key + " needs an entity editor window, but " + Tool + " opened " + window.GetClass());
+        if (mod.Length > 0 && editor.ModId != mod) editor.OpenMod(mod);
+        if (mod.Length > 0 && editor.ModId != mod) throw new ArgumentException("Mod " + mod + " could not be opened in " + Tool + " (not writable, or the open draft has unsaved changes)");
+        var record = editor.Document?.FindAny(key)
+            ?? throw new ArgumentException("No entity " + key + " in mod " + (editor.ModId ?? "(none)") + " of " + Tool
+                + " (" + (editor.Document?.Records.Count ?? 0) + " own, " + (editor.Document?.Foreign.Count ?? 0) + " foreign records)");
+        editor.Select(record);
+        if (editor.SelectedId != record.Id) throw new InvalidOperationException("Entity " + key + " could not be selected");
     }
 
     /// A path with "/" is resolved under the window; a bare name is searched anywhere below it.

@@ -22,6 +22,12 @@ class ToolReviewTests(unittest.TestCase):
         self.assertEqual(tool_review.step('key:Delete'), 'new[] { "key", "Delete" }')
         self.assertEqual(tool_review.step('key:Ctrl+S'), 'new[] { "key", "Ctrl+S" }')
 
+    def test_entity_step_carries_key_and_optional_mod(self):
+        self.assertEqual(tool_review.step('entity:ognishchanin/hero_dressed'),
+                         'new[] { "entity", "ognishchanin/hero_dressed", "" }')
+        self.assertEqual(tool_review.step('entity:ognishchanin/hero_dressed@ognishchanin_game'),
+                         'new[] { "entity", "ognishchanin/hero_dressed", "ognishchanin_game" }')
+
     def test_window_size_is_parsed_and_filled(self):
         self.assertEqual(tool_review.window_size('1280x800'), (1280, 800))
         for text in ('1280', '80x60', 'axb', '1280x800x2'):
@@ -35,7 +41,7 @@ class ToolReviewTests(unittest.TestCase):
     def test_bad_steps_are_rejected(self):
         for text in ('wait:0', 'wait:x', 'press:', 'set:Kind', 'set:=1', 'shot:a b', 'click:Ok',
                      'click:Ok@x,1', 'click:Ok@1,1,middle', 'drag:Ok@1,1', 'key:', 'key:a b',
-                     'sleep:0', 'sleep:20001', 'sleep:x'):
+                     'sleep:0', 'sleep:20001', 'sleep:x', 'entity:', 'entity:a b', 'entity:a@', 'entity:a@b-c'):
             with self.assertRaises(ValueError, msg=text):
                 tool_review.step(text)
 

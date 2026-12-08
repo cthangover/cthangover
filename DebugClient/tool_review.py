@@ -2,9 +2,10 @@
 """Open one tool window in a running game, play optional steps and capture the tool window's own viewport.
 
 Steps run in order inside one debug-script call (30 s budget): wait:<frames>, sleep:<milliseconds>, press:<node>, set:<node>=<value>,
-click:<node>@<x>,<y>[,right][,shift], drag:<node>@<x1>,<y1>><x2>,<y2>, key:<Name>, shot:<name>. A node is a name
+click:<node>@<x>,<y>[,right][,shift], drag:<node>@<x1>,<y1>><x2>,<y2>, key:<Name>, entity:<key>[@<mod>], shot:<name>. A node is a name
 searched below the window, or a path under it when it contains "/"; click and drag positions are 0..1 fractions of
-the node's rect. After every interaction the script waits for the window's debounce timers. Without a shot step one
+the node's rect. entity selects a record of an entity editor window as a click in its list does (opening <mod> first when
+given). After every interaction the script waits for the window's debounce timers. Without a shot step one
 "window" picture is taken at the end. --reuse continues the window an earlier run left open (and keeps it open
 unless --close), so a long load can be watched across several calls. Pictures travel as in-process attachments and are written as JPEGs.
 """
@@ -21,6 +22,7 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*')
 FRACTION = r'(-?\d+(?:\.\d+)?)'
 CLICK = re.compile(rf'(.+)@{FRACTION},{FRACTION}((?:,(?:right|shift))*)')
 DRAG = re.compile(rf'(.+)@{FRACTION},{FRACTION}>{FRACTION},{FRACTION}')
+ENTITY = re.compile(r'([^@\s]+)(?:@([A-Za-z0-9_]+))?')
 
 READY = """using System.Text.Json.Nodes;
 using System.Threading;
@@ -61,6 +63,9 @@ def step(text):
         parts = [kind, *DRAG.fullmatch(rest).groups()]
     elif kind == 'key' and re.fullmatch(r'[A-Za-z0-9+]+', rest):
         parts = [kind, rest]
+    elif kind == 'entity' and ENTITY.fullmatch(rest):
+        key, mod = ENTITY.fullmatch(rest).groups()
+        parts = [kind, key, mod or '']
     elif kind == 'shot' and NAME.fullmatch(rest):
         parts = [kind, rest]
     else:
@@ -113,7 +118,7 @@ def main():
     p.add_argument('--tool', required=True, help='Tool id as registered in ToolFactory')
     p.add_argument('--step', action='append', default=[], type=step,
                    help='Repeatable: wait:<frames>, sleep:<milliseconds>, press:<node>, set:<node>=<value>, click:<node>@x,y[,right][,shift], '
-                        'drag:<node>@x1,y1>x2,y2, key:<Name>, shot:<name>')
+                        'drag:<node>@x1,y1>x2,y2, key:<Name>, entity:<key>[@<mod>], shot:<name>')
     p.add_argument('--frames', type=int, default=30, help='Frames to wait after opening the window')
     p.add_argument('--window-size', type=window_size, default=(0, 0), help='Resize the tool window to WIDTHxHEIGHT first')
     p.add_argument('--keep-open', action='store_true', help='Leave the tool window open after the capture')
