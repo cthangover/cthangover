@@ -1,0 +1,89 @@
+{
+  "references": [
+    {
+      "id": "gg2-virtual-botany",
+      "title": "GPU Gems 2, Chapter 1. Toward Photorealism in Virtual Botany",
+      "authors": "David Whatley",
+      "publisher": "NVIDIA Developer",
+      "url": "https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-1-toward-photorealism-virtual-botany",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "The trunk and primary branches of a tree should be modeled as 3D meshes. Secondary branches can be simulated with billboards to add visual complexity.",
+          "claim": "The trunk stays a mesh and everything thinner goes into the picture on a card."
+        },
+        {
+          "kind": "quote",
+          "text": "As a tree recedes into the distance, larger but fewer leaf clump billboards can be used.",
+          "claim": "The usual advice is to reduce the number of cards with distance; our middle level keeps every card and simplifies the card mesh instead."
+        }
+      ],
+      "verified": {
+        "sha256": "cee60f89cf0e556af2c60f414565f04c624f6ce7f92520e06acb8c6ca8ca4b63",
+        "bytes": 66824,
+        "fetched": "2026-12-08",
+        "fingerprint": "4662ef42f53f5cef1a0ce65e92553285fb510c0d88f2975808e086056b009d52"
+      }
+    },
+    {
+      "id": "gg3-speedtree",
+      "title": "GPU Gems 3, Chapter 4. Next-Generation SpeedTree Rendering",
+      "authors": "Alexander Kharlamov, Iain Cantlay, Yury Stepanenko",
+      "publisher": "NVIDIA Developer",
+      "url": "https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-4-next-generation-speedtree-rendering",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "Alpha to coverage works well for antialiasing what would otherwise be 1-bit transparency cutouts.",
+          "claim": "Foliage edges are antialiased with alpha to coverage under MSAA."
+        },
+        {
+          "kind": "quote",
+          "text": "When a leaf is lit from behind, the major contribution is not reflected light; instead, the major contribution to the illumination is from transmitted light.",
+          "claim": "A back-lit leaf is lit mainly by transmitted light, so the leaf shader has a separate transmission term."
+        },
+        {
+          "kind": "quote",
+          "text": "To cross-fade between LODs, two LOD models are drawn simultaneously with differing alpha-test reference values.",
+          "claim": "In the blend zone both detail levels are drawn and split at pixel level."
+        },
+        {
+          "kind": "agreement",
+          "text": "at some points during a transition, the overall tree is still more transparent than we would like",
+          "claim": "The cross-fade described in the chapter leaves the tree too transparent mid-transition; complementary pixel masks avoid that."
+        }
+      ],
+      "verified": {
+        "sha256": "f987e72ae7bdcede5ea12b58b1bda3beb62b78cc6c01ab3ac43c9be91c631875",
+        "bytes": 66408,
+        "fetched": "2026-12-08",
+        "fingerprint": "a9662641b505168b0424c6a7b9ee0bd5696fb9d936411318ae3631cff3c2e0aa"
+      }
+    },
+    {
+      "id": "gg3-crysis-vegetation",
+      "title": "GPU Gems 3, Chapter 16. Vegetation Procedural Animation and Shading in Crysis",
+      "authors": "Tiago Sousa",
+      "publisher": "NVIDIA Developer",
+      "url": "https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "we divide animation into two parts: (1) the main bending, which animates the entire vegetation along the wind direction; and (2) the detail bending, which animates the leaves",
+          "claim": "Wind is split into a main bend of the whole plant and a detail motion of the foliage."
+        },
+        {
+          "kind": "quote",
+          "text": "We approximate this term by using an artist-made subsurface texture map",
+          "claim": "Crysis uses an artist-made subsurface map; ours is baked from the same geometry as the colour."
+        }
+      ],
+      "verified": {
+        "sha256": "340447b6c9d40aedd65ff853e852807e97e5b09db3dcb5c822d90bdcfd186259",
+        "bytes": 50262,
+        "fetched": "2026-12-08",
+        "fingerprint": "40fe3a87930033607063bb0accebb8faf9e8fb1728a875a0d1bd9edc7471382d"
+      }
+    }
+  ]
+}
