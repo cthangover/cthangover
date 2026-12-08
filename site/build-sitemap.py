@@ -18,6 +18,7 @@ Output:
 import os
 from datetime import datetime, timezone
 
+from article_refs import primary_file
 from docs_locales import split_doc_name
 
 SITE_URL = "https://cthangover.ru"
@@ -68,15 +69,15 @@ def collect_quickstart():
 
 
 def collect_articles():
-    """Return one canonical URL per article (articles/<slug>/index.md)."""
+    """Return one canonical URL per article (lastmod of its primary file)."""
     urls = []
     if not os.path.isdir(ARTICLES_DIR):
         return urls
     for slug in sorted(os.listdir(ARTICLES_DIR)):
-        index = os.path.join(ARTICLES_DIR, slug, "index.md")
-        if slug.startswith((".", "_")) or not os.path.isfile(index):
+        name = primary_file(os.path.join(ARTICLES_DIR, slug))[0]
+        if slug.startswith((".", "_")) or not name:
             continue
-        urls.append((f"{SITE_URL}/articles/{slug}", lastmod(index)))
+        urls.append((f"{SITE_URL}/articles/{slug}", lastmod(os.path.join(ARTICLES_DIR, slug, name))))
     return urls
 
 

@@ -4,10 +4,12 @@ Output:
     {
       "topics":   [ {"path", "titles": {...}, "children": [...], "articles": [slug, ...]} ],
       "tags":     [ {"tag", "count"} ],
-      "articles": [ {"slug", "date", "topic", "tags", "mods": [{"id", "public"}], "cover", "cover_alt",
-                     "langs": {"en": {"title", "summary", "markdown"}, ...},
+      "articles": [ {"slug", "primary", "date", "topic", "tags", "mods": [{"id", "public"}], "cover", "cover_alt",
+                     "langs": {"<lang>": {"title", "summary", "markdown"}, ...},
                      "refs": [{"id", "title", ..., "passages": [{"kind", "text"}], "fetched"}]} ]
     }
+The primary file (index.md, else the first index.<lang>.md in site language order, see
+article_refs.primary_file) carries the full front matter; other languages need title and summary.
 Articles are sorted by date (newest first), then slug. The build stops on any problem:
 front matter, topic, H1 in the body, missing media, mods, or references that are not verified
 (see article_refs.py and articles/README.md).
@@ -35,7 +37,7 @@ TAG_RE = SLUG_RE
 TOPIC_RE = re.compile(r"^[a-z0-9-]+(/[a-z0-9-]+){0,2}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RESERVED_SLUGS = {"topic"}  # #/articles/topic/<path> is the topic route
-EN_REQUIRED = ("title", "summary", "date", "topic", "tags")
+PRIMARY_REQUIRED = ("title", "summary", "date", "topic", "tags")
 TR_REQUIRED = ("title", "summary")
 KNOWN_KEYS = {"title", "summary", "date", "topic", "tags", "mods", "cover"}
 COVER_EXT_RE = re.compile(r"\.(jpe?g|png|webp|gif)$", re.I)
@@ -138,7 +140,8 @@ def resolve_mods(where, value, problems):
 
 def read_article(slug, topics, problems):
     slug_dir = os.path.join(ARTICLES_DIR, slug)
-    article = {"slug": slug, "langs": {}}
+    primary_name, primary = article_refs.primary_file(slug_dir)
+    article = {"slug": slug, "primary": primary, "langs": {}}
     files = sorted(n for n in os.listdir(slug_dir) if n.startswith("index") and n.endswith(".md"))
     for name in files:
         where = f"articles/{slug}/{name}"
@@ -154,14 +157,14 @@ def read_article(slug, topics, problems):
         unknown = set(meta) - KNOWN_KEYS
         if unknown:
             problems.append(f"{where}: unknown front-matter keys: {', '.join(sorted(unknown))}")
-        for key in EN_REQUIRED if lang == "en" else TR_REQUIRED:
+        for key in PRIMARY_REQUIRED if lang == primary else TR_REQUIRED:
             if not meta.get(key):
                 problems.append(f"{where}: front matter needs '{key}'")
         problems += body_problems(where, body)
         problems += media_problems(where, slug_dir, body)
         article["langs"][lang] = {"title": meta.get("title", ""), "summary": meta.get("summary", ""),
                                   "markdown": body.strip("\n") + "\n"}
-        if lang != "en":
+        if lang != primary:
             continue
 
         date = meta.get("date", "")
@@ -195,7 +198,7 @@ def read_article(slug, topics, problems):
         article["mods"] = resolve_mods(where, meta.get("mods", ""), problems)
         article["cover"], article["cover_alt"] = find_cover(where, slug_dir, meta, body, problems)
 
-    if "en" not in article["langs"]:
+    if primary not in article["langs"]:
         return None
     try:
         refs = article_refs.load_refs(slug_dir)
@@ -247,8 +250,8 @@ def main():
             problems.append(f"articles/{name}: folder name must match [a-z0-9-]+ and not be "
                             f"{', '.join(sorted(RESERVED_SLUGS))}")
             continue
-        if not os.path.isfile(os.path.join(full, "index.md")):
-            problems.append(f"articles/{name}: no index.md")
+        if not article_refs.primary_file(full)[0]:
+            problems.append(f"articles/{name}: no index.md or index.<lang>.md")
             continue
         article = read_article(name, topics, problems)
         if article:
@@ -265,7 +268,7 @@ def main():
     output = {
         "topics": build_topics(topics, articles),
         "tags": [{"tag": t, "count": c} for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))],
-        "articles": [{k: a[k] for k in ("slug", "date", "topic", "tags", "mods", "cover", "cover_alt", "langs", "refs")} for a in articles],
+        "articles": [{k: a[k] for k in ("slug", "primary", "date", "topic", "tags", "mods", "cover", "cover_alt", "langs", "refs")} for a in articles],
     }
     with open(OUT_FILE, "w", encoding="utf-8", newline="\n") as f:
         json.dump(output, f, ensure_ascii=False)

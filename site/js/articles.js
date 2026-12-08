@@ -51,7 +51,8 @@
   var searchTimer = null;
 
   /* ---------------- data helpers ---------------- */
-  function contentLang(a) { return a.langs[lang] ? lang : "en"; }
+  /* the site language when the article has it, else the article's primary language */
+  function contentLang(a) { return a.langs[lang] ? lang : (a.primary || "en"); }
   function texts(a) { return a.langs[contentLang(a)]; }
 
   function topicTitle(path) {
@@ -335,6 +336,15 @@
     buildToc(heads, false);
 
     fallbackEl.hidden = cl === lang;
+    if (cl !== lang) {
+      /* "available in English" only when the fallback is English; otherwise list the languages */
+      fallbackEl.textContent = cl === "en" ? t("not_translated") : t("art_avail", {
+        langs: langCodes(a).map(function (code) {
+          for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === code) return LANGS[i][1];
+          return code;
+        }).join(", ")
+      });
+    }
     backEl.hidden = false;
     crumbsEl.innerHTML = "articles" + a.topic.split("/").map(function (s) { return " / <b>" + esc(s) + "</b>"; }).join("") +
                          " / <b>" + esc(a.slug) + "</b>";

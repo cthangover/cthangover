@@ -56,6 +56,20 @@ class Unavailable(Exception):
 
 # ---------------------------------------------------------------- markdown helpers
 
+# Site language order (LANGS in js/i18n.js, English first): picks an article's primary file.
+PRIMARY_ORDER = ("en", "ru", "es", "zh", "ja", "ko", "vi")
+
+
+def primary_file(slug_dir):
+    """(file name, language) of the article's primary file: index.md, else the first index.<lang>.md
+    in PRIMARY_ORDER; (None, None) when the folder has none."""
+    for lang in PRIMARY_ORDER:
+        name = "index.md" if lang == "en" else f"index.{lang}.md"
+        if os.path.isfile(os.path.join(slug_dir, name)):
+            return name, lang
+    return None, None
+
+
 def split_front_matter(text):
     """Return (dict of front-matter keys, body, error or None). Keys are lower-case strings."""
     text = text.lstrip("﻿")
@@ -419,7 +433,8 @@ def check_article(slug_dir):
             problems.append(f"{slug}/refs.json: reference {ref['id']!r} changed after verification "
                             f"(url or passages edited; run: python article_refs.py verify {slug})")
 
-    cited_en = None
+    primary, _ = primary_file(slug_dir)
+    cited_primary = None
     for name in sorted(os.listdir(slug_dir)):
         if not (name.startswith("index") and name.endswith(".md")):
             continue
@@ -429,12 +444,12 @@ def check_article(slug_dir):
         for cid in cited:
             if cid not in ids:
                 problems.append(f"{slug}/{name}: citation [@{cid}] has no entry in refs.json")
-        if name == "index.md":
-            cited_en = set(cited)
-    if cited_en is not None:
+        if name == primary:
+            cited_primary = set(cited)
+    if cited_primary is not None:
         for ref in refs:
-            if isinstance(ref, dict) and isinstance(ref.get("id"), str) and ref["id"] not in cited_en:
-                problems.append(f"{slug}/refs.json: reference {ref['id']!r} is never cited in index.md")
+            if isinstance(ref, dict) and isinstance(ref.get("id"), str) and ref["id"] not in cited_primary:
+                problems.append(f"{slug}/refs.json: reference {ref['id']!r} is never cited in {primary}")
     return problems
 
 
@@ -505,7 +520,7 @@ def _article_slugs():
     if not os.path.isdir(ARTICLES_DIR):
         return []
     return sorted(n for n in os.listdir(ARTICLES_DIR)
-                  if os.path.isfile(os.path.join(ARTICLES_DIR, n, "index.md")) and not n.startswith((".", "_")))
+                  if primary_file(os.path.join(ARTICLES_DIR, n))[0] and not n.startswith((".", "_")))
 
 
 def main(argv):
@@ -521,7 +536,7 @@ def main(argv):
         return 0
     if len(argv) >= 2 and argv[0] == "verify" and set(argv[2:]) <= {"--refetch"}:
         slug = argv[1]
-        if not os.path.isfile(os.path.join(ARTICLES_DIR, slug, "index.md")):
+        if not primary_file(os.path.join(ARTICLES_DIR, slug))[0]:
             print(f"no article {slug!r} in {ARTICLES_DIR}")
             return 1
         try:
