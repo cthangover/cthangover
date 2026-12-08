@@ -1,0 +1,10 @@
+{
+  "3d": { "en": "3D", "ru": "3D" },
+  "3d/performance": { "en": "Performance", "ru": "Производительность" },
+  "3d/nature": { "en": "Nature and vegetation", "ru": "Природа и растительность" },
+  "2d": { "en": "2D", "ru": "2D" },
+  "core": { "en": "Kernel and mods", "ru": "Ядро и моды" },
+  "core/versioning": { "en": "Versioning", "ru": "Версионирование" },
+  "core/validation": { "en": "Validation", "ru": "Валидация" },
+  "tooling": { "en": "Tooling", "ru": "Инструменты" }
+}

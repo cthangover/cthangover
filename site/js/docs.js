@@ -23,7 +23,6 @@
   var sideEl = document.getElementById("docsSide");
   var sideToggle = document.getElementById("sideToggle");
   var fallbackEl = document.getElementById("docsFallback");
-  var metaEl = document.getElementById("docMeta");
   var pagerPrev = document.getElementById("pagerPrev");
   var pagerNext = document.getElementById("pagerNext");
   var pagerPrevT = document.getElementById("pagerPrevT");
@@ -237,10 +236,6 @@
     crumbsEl.innerHTML = crumbs;
 
     fallbackEl.hidden = container.lang === lang;
-    metaEl.innerHTML =
-      '<span class="f">▣ docs/' + esc(sourcePath(slug)) + "</span>" +
-      '<span class="g">' + esc(t("built_from")) + " build-docs-index.py</span>" +
-      "<span>" + container.lang.toUpperCase() + "</span>";
 
     var idx = -1;
     for (var j = 0; j < flat.length; j++) if (flat[j].slug === slug) idx = j;

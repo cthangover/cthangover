@@ -5,6 +5,7 @@ so every content page is exposed as a real path:
 
     https://<host>/docs/<slug>
     https://<host>/quickstart/<lang>/<page>
+    https://<host>/articles/<slug>
 
 Output:
     <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +23,7 @@ from docs_locales import split_doc_name
 SITE_URL = "https://cthangover.ru"
 DOCS_DIR = "docs"
 QUICKSTART_DIR = "quickstart"
+ARTICLES_DIR = "articles"
 OUT_FILE = "sitemap.xml"
 
 
@@ -65,11 +67,25 @@ def collect_quickstart():
     return urls
 
 
+def collect_articles():
+    """Return one canonical URL per article (articles/<slug>/index.md)."""
+    urls = []
+    if not os.path.isdir(ARTICLES_DIR):
+        return urls
+    for slug in sorted(os.listdir(ARTICLES_DIR)):
+        index = os.path.join(ARTICLES_DIR, slug, "index.md")
+        if slug.startswith((".", "_")) or not os.path.isfile(index):
+            continue
+        urls.append((f"{SITE_URL}/articles/{slug}", lastmod(index)))
+    return urls
+
+
 def main():
     urls = [
         (f"{SITE_URL}/", lastmod("index.html")),
         (f"{SITE_URL}/docs.html", lastmod("docs.html")),
         (f"{SITE_URL}/quickstart.html", lastmod("quickstart.html")),
+        (f"{SITE_URL}/articles.html", lastmod("articles.html")),
         (f"{SITE_URL}/private.html", lastmod("private.html")),
         (f"{SITE_URL}/offer.html", lastmod("offer.html")),
         (f"{SITE_URL}/privacy.html", lastmod("privacy.html")),
@@ -78,6 +94,7 @@ def main():
         urls.append((f"{SITE_URL}/{page}.html", lastmod(f"{page}.html")))
     urls += collect_docs()
     urls += collect_quickstart()
+    urls += collect_articles()
 
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',

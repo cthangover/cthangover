@@ -1,4 +1,4 @@
-"""Build docs-index.json from all .md files in docs/ and update the HTML footer count.
+"""Build docs-index.json from all .md files in docs/ and version the docs script in the HTML.
 
 Output:
     {
@@ -100,7 +100,7 @@ def main():
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False)
 
-    update_html(os.path.join(SITE_DIR, "docs.html"), {"builtFileCount": file_count}, scripts=("js/docs.js",))
+    update_html(os.path.join(SITE_DIR, "docs.html"), {}, scripts=("js/docs.js",))
     print(f"OK  {OUT_FILE}  ({file_count} files, {total_bytes} bytes, tree depth built)")
 
 

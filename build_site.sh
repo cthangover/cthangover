@@ -67,6 +67,7 @@ echo "site: refreshing source indices"
 "${PYTHON:-python3}" "$HERE/site/build-docs-index.py"
 "${PYTHON:-python3}" "$HERE/site/build-quickstart-index.py"
 "${PYTHON:-python3}" "$HERE/site/build-mods-catalog.py"
+"${PYTHON:-python3}" "$HERE/site/build-articles-index.py"
 
 # Everything is generated except the site sources that are not web content.
 echo "site: preparing GitHub Pages files"
@@ -83,7 +84,7 @@ for f in "$OUT"/*.html; do
 done
 # JS string literals that start with a site folder or page ("/docs.html#...", "/img/shots/", "/data/mods.json").
 for f in "$OUT"/js/*.js; do
-  sed -i -E 's#(["'"'"'])/(docs|quickstart|img|data|css|js|examples)([/.])#\1\2\3#g' "$f"
+  sed -i -E 's#(["'"'"'])/(docs|quickstart|articles|img|data|css|js|examples)([/.])#\1\2\3#g' "$f"
 done
 
 # Public address: canonical/og links of the pages and docs.js, robots.txt.
@@ -95,7 +96,7 @@ fi
 if [ -n "$REPO" ]; then
   find "$OUT" -type f \( -name "*.html" -o -name "*.js" -o -name "*.json" -o -name "*.xml" -o -name "*.txt" -o -name "*.md" \) -print0 |
     while IFS= read -r -d "" f; do
-      sed -i -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/site/docs|https://github.com/cthangover/cthangover/tree/master/site/docs|g" -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/LICENSE|https://github.com/cthangover/cthangover/blob/master/LICENSE|g" -e "s|https://git.cthangover.ru/cthangover/mod_live2d/raw/branch/master/|https://raw.githubusercontent.com/cthangover/mod_live2d/master/|g" -e "s|https://git.cthangover.ru/cthangover|$REPO|g" "$f"
+      sed -i -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/site/docs|https://github.com/cthangover/cthangover/tree/master/site/docs|g" -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/site/articles|https://github.com/cthangover/cthangover/tree/master/site/articles|g" -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/LICENSE|https://github.com/cthangover/cthangover/blob/master/LICENSE|g" -e "s|https://git.cthangover.ru/cthangover/mod_live2d/raw/branch/master/|https://raw.githubusercontent.com/cthangover/mod_live2d/master/|g" -e "s|https://git.cthangover.ru/cthangover|$REPO|g" "$f"
     done
 fi
 
@@ -103,7 +104,7 @@ fi
 {
   echo '<?xml version="1.0" encoding="UTF-8"?>'
   echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-  for p in "" docs.html quickstart.html; do
+  for p in "" docs.html quickstart.html articles.html; do
     echo "  <url><loc>$URL$p</loc></url>"
   done
   echo '</urlset>'
@@ -122,11 +123,14 @@ cat > "$OUT/404.html" <<'EOF'
 <script>
 (function () {
   var p = location.pathname;
-  var m = p.match(/^(.*?)\/(docs|quickstart)(?:\/(.*?))?\/?$/i);
+  var m = p.match(/^(.*?)\/(docs|quickstart|articles)(?:\/(.*?))?\/?$/i);
   if (!m) return;
   var base = m[1] + "/";
-  location.replace(m[2].toLowerCase() === "docs"
+  var kind = m[2].toLowerCase();
+  location.replace(kind === "docs"
     ? base + "docs.html#/docs/" + (m[3] || "index")
+    : kind === "articles"
+    ? base + "articles.html" + location.search + (m[3] ? "#/articles/" + m[3] : "")
     : base + "quickstart.html" + (m[3] ? "#/quickstart/" + m[3] : ""));
 })();
 </script>
@@ -163,8 +167,8 @@ EOF
 # Do not remove the destination directory: Windows can keep it open and deny its removal
 # after rm -rf has already emptied it. Prepare everything first, copy new files before
 # removing obsolete ones, and retain the directory itself for local servers and Explorer.
-for required in index.html docs.html quickstart.html css/style.css js/main.js js/i18n.js \
-  data/mods.json docs/docs-index.json quickstart/quickstart-index.json 404.html; do
+for required in index.html docs.html quickstart.html articles.html css/style.css js/main.js js/i18n.js \
+  data/mods.json docs/docs-index.json quickstart/quickstart-index.json articles/articles-index.json 404.html; do
   test -s "$OUT/$required"
 done
 echo "site: updating $TARGET"

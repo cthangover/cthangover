@@ -5,12 +5,17 @@
 (function () {
   "use strict";
 
-  /* --- совместимость со старыми адресами: /docs/... и /quickstart/... --- */
+  /* --- совместимость со старыми адресами: /docs/..., /quickstart/... и /articles/<slug> --- */
   (function legacyRedirect(){
     var p = location.pathname;
     var mDocs = p.match(/^\/docs\/(.*)$/i);
     var mQs = p.match(/^\/quickstart(?:\/(.*))?$/i);
+    var mArt = p.match(/^\/articles(?:\/([^\/]+))?\/?$/i);
     try {
+      if (mArt) {
+        location.replace("/articles.html" + location.search + (mArt[1] ? "#/articles/" + mArt[1] : "") + location.hash);
+        return;
+      }
       if (mDocs) {
         location.replace("/docs.html" + location.search + "#/docs/" + (mDocs[1] || "index") + location.hash);
         return;

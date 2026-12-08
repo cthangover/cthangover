@@ -1,4 +1,4 @@
-"""Build quickstart-index.json and update the HTML footer with its page count.
+"""Build quickstart-index.json from the quickstart pages.
 
 Output:
     {
@@ -12,7 +12,6 @@ Output:
 import json
 import os
 
-from build_html import update_html
 
 SITE_DIR = os.path.dirname(os.path.abspath(__file__))
 QUICKSTART_DIR = os.path.join(SITE_DIR, "quickstart")
@@ -44,7 +43,6 @@ def main():
         json.dump(result, f, ensure_ascii=False)
 
     total_bytes = sum(len(v) for v in result.values())
-    update_html(os.path.join(SITE_DIR, "quickstart.html"), {"builtFileCount": file_count})
     print(f"OK  {OUT_FILE}  ({file_count} pages, {total_bytes} bytes)")
 
 

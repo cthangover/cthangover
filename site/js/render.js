@@ -33,8 +33,29 @@
         labelTextColor: "#c9c5bc",
         textColor: "#e8e5de",
         fontSize: "14px",
+        /* xychart-beta only; flowcharts do not read these */
+        xyChart: {
+          backgroundColor: "#0d0e14",
+          titleColor: "#e8e5de",
+          xAxisLabelColor: "#c9c5bc",
+          xAxisTitleColor: "#e8e5de",
+          xAxisTickColor: "#2f3242",
+          xAxisLineColor: "#2f3242",
+          yAxisLabelColor: "#c9c5bc",
+          yAxisTitleColor: "#e8e5de",
+          yAxisTickColor: "#2f3242",
+          yAxisLineColor: "#2f3242",
+          plotColorPalette: "#d9a441, #6fa8c7, #b5637a, #7fb069",
+        },
       },
       flowchart: { useMaxWidth: false, htmlLabels: true, curve: "basis" },
+      /* mermaid under-measures axis text on this page (labels clipped at the bottom, the y title over
+         the ticks); the paddings reserve the missing room and only add air when measuring is right */
+      xyChart: {
+        width: 760, height: 380, useMaxWidth: true, titleFontSize: 18,
+        xAxis: { labelFontSize: 13, labelPadding: 12 },
+        yAxis: { labelFontSize: 13, labelPadding: 8, titlePadding: 24 },
+      },
     });
   }
 
@@ -150,13 +171,34 @@
   }
 
   /* mermaid: отрисовать диаграммы и включить zoom/pan (порт старого поведения) */
+  /* mermaid.run() ids its SVGs by Date.now(): two diagrams rendered in the same millisecond collide
+     and one lands in the other's box. Render one at a time with our own ids instead. */
+  var mermaidSeq = 0;
+  var mermaidQueue = null;
+
+  function renderMermaidNode(node) {
+    return function () {
+      if (!document.body.contains(node)) return null;
+      var id = "ctmm-" + (++mermaidSeq);
+      return mermaid.render(id, node.textContent.trim()).then(function (res) {
+        node.innerHTML = res.svg;
+        if (res.bindFunctions) res.bindFunctions(node);
+      }, function () {
+        var tmp = document.getElementById("d" + id);
+        if (tmp) tmp.remove();
+      });
+    };
+  }
+
   function renderMermaid() {
     if (typeof mermaid === "undefined") return;
     ensureMermaid();
-    try {
-      var run = mermaid.run({ querySelector: ".mermaid" });
-      if (run && typeof run.catch === "function") run.catch(function () {});
-    } catch (e) {}
+    if (!mermaidQueue) mermaidQueue = Promise.resolve();
+    var nodes = document.querySelectorAll(".mermaid:not([data-processed])");
+    for (var n = 0; n < nodes.length; n++) {
+      nodes[n].setAttribute("data-processed", "true");
+      mermaidQueue = mermaidQueue.then(renderMermaidNode(nodes[n])).catch(function () {});
+    }
 
     var setups = document.querySelectorAll(".mermaid-wrap:not([data-zoom-ready])");
     for (var i = 0; i < setups.length; i++) initZoomPan(setups[i]);
@@ -173,7 +215,18 @@
       viewport.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + scale + ")";
       wrapper.classList.toggle("is-zoomed", scale !== 1);
     }
+    /* The wheel zooms only a diagram the reader clicked; otherwise it scrolls the page.
+       A click elsewhere or Escape releases the diagram. */
+    var active = false;
+    function setActive(on) {
+      active = on;
+      wrapper.classList.toggle("is-active", on);
+      if (!on) isPanning = false;
+    }
+    document.addEventListener("mousedown", function (e) { setActive(wrapper.contains(e.target)); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") setActive(false); });
     wrapper.addEventListener("wheel", function (e) {
+      if (!active) return;
       e.preventDefault();
       scale = Math.max(0.3, Math.min(5, scale + (e.deltaY > 0 ? -0.1 : 0.1)));
       update();

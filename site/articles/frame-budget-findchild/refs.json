@@ -1,0 +1,70 @@
+{
+  "references": [
+    {
+      "id": "godot-node",
+      "title": "Node — Godot Engine (4.6) documentation in English",
+      "authors": "Godot Engine contributors",
+      "publisher": "docs.godotengine.org",
+      "url": "https://docs.godotengine.org/en/4.6/classes/class_node.html",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "This method can be very slow. Consider storing a reference to the found node in a variable.",
+          "claim": "A recursive find_child is slow by design and the engine documentation recommends keeping a reference, which is what ShellNodeCache does."
+        }
+      ],
+      "verified": {
+        "sha256": "0c8a3736818927147c9bcedfcea0d00a6770baec9e58b0e4a336adc23ba7e9e3",
+        "bytes": 1573140,
+        "fetched": "2026-12-08",
+        "fingerprint": "d3ea0c145fc631dec639448e957fb54b3eb3a928d9f3faf658b7ed7a831695d3"
+      }
+    },
+    {
+      "id": "fiedler-timestep",
+      "title": "Fix Your Timestep!",
+      "authors": "Glenn Fiedler",
+      "year": "2004",
+      "publisher": "Gaffer On Games",
+      "url": "https://gafferongames.com/post/fix_your_timestep/",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "being behind causes your update to simulate more steps to catch up, which causes you to fall further behind",
+          "claim": "In a fixed-timestep loop a slow simulation step is amplified: a longer frame demands more steps."
+        }
+      ],
+      "verified": {
+        "sha256": "484a3220dfb8c38601a90ed18260647988d954325219a2562bcbb2a48a013f6f",
+        "bytes": 24673,
+        "fetched": "2026-12-08",
+        "fingerprint": "47f3ef3ee766d8fb3a521a654a17a1decfddc37d11391a7cfb6e27753c24553c"
+      }
+    },
+    {
+      "id": "godot-project-settings",
+      "title": "ProjectSettings — Godot Engine (4.6) documentation in English",
+      "authors": "Godot Engine contributors",
+      "publisher": "docs.godotengine.org",
+      "url": "https://docs.godotengine.org/en/4.6/classes/class_projectsettings.html",
+      "passages": [
+        {
+          "kind": "quote",
+          "text": "snowballs into a situation where framerate keeps dropping until it reaches a very low framerate (typically 1-2 FPS) and is called the physics spiral of death",
+          "claim": "Godot caps physics steps per rendered frame (max_physics_steps_per_frame, default 8) to stop the feedback loop from collapsing the frame rate."
+        },
+        {
+          "kind": "agreement",
+          "text": "Controls the maximum number of physics steps that can be simulated each rendered frame.",
+          "claim": "Several physics steps can run inside one rendered frame; our probe counted 3.27 on average."
+        }
+      ],
+      "verified": {
+        "sha256": "a255a38c7143b8acabf2d8e77697154489442cab727be6dee9c823b96257386c",
+        "bytes": 2640549,
+        "fetched": "2026-12-08",
+        "fingerprint": "fc369cb7a6c0dab64a7251c267dfac8287f51a50a1c43ef3aa980d04a5d21303"
+      }
+    }
+  ]
+}

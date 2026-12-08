@@ -15,7 +15,6 @@
   var contentEl = document.getElementById("qsContent");
   if (!contentEl) return;
 
-  var fileEl = document.getElementById("qsFile");
   var fallbackEl = document.getElementById("qsFallback");
   var pillsEl = document.getElementById("qsPills");
   var tabsEl = document.getElementById("qsTabs");
@@ -82,7 +81,6 @@
     var md = index[use + "/" + curTab];
     var path = "quickstart/" + use + "/" + curTab + ".md";
 
-    fileEl.textContent = path;
     fallbackEl.style.display = use === lang ? "none" : "";
     if (!md) {
       contentEl.innerHTML = '<div class="docs-error">' +
