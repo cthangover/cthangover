@@ -68,10 +68,32 @@
       .replace(/'/g, "&#39;");
   }
 
+  /* fence info string: first word = language, then optional key=value attributes (src=, file=) */
+  function parseInfo(info) {
+    var parts = String(info || "").trim().split(/\s+/);
+    var attrs = {};
+    for (var i = 1; i < parts.length; i++) {
+      var m = parts[i].match(/^([a-z]+)=(.+)$/i);
+      if (m) attrs[m[1].toLowerCase()] = m[2].replace(/^["']|["']$/g, "");
+    }
+    return { lang: parts[0] || "", attrs: attrs };
+  }
+
+  /* <pre><code> with highlight.js when the language is known */
+  function highlightBlock(lang, text) {
+    if (lang && typeof hljs !== "undefined" && hljs.getLanguage(lang)) {
+      try {
+        var res = hljs.highlight(text, { language: lang });
+        return '<pre><code class="hljs language-' + lang + '">' + res.value + "</code></pre>\n";
+      } catch (e) {}
+    }
+    return "<pre><code" + (lang ? ' class="language-' + lang + '"' : "") + ">" + escapeCode(text) + "</code></pre>\n";
+  }
+
   function createRenderer() {
     return {
       code: function (token) {
-        var lang = token.lang || "";
+        var lang = parseInfo(token.lang).lang; /* attributes are for pages that read them */
         var text = token.text || "";
 
         if (lang === "mermaid" && typeof mermaid !== "undefined") {
@@ -87,20 +109,7 @@
           }
         }
 
-        if (lang && typeof hljs !== "undefined" && hljs.getLanguage(lang)) {
-          try {
-            var res = hljs.highlight(text, { language: lang });
-            return (
-              '<pre><code class="hljs language-' + lang + '">' +
-              res.value + "</code></pre>\n"
-            );
-          } catch (e) {}
-        }
-
-        return (
-          "<pre><code" + (lang ? ' class="language-' + lang + '"' : "") +
-          ">" + escapeCode(text) + "</code></pre>\n"
-        );
+        return highlightBlock(lang, text);
       },
     };
   }
@@ -272,5 +281,7 @@
     addHeadingIds: addHeadingIds,
     renderMermaid: renderMermaid,
     loadJson: loadJson,
+    parseInfo: parseInfo,
+    highlightBlock: highlightBlock,
   };
 })();

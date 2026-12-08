@@ -94,7 +94,9 @@ fi
 
 # Repository links: never point a GitHub Pages visitor at the Gitea server.
 if [ -n "$REPO" ]; then
-  find "$OUT" -type f \( -name "*.html" -o -name "*.js" -o -name "*.json" -o -name "*.xml" -o -name "*.txt" -o -name "*.md" \) -print0 |
+  # article folders are skipped: their file= copies of sources must stay verbatim
+  find "$OUT" -type f \( -name "*.html" -o -name "*.js" -o -name "*.json" -o -name "*.xml" -o -name "*.txt" -o -name "*.md" \) \
+    ! -path "$OUT/articles/*/*" -print0 |
     while IFS= read -r -d "" f; do
       sed -i -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/site/docs|https://github.com/cthangover/cthangover/tree/master/site/docs|g" -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/site/articles|https://github.com/cthangover/cthangover/tree/master/site/articles|g" -e "s|https://git.cthangover.ru/cthangover/cthangover/src/branch/master/LICENSE|https://github.com/cthangover/cthangover/blob/master/LICENSE|g" -e "s|https://git.cthangover.ru/cthangover/mod_live2d/raw/branch/master/|https://raw.githubusercontent.com/cthangover/mod_live2d/master/|g" -e "s|https://git.cthangover.ru/cthangover|$REPO|g" "$f"
     done

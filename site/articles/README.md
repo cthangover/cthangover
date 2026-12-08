@@ -40,7 +40,7 @@ mods: ui_base, actor3d_base
 | `cover` | English only, optional | picture for the list card, a file of the article; by default the first picture of the body |
 
 A mod from `mods/` is public and is linked to its repository on git.cthangover.ru. A mod from `mods_private/` is
-shown by name only; refer to its classes by name and do not link to its sources.
+marked private: its classes and files are cited by path (`mods_private/<id>/...`), not linked.
 
 A new topic is one entry in `topics.json` (`en` title required). Key order is the order of the tree.
 
@@ -53,7 +53,31 @@ Ordinary Markdown, as in `docs/`.
 - **Media** lies next to the article and is referenced relatively: `![Alt](shot.jpg "Caption")`. The quoted title
   becomes the caption. Animations are `gif`, or `webm`/`mp4` through a `<video>` tag.
 - **Code** uses fenced blocks with a language (`csharp`, `glsl`, `gdscript`, `json`, `scenario`). Show the real
-  code and name the mod and class it comes from.
+  code and say where it lives with `src=`, a path from the repository root, after the language:
+
+  ````
+  ```glsl src=mods_private/vegetation3d_base/shaders/plant_wind.gdshaderinc
+  float sway = sin(TIME * speed + phase);
+  // ...
+  VERTEX.x += sway * bend;
+  ```
+  ````
+
+  The page shows the path above the block: a link to the file for `mods/<id>/...`, the path with the private mark
+  for `mods_private/<id>/...`, a plain path for anything else. A line holding only `...`, `// ...`, `# ...` or `…`
+  marks an omission. The build fails when `src` does not exist and warns when a fragment between omissions is not
+  found in the source (whitespace ignored); `--strict-src` turns these warnings into errors. A `csharp`, `glsl`,
+  `gdshader`, `json` or `gdscript` block without `src` gets a NOTE line.
+- **Whole files** (a `.plant`, a shader) are published as a copy next to the article and a block with an empty body:
+
+  ````
+  ```json file=birch_baked_column.plant src=mods_private/temperate_plants_pack/models3d/temperate_plants/birch_baked_column.plant
+  ```
+  ````
+
+  The page shows the path, line count and size with a "show whole file" toggle and a download link; the file is
+  loaded on first expand. Allowed copies: `plant`, `gdshader`, `gdshaderinc`, `cs`, `json`, `txt`, `gd`,
+  `scenario`, `tscn`, `tres`. The build warns when the copy differs from `src`; refresh the copy then.
 - **Numbers** carry their conditions: machine, resolution, quality tier, number of frames, run names. State what
   was not measured or not explained.
 - **Citations** are `[@ref-id]`; the page numbers them and renders the reference list. See below.

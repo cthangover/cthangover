@@ -48,6 +48,7 @@
   var shownKey = "";         /* view + slug/topic + lang of what is on screen */
   var cite = null;           /* citation state of the article being parsed */
   var renderSlug = "";       /* slug whose markdown is being parsed (media paths) */
+  var renderFiles = {};      /* file= copies of that article: name -> {bytes, lines} */
   var searchTimer = null;
 
   /* ---------------- data helpers ---------------- */
@@ -322,8 +323,9 @@
 
     cite = { order: [], num: {}, refs: refs };
     renderSlug = a.slug;
+    renderFiles = a.files || {};
     var body;
-    try { body = marked.parse(L.markdown); } finally { renderSlug = ""; }
+    try { body = marked.parse(L.markdown); } finally { renderSlug = ""; renderFiles = {}; }
     var order = cite.order;
     cite = null;
 
@@ -512,8 +514,72 @@
     return true;
   }
 
+  /* ---------------- code blocks: src= caption, file= whole file ---------------- */
+  /* repo path -> public mod file link, private mod chip, or a plain path */
+  function srcHtml(src) {
+    var m = src.match(/^mods\/([^\/]+)\/(.+)$/);
+    if (m) {
+      return '<a class="art-mod" href="' + MOD_REPO + attr(m[1]) + "/src/branch/master/" + attr(m[2]) +
+             '" target="_blank" rel="noopener"><code>' + esc(src) + "</code></a>";
+    }
+    if (/^mods_private\//.test(src)) {
+      return '<span class="art-mod priv"><code>' + esc(src) + '</code><span class="art-badge">' + esc(t("art_private")) + "</span></span>";
+    }
+    return "<code>" + esc(src) + "</code>";
+  }
+
+  function sizeText(bytes) {
+    return bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
+  }
+
+  function codeBlockHtml(token) {
+    var info = CTRender.parseInfo(token.lang);
+    var src = info.attrs.src, file = info.attrs.file;
+    if (!src && !file) return false;
+    var cap = '<div class="art-code-cap">' + (src ? srcHtml(src) : "<code>" + esc(file) + "</code>");
+    if (!file) return '<div class="art-code">' + cap + "</div>" + CTRender.highlightBlock(info.lang, token.text || "") + "</div>\n";
+    var meta = renderFiles[file] || {};
+    var url = MEDIA_BASE + renderSlug + "/" + file;
+    cap += '<span class="art-code-meta">' + esc(t("art_lines", { n: meta.lines || "?" })) + " · " + esc(sizeText(meta.bytes || 0)) + "</span>" +
+           '<span class="art-code-act"><button type="button" class="art-code-toggle" data-url="' + attr(url) + '" data-lang="' + attr(info.lang) +
+           '" aria-expanded="false">' + esc(t("art_show_file")) + "</button>" +
+           '<a href="' + attr(url) + '" download="' + attr(file) + '">' + esc(t("art_download")) + "</a></span>";
+    return '<div class="art-code art-file">' + cap + '</div><div class="art-code-body" hidden></div></div>\n';
+  }
+
+  function loadText(url, onOk, onFail) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", url, true);
+    xhr.onload = function () { if (xhr.status === 200 || xhr.status === 0) onOk(xhr.responseText); else onFail(); };
+    xhr.onerror = onFail;
+    xhr.send();
+  }
+
+  /* first expand loads and highlights the file, then shows it in one step */
+  function toggleFile(btn) {
+    var box = btn.closest(".art-code");
+    var body = box.querySelector(".art-code-body");
+    function show(open) {
+      body.hidden = !open;
+      box.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.textContent = t(open ? "art_hide_file" : "art_show_file");
+    }
+    if (body.hasChildNodes()) { show(body.hidden); return; }
+    btn.disabled = true;
+    loadText(btn.getAttribute("data-url"), function (text) {
+      btn.disabled = false;
+      body.innerHTML = CTRender.highlightBlock(btn.getAttribute("data-lang"), text);
+      show(true);
+    }, function () {
+      btn.disabled = false;
+    });
+  }
+
   function onContentClick(e) {
     if (onFilterClick(e)) return;
+    var codeBtn = e.target.closest("button.art-code-toggle");
+    if (codeBtn) { toggleFile(codeBtn); return; }
     var pill = e.target.closest("button[data-l]");
     if (pill) { setLang(pill.getAttribute("data-l")); return; }
     var a = e.target.closest("a[href]");
@@ -608,6 +674,7 @@
         },
       }],
       renderer: {
+        code: function (token) { return renderSlug ? codeBlockHtml(token) : false; },
         /* a lone titled image is a figure, not a paragraph */
         paragraph: function (token) {
           if (renderSlug && token.tokens && token.tokens.length === 1 && token.tokens[0].type === "image" && token.tokens[0].title) {

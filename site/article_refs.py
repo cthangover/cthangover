@@ -93,6 +93,33 @@ def split_front_matter(text):
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
+def iter_fences(md):
+    """Yield (line number, info string, body) for every fenced code block (backtick or tilde)."""
+    fence = None
+    for n, line in enumerate(md.split("\n"), 1):
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m:
+                fence, info, start, body = m.group(1), line.strip()[len(m.group(1)):].strip(), n, []
+            continue
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+            yield start, info, "\n".join(body)
+            fence = None
+        else:
+            body.append(line)
+
+
+def parse_info(info):
+    """Fence info string -> (language, {attribute: value}); same rules as CTRender.parseInfo."""
+    parts = info.split()
+    attrs = {}
+    for part in parts[1:]:
+        m = re.match(r"^([a-z]+)=(.+)$", part, re.I)
+        if m:
+            attrs[m.group(1).lower()] = m.group(2).strip("\"'")
+    return (parts[0] if parts else ""), attrs
+
+
 def strip_code(md):
     """Blank out fenced code blocks and inline code spans (line structure is kept)."""
     out = []

@@ -5,6 +5,7 @@ Output:
       "topics":   [ {"path", "titles": {...}, "children": [...], "articles": [slug, ...]} ],
       "tags":     [ {"tag", "count"} ],
       "articles": [ {"slug", "primary", "date", "topic", "tags", "mods": [{"id", "public"}], "cover", "cover_alt",
+                     "files": {"<file= copy>": {"bytes", "lines"}},
                      "langs": {"<lang>": {"title", "summary", "markdown"}, ...},
                      "refs": [{"id", "title", ..., "passages": [{"kind", "text"}], "fetched"}]} ]
     }
@@ -46,6 +47,12 @@ FIRST_IMG_RE = re.compile(r"""!\[([^\]]*)\]\(\s*<?([^)\s>]+)|<img\b[^>]*\bsrc\s*
 IMG_MD_RE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)")
 SRC_RE = re.compile(r"""\b(?:src|poster)\s*=\s*["']([^"']+)["']""", re.I)
 H1_RE = re.compile(r"^ {0,3}#(?:[ \t]|$)")
+# code blocks: src=<repo path>, file=<copy next to the article>
+SOURCE_LANGS = {"csharp", "cs", "glsl", "gdshader", "json", "gdscript"}
+FILE_EXTS = ("plant", "gdshader", "gdshaderinc", "cs", "json", "txt", "gd", "scenario", "tscn", "tres")
+FILE_EXT_RE = re.compile(r"\.(" + "|".join(FILE_EXTS) + r")$", re.I)
+ELISION_RE = re.compile(r"^\s*(?:(?://|#|--|;)\s*)?(?:\.\.\.|\u2026)\s*$")
+NO_WS_RE = re.compile(r"\s+")
 
 
 def split_list(value):
@@ -126,6 +133,71 @@ def find_cover(where, slug_dir, meta, body, problems):
     return None, ""
 
 
+def read_text(path):
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+        return f.read().replace("\r\n", "\n").replace("\r", "\n")
+
+
+def first_missing_chunk(snippet, source):
+    """First chunk of the snippet (split at elision lines) not found, in order, in the source; None if all are."""
+    hay = NO_WS_RE.sub("", source)
+    chunks, cur = [], []
+    for line in snippet.split("\n"):
+        if ELISION_RE.match(line):
+            chunks.append(cur)
+            cur = []
+        else:
+            cur.append(line)
+    chunks.append(cur)
+    pos = 0
+    for chunk in chunks:
+        needle = NO_WS_RE.sub("", "\n".join(chunk))
+        if not needle:
+            continue
+        at = hay.find(needle, pos)
+        if at < 0:
+            return "\n".join(l for l in chunk if l.strip())
+        pos = at + len(needle)
+    return None
+
+
+def code_checks(where, slug_dir, body, offset, problems, warnings, notes, files):
+    """src= must exist in the repo; snippets and file= copies should match it (warnings); unattributed code -> notes."""
+    for n, (line, info, text) in enumerate(article_refs.iter_fences(body), 1):
+        lang, attrs = article_refs.parse_info(info)
+        block = f"{where}: code block {n} (line {line + offset})"
+        src, copy = attrs.get("src"), attrs.get("file")
+        source = None
+        if src:
+            full = os.path.normpath(os.path.join(REPO_DIR, src))
+            if src.startswith("/") or ".." in src.split("/") or not full.startswith(REPO_DIR + os.sep):
+                problems.append(f"{block}: src {src!r} must be a path relative to the repository root")
+            elif not os.path.isfile(full):
+                problems.append(f"{block}: src {src!r} does not exist in the repository")
+            else:
+                source = read_text(full)
+        if copy:
+            full = os.path.normpath(os.path.join(slug_dir, copy))
+            if "/" in copy or "\\" in copy or not FILE_EXT_RE.search(copy):
+                problems.append(f"{block}: file {copy!r} must be a text file next to the article "
+                                f"({', '.join(FILE_EXTS)})")
+            elif not os.path.isfile(full):
+                problems.append(f"{block}: file {copy!r} does not exist in articles/{os.path.basename(slug_dir)}/")
+            else:
+                if text.strip():
+                    problems.append(f"{block}: a block with file= must have an empty body")
+                files[copy] = {"bytes": os.path.getsize(full), "lines": read_text(full).rstrip("\n").count("\n") + 1}
+                if source is not None and read_text(full) != source:
+                    warnings.append(f"{block}: file {copy!r} differs from {src}")
+        elif source is not None and text.strip():
+            missing = first_missing_chunk(text, source)
+            if missing is not None:
+                first = missing.split("\n")[0].strip()
+                warnings.append(f"{block}: not found in {src}: {first[:100]!r}")
+        if not src and lang.lower() in SOURCE_LANGS:
+            notes.append(f"{block}: {lang} without src=")
+
+
 def resolve_mods(where, value, problems):
     mods = []
     for mod_id in split_list(value):
@@ -138,10 +210,10 @@ def resolve_mods(where, value, problems):
     return mods
 
 
-def read_article(slug, topics, problems):
+def read_article(slug, topics, problems, warnings, notes):
     slug_dir = os.path.join(ARTICLES_DIR, slug)
     primary_name, primary = article_refs.primary_file(slug_dir)
-    article = {"slug": slug, "primary": primary, "langs": {}}
+    article = {"slug": slug, "primary": primary, "langs": {}, "files": {}}
     files = sorted(n for n in os.listdir(slug_dir) if n.startswith("index") and n.endswith(".md"))
     for name in files:
         where = f"articles/{slug}/{name}"
@@ -150,7 +222,8 @@ def read_article(slug, topics, problems):
             problems.append(f"{where}: unknown language {lang!r} (use index.<{'|'.join(sorted(TRANSLATION_LANGS))}>.md)")
             continue
         with open(os.path.join(slug_dir, name), encoding="utf-8") as f:
-            meta, body, error = article_refs.split_front_matter(f.read())
+            raw = f.read()
+        meta, body, error = article_refs.split_front_matter(raw)
         if error:
             problems.append(f"{where}: {error}")
             continue
@@ -162,6 +235,7 @@ def read_article(slug, topics, problems):
                 problems.append(f"{where}: front matter needs '{key}'")
         problems += body_problems(where, body)
         problems += media_problems(where, slug_dir, body)
+        code_checks(where, slug_dir, body, raw.count("\n") - body.count("\n"), problems, warnings, notes, article["files"])
         article["langs"][lang] = {"title": meta.get("title", ""), "summary": meta.get("summary", ""),
                                   "markdown": body.strip("\n") + "\n"}
         if lang != primary:
@@ -237,9 +311,13 @@ def build_topics(topics, articles):
 
 
 def main():
+    args = sys.argv[1:]
+    if set(args) - {"--strict-src"}:
+        sys.exit("usage: build-articles-index.py [--strict-src]   (--strict-src: code-source warnings fail the build)")
+    strict = "--strict-src" in args
     if not os.path.isdir(ARTICLES_DIR):
         sys.exit(f"Error: {ARTICLES_DIR} not found")
-    problems = []
+    problems, warnings, notes = [], [], []
     topics = load_topics(problems)
     articles = []
     for name in sorted(os.listdir(ARTICLES_DIR)):
@@ -253,9 +331,15 @@ def main():
         if not article_refs.primary_file(full)[0]:
             problems.append(f"articles/{name}: no index.md or index.<lang>.md")
             continue
-        article = read_article(name, topics, problems)
+        article = read_article(name, topics, problems, warnings, notes)
         if article:
             articles.append(article)
+    for note in notes:
+        print("NOTE  " + note)
+    for warning in warnings:
+        print("WARNING  " + warning)
+    if strict and warnings:
+        problems += ["code sources do not match (--strict-src): see the warnings above"]
     if problems:
         sys.exit("build-articles-index.py: the articles are not ready:\n  " + "\n  ".join(problems))
 
@@ -268,7 +352,7 @@ def main():
     output = {
         "topics": build_topics(topics, articles),
         "tags": [{"tag": t, "count": c} for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))],
-        "articles": [{k: a[k] for k in ("slug", "primary", "date", "topic", "tags", "mods", "cover", "cover_alt", "langs", "refs")} for a in articles],
+        "articles": [{k: a[k] for k in ("slug", "primary", "date", "topic", "tags", "mods", "cover", "cover_alt", "files", "langs", "refs")} for a in articles],
     }
     with open(OUT_FILE, "w", encoding="utf-8", newline="\n") as f:
         json.dump(output, f, ensure_ascii=False)
