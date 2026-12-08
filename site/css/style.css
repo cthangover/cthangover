@@ -697,8 +697,10 @@ footer .fseller a{white-space:normal}
 .art-tags{display:inline-flex;flex-wrap:wrap;gap:5px}
 .art-cmods{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
 .prose a.art-mod{border:0}
-.art-mod.priv{display:inline-flex;align-items:center;gap:6px}
-.prose .art-mod.priv code{color:var(--body)}
+/* a private mod is one chip: the name and its "private" mark share one border */
+.art-mod.priv{display:inline-flex;align-items:stretch;border:1px solid var(--line-soft);border-radius:4px;background:var(--surface2);overflow:hidden;vertical-align:middle}
+.prose .art-mod.priv code,.art-mod.priv code{color:var(--body);border:0;background:none;border-radius:0}
+.art-mod.priv .art-badge{display:flex;align-items:center;border:0;border-left:1px solid var(--line-soft);border-radius:0;margin:0;padding:0 7px;background:rgba(162,96,63,.12)}
 .art-badge{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--seal-text);border:1px solid rgba(162,96,63,.5);border-radius:3px;padding:0 5px}
 
 .art-head{margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid var(--line-soft)}
