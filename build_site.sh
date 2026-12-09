@@ -68,6 +68,7 @@ echo "site: refreshing source indices"
 "${PYTHON:-python3}" "$HERE/site/build-quickstart-index.py"
 "${PYTHON:-python3}" "$HERE/site/build-mods-catalog.py"
 "${PYTHON:-python3}" "$HERE/site/build-articles-index.py"
+"${PYTHON:-python3}" "$HERE/site/build-socials.py"
 
 # Everything is generated except the site sources that are not web content.
 echo "site: preparing GitHub Pages files"

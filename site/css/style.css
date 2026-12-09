@@ -65,6 +65,15 @@ footer{border-top:1px solid var(--gold-line-weak);background:var(--surface);padd
 footer .fgrid{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
 footer .fseller{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line-soft);color:var(--body)}
 footer .fseller a{white-space:nowrap}
+/* community links: icon + name, written into every page by build-socials.py */
+footer .socials{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-left:auto}
+footer .socials .soc{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px;line-height:1;white-space:nowrap;transition:color .15s}
+footer .socials .soc:hover{color:var(--gold-bright)}
+footer .socials .soc-i{width:17px;height:17px;flex:none;fill:currentColor}
+@media (max-width:640px){
+  footer .socials{margin-left:0;gap:6px 14px}
+  footer .socials .soc span{display:none}
+}
 
 /* ============================================================
    HOME

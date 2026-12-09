@@ -1,13 +1,13 @@
 {
- "generated": "2026-11-26",
+ "generated": "2026-12-08",
  "stats": {
-  "mods": 74,
+  "mods": 75,
   "privateMods": 46,
   "dslCommands": 32,
-  "coreFiles": 649,
-  "coreLoc": 59081,
-  "modFiles": 1748,
-  "modLoc": 202324
+  "coreFiles": 876,
+  "coreLoc": 68852,
+  "modFiles": 1787,
+  "modLoc": 204603
  },
  "battle": [
   {
@@ -38,6 +38,46 @@
   }
  ],
  "mods": [
+  {
+   "id": "ai_lod_base",
+   "version": "0.1.0",
+   "name": "AI LOD",
+   "desc": "Priority levels and update budgets for NPC simulation.",
+   "cat": [
+    "engine",
+    "library"
+   ],
+   "deps": [],
+   "test": false,
+   "en": {
+    "name": "AI LOD",
+    "desc": "Priority levels and update budgets for NPC simulation."
+   },
+   "ru": {
+    "name": "AI LOD",
+    "desc": "Уровни детализации и бюджеты обновлений симуляции NPC."
+   },
+   "es": {
+    "name": "AI LOD",
+    "desc": "Niveles de prioridad y presupuestos de actualización para la simulación de PNJ."
+   },
+   "zh": {
+    "name": "AI LOD",
+    "desc": "NPC 模拟的优先级和更新预算。"
+   },
+   "ja": {
+    "name": "AI LOD",
+    "desc": "NPC シミュレーションの優先度レベルと更新予算。"
+   },
+   "ko": {
+    "name": "AI LOD",
+    "desc": "NPC 시뮬레이션의 우선순위 단계와 업데이트 예산."
+   },
+   "vi": {
+    "name": "AI LOD",
+    "desc": "Mức ưu tiên và ngân sách cập nhật cho mô phỏng NPC."
+   }
+  },
   {
    "id": "audio_base",
    "version": "0.1.0",
@@ -174,7 +214,8 @@
    "deps": [
     "stats_base",
     "turn_battle_base",
-    "characters_base"
+    "characters_base",
+    "expressions_base"
    ],
    "test": false,
    "en": {
@@ -2134,7 +2175,8 @@
     "time_base",
     "dialog_base",
     "characters_base",
-    "tile_render_base"
+    "tile_render_base",
+    "effects_base"
    ],
    "test": false,
    "en": {

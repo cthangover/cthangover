@@ -1,0 +1,36 @@
+{
+  "_формат": "Ссылки на сообщества и страницы автора в футере сайта. build-socials.py вставляет их с иконками во все страницы, где есть footer. Правьте только этот файл и запускайте скрипт: name — подпись рядом с иконкой (одинакова во всех языках), url — адрес, icon — имя иконки из ICONS в build-socials.py, rel: \"me\" — подтверждение профиля (Mastodon).",
+  "items": [
+    {
+      "name": "Telegram",
+      "url": "https://t.me/cthangover",
+      "icon": "telegram",
+      "note": "сообщество проекта"
+    },
+    {
+      "name": "VK",
+      "url": "https://vk.ru/cthangover",
+      "icon": "vk",
+      "note": "сообщество Cthangover во ВКонтакте"
+    },
+    {
+      "name": "YouTube",
+      "url": "https://www.youtube.com/@cthangover",
+      "icon": "youtube",
+      "note": "видео о Cthangover"
+    },
+    {
+      "name": "Mastodon",
+      "url": "https://mastodon.gamedev.place/@cthangover",
+      "icon": "mastodon",
+      "rel": "me",
+      "note": "страница о Cthangover"
+    },
+    {
+      "name": "Boosty",
+      "url": "https://boosty.to/7d1ndev",
+      "icon": "boosty",
+      "note": "публикации о Cthangover"
+    }
+  ]
+}
