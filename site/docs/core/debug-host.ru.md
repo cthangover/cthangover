@@ -74,6 +74,8 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 Шаблон запроса: `{"provider": "<мод, для команд ядра не указывается>", "command": "<имя>", "fields": {...}}`. Панель сама добавляет к каждому использованию `command`, `provider` и новый `operation_id`. Запрос идёт через ту же очередь, что и внешний (`DebugHost.ExecuteAsync`), с теми же проверками и правилами согласия. Пока запрос элемента выполняется, элемент недоступен. После ответа он коротко показывает `✓`, а при ошибке `✗ <код>: <сообщение>` до следующего использования. Значение сохраняется только после успешного вызова, поэтому отклонённый переключатель возвращается назад.
 
+Элемент со значением может нести `read` (шаблон запроса, который сообщает текущее состояние) и `read_field` (путь через точку в `result` этого ответа, например `far_end` или `frame.mean_ms`). Панель отправляет все `read` после `debug_panel.add`, после каждого успешного использования элемента (пресет может сдвинуть другие значения) и когда владелец нажимает ⟳ в заголовке. Флажок считает включением `true` или ненулевое число, ползунок округляет число до шага, список ищет вариант по `id` или `value`. Без `read` элемент показывает последнее значение, заданное через панель, и оно устаревает, если его меняет кто-то другой.
+
 | Команда (провайдер `ui_base`) | Действие |
 |---|---|
 | `debug_panel.add` | Добавляет элемент или заменяет на месте элемент с тем же `id`. Замена без `value` сохраняет текущее значение владельца |
@@ -88,7 +90,8 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
  "on":{"provider":"terrain_base","command":"terrain.grass.layers","fields":{"reset":true}},
  "off":{"provider":"terrain_base","command":"terrain.grass.layers","fields":{"far_end":0}}}
 {"provider":"ui_base","command":"debug_panel.add","id":"far_end","label":"Конец дальней полосы, м","kind":"slider","section":"Обзор травы",
- "request":{"provider":"terrain_base","command":"terrain.grass.layers"},"value_field":"far_end","min":0,"max":200,"step":5,"value":125}
+ "request":{"provider":"terrain_base","command":"terrain.grass.layers"},"value_field":"far_end","min":0,"max":200,"step":5,
+ "read":{"provider":"terrain_base","command":"terrain.grass.layers"},"read_field":"far_end"}
 {"provider":"ui_base","command":"debug_panel.remove","section":"Обзор травы"}
 {"provider":"ui_base","command":"debug_panel.clear"}
 ```
