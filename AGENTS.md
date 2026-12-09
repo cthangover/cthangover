@@ -122,6 +122,8 @@ point to it):
 - `skill-code` — rules for editing C# code, scenes and tests. **Load it before any code change.**
 - `skill-test` — running and debugging scenes and the test runner.
 - `skill-text` — writing story text, dialogs and `.scenario` content.
+- `skill-refs` — references for technical articles in `site/articles` (format: `site/articles/README.md`):
+  a source is cited only after `site/article_refs.py` downloaded it and found the cited passage verbatim.
 
 ## Hard rules
 
