@@ -185,6 +185,43 @@ py -3 -B DebugClient/dev_control.py --pid $gamePid --connect-timeout 45 status
 
 For example, the Ognishchanin battle profiling fixture exposes `battle.status` and `battle.profile` from `ognishchanin_game__battle_profile`. The matrix can schedule multiple variants in one Godot process. Compare `process_id` and `scene_host_id` in the reports to verify process reuse and the expected scene reset. `result.scheduled` only counts scheduled cases. The first collision experiment included opening-strike failures, so its measurements did not establish a performance comparison.
 
+<a id="debug-panel"></a>
+
+## Give the owner a switch
+
+`ui_base` draws an on-screen debug panel whose controls run DebugHost requests when the owner uses them, so a comparison needs no typed JSON. An agent describes only meaning: `id`, a free-text `label` (the owner reads Russian), `kind`, the bound request and, for valued controls, the initial `value`, `choices` or `min`/`max`/`step`. The panel lays itself out at the top right edge, groups controls under their `section`, scrolls when long and hides while empty. The `−` button in its header collapses it to a small tab, and `+` expands it again. Only the panel takes clicks and no control takes keyboard focus. It lives under `ModRoot`, so it survives scene switches, but a reload of `ui_base` drops it: add the controls again.
+
+| Kind | Sends |
+|---|---|
+| `button` | `request` as written |
+| `check` | `request` with `true`/`false` in `value_field`, or the explicit `on` / `off` requests |
+| `option` | each choice's own `request`, or `request` with the choice's `value` (its `id` by default) in `value_field` |
+| `slider` | `request` with the number, snapped to `step` and clamped to `min`..`max`, in `value_field` on release |
+| `section` | nothing; a header for the controls whose `section` equals its label |
+
+A request template is `{"provider": "<mod, omitted for kernel commands>", "command": "<name>", "fields": {...}}`. The panel adds `command`, `provider` and a fresh `operation_id` to every use. It sends through the same queue as an external request (`DebugHost.ExecuteAsync`), with the same validation and consent rules. A control in flight is disabled until its reply arrives. Afterwards the control shows `✓` briefly or `✗ <code>: <message>` until the next use. A value is kept only after a successful call, so a refused switch springs back.
+
+| Command (provider `ui_base`) | Effect |
+|---|---|
+| `debug_panel.add` | Adds the control, or replaces the control with the same `id` in place. A replacement without `value` keeps the owner's current value |
+| `debug_panel.remove` | Removes one control by `id`, or every control of one `section` with its header |
+| `debug_panel.clear` | Removes every control; a reply still in flight no longer reaches any control |
+| `debug_panel.list` | Returns the controls with their current `value`, `busy`, `calls`, `last_ok`, `last_code` and `last_message` |
+
+Refusals: `panel_control_invalid` (a description contradicts its kind, for example a slider without `min` < `max`, or a template field naming a transport field) and `panel_control_unknown` (no such `id` or `section`).
+
+```json
+{"provider":"ui_base","command":"debug_panel.add","id":"far_band","label":"Дальняя полоса травы","kind":"check","section":"Обзор травы","value":true,
+ "on":{"provider":"terrain_base","command":"terrain.grass.layers","fields":{"reset":true}},
+ "off":{"provider":"terrain_base","command":"terrain.grass.layers","fields":{"far_end":0}}}
+{"provider":"ui_base","command":"debug_panel.add","id":"far_end","label":"Конец дальней полосы, м","kind":"slider","section":"Обзор травы",
+ "request":{"provider":"terrain_base","command":"terrain.grass.layers"},"value_field":"far_end","min":0,"max":200,"step":5,"value":125}
+{"provider":"ui_base","command":"debug_panel.remove","section":"Обзор травы"}
+{"provider":"ui_base","command":"debug_panel.clear"}
+```
+
+Read what the owner chose with `debug_panel.list`. When a request file passes through a Windows shell, write non-ASCII labels as `\u` escapes: a file read without a byte order mark loses its Cyrillic.
+
 <a id="repeated-location-preparation-after-editing-textures"></a>
 
 ## Refresh resources and replace a tool
