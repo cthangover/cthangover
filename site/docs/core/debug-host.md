@@ -101,7 +101,7 @@ can still be found at that point.
 examining their members. Group bounds can include placements outside the cast. Use the hint to ask the reviewer
 to move closer or reduce radius or depth when the results are crowded.
 
-The world and UI share an 8 ms search deadline. On expiry the query returns completed results from that pass.
+The world and UI share a 24 ms search deadline; warm queries take a few milliseconds. The first query of a process also compiles the vision path: if that uses up the deadline, the query runs once more and reports the first pass as `warm_up_ms`. On expiry the query returns completed results from that pass.
 The linked token also requests cancellation at 200 ms. Each pass has up to 2048 coarse checks, 2048 queue
 steps, and 1024 pending jobs. `work_visited` includes scene nodes, cells and index branches, including discarded
 ones. Candidates and rejected instance leaves count toward `visited`. The indexed providers can

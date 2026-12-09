@@ -10,8 +10,25 @@ namespace Cthangover.Core.Mods.Vision
     {
         public static bool Clear(SceneTree tree) => RaycastVisionOverlay.Clear(tree);
 
+        private static bool warmed;
+
         public static JsonObject Cast(SceneTree tree, RaycastVisionRequest request, out bool overlayChanged,
             CancellationToken token = default)
+        {
+            var response = CastOnce(tree, request, out overlayChanged, token);
+            if (warmed) return response;
+            warmed = true;
+            // The first query of a process also compiles the vision path. If that alone used up the search
+            // deadline, repeat the query once on the now compiled path instead of returning an empty result.
+            if (response["stopped_by"]?.GetValue<string>() != "time_limit") return response;
+            var first = response["elapsed_ms"]?.GetValue<double>() ?? 0;
+            response = CastOnce(tree, request, out overlayChanged, token);
+            response["warm_up_ms"] = first;
+            return response;
+        }
+
+        private static JsonObject CastOnce(SceneTree tree, RaycastVisionRequest request, out bool overlayChanged,
+            CancellationToken token)
         {
             if (tree?.Root is not { } viewport)
                 throw new InvalidOperationException("Raycast vision requires an active viewport.");
