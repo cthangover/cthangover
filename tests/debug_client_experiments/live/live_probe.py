@@ -38,7 +38,8 @@ def add_bridge(root, workspace):
     for dll in (dependencies / "bin" / "Debug" / "net10.0").glob("*.dll"):
         shutil.copyfile(dll, folder / "lib" / dll.name)
     shutil.copyfile(HERE / "LiveMcpBridge.cs.txt", folder / "src" / "LiveMcpBridge.cs")
-    shutil.copyfile(HERE / "UnloadBridgeCommand.cs.txt", workspace / "mods" / HEALTHY / "src" / "UnloadBridgeCommand.cs")
+    for name in ("UnloadBridgeInput.cs", "UnloadBridgeReport.cs", "UnloadBridgeCommand.cs"):
+        shutil.copyfile(HERE / (name + ".txt"), workspace / "mods" / HEALTHY / "src" / name)
     direct = workspace / "mods" / DIRECT
     (direct / "src").mkdir(parents=True)
     manifest = {"id": DIRECT, "name": DIRECT, "version": "0.1.0", "sources": ["src/*.cs"], "depends": [BRIDGE]}

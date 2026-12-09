@@ -1,0 +1,59 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Godot;
+
+/// <summary>Stages the recorded shore grab, cancels it with a jump and reports where the actor ended.</summary>
+public sealed class ReloadProbeShoreCancelCommand : ModDevelopmentCommand<ReloadProbeNoInput, ReloadProbeShoreResult>
+{
+    public override string Name => "shore-cancel";
+
+    public override string Description => "Repeats the recorded shore grab cancellation with the ready actor and reports the landing.";
+
+    public override async Task<ReloadProbeShoreResult> ExecuteAsync(ReloadProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var actor = ReloadProbeSupport.RequireActor();
+        var tree = context.Tree;
+        var site = new Vector3(-4.57659f, 0, -30.648985f);
+        using var query = PhysicsRayQueryParameters3D.Create(site + Vector3.Up * 2, site + Vector3.Down * 2,
+            actor.CollisionMask, new Godot.Collections.Array<Rid> { actor.GetRid() });
+        using var hit = actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count == 0)
+            throw new InvalidOperationException("The reported shore position has no physical floor.");
+
+        var floor = hit["position"].AsVector3();
+        var ground = (hit["collider"].AsGodotObject() as Node)?.GetPath().ToString();
+        actor.UseInput = false;
+        actor.Drive(Vector2.Zero);
+        actor.GlobalPosition = floor + Vector3.Up * .04f;
+        actor.Velocity = Vector3.Zero;
+        if (!actor.Traversal.TryLink("p0/shore_grab"))
+            throw new InvalidOperationException("Cannot stage test grab: " + actor.Traversal.Reason);
+
+        var capsule = actor.EffectiveActionProfile;
+        var gap = capsule.Centre[1] - capsule.Height * .5f;
+        actor.GlobalPosition = floor + Vector3.Up * (.04f - gap);
+        var before = actor.GlobalPosition.Y;
+        actor.Drive(Vector2.Zero, jump: true);
+        context.MarkChanged();
+        var end = actor.FixedSteps + 24;
+        while (actor.FixedSteps < end)
+        {
+            token.ThrowIfCancellationRequested();
+            await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+        }
+
+        return new ReloadProbeShoreResult
+        {
+            Ground = ground,
+            Floor = floor.Y,
+            Before = before,
+            After = actor.GlobalPosition.Y,
+            OnFloor = actor.IsOnFloor(),
+            Standing = Math.Abs(actor.EffectiveActionProfile.Height - actor.Definition.Height) < .001f,
+            Released = actor.Activity == null && actor.ActionControl == null,
+            Mode = actor.Traversal.Mode.ToString()
+        };
+    }
+}

@@ -1,48 +1,44 @@
 namespace Cthangover.Core.Mods.HotReload
 {
-    using System;
-    using System.Linq;
     using System.Text.Json.Nodes;
     using Godot;
 
-    /// <summary>Game-thread command context. Borrow it only for the lifetime of the executing strategy.</summary>
+    /// <summary>
+    /// Per-call state of one development command, created by the registry for each request and borrowed by the
+    /// command only while it executes. Command instances are shared and stateless, so everything a call needs to
+    /// remember — the outcome flag, whether it changed the process — lives here. Commands receive their arguments
+    /// already bound to their typed input; the context carries only the envelope values a command may need.
+    /// </summary>
     public sealed class ModDevelopmentContext
     {
         internal ModDevelopmentContext(SceneTree tree, JsonObject request)
         {
             Tree = tree;
-            Request = request;
+            OperationId = request["operation_id"] is JsonValue operation && operation.TryGetValue<string>(out var id) ? id : null;
+            IoTiming = request["io_timing"] is JsonValue timing && timing.TryGetValue<bool>(out var enabled) && enabled;
         }
 
-        /// <summary>The active game tree.</summary>
+        /// <summary>The active game tree; null only in unit tests.</summary>
         public SceneTree Tree { get; }
 
-        /// <summary>The exact parsed command and its arguments.</summary>
-        public JsonObject Request { get; }
+        /// <summary>The envelope's normalized operation UUID (validated by the transport), or null when absent.</summary>
+        public string OperationId { get; }
 
-        /// <summary>True when the strategy succeeded. Rejections can supply structured diagnostics as their result.</summary>
+        /// <summary>The envelope asked for transport/encoding timings on local report reads (<c>io_timing</c>).</summary>
+        public bool IoTiming { get; }
+
+        /// <summary>True when the command succeeded. Rejections can supply structured diagnostics as their result.</summary>
         public bool Succeeded { get; set; } = true;
 
         internal bool Changed { get; private set; }
 
-        /// <summary>Marks that the command committed a change, so the response advances the process revision.</summary>
+        /// <summary>
+        /// Marks that the command committed a change of the game or process state, so the response advances the
+        /// process revision. Call it only for a real state mutation (a scene switch, an applied setting, a reload).
+        /// Diagnostic bookkeeping — journal bookmarks (<c>log.mark</c>) and similar records kept only to help a client
+        /// read diagnostics later — is not a state change and must not call it. A command declared available during
+        /// a test run must not call it either: the reply then reports a contract violation.
+        /// </summary>
         public void MarkChanged() => Changed = true;
-
-        /// <summary>Reads a required nonempty string argument.</summary>
-        public string Require(string field)
-        {
-            var value = Request[field]?.GetValue<string>();
-            return !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException("Missing " + field + ".");
-        }
-
-        internal string ModId(bool loaded = false)
-        {
-            var id = Require("mod");
-            if (id.Length > 128 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_' && c != '-'))
-                throw new ArgumentException("Invalid mod identity.");
-            if (loaded && !ModRegistry.Instance.Mods.ContainsKey(id))
-                throw new ArgumentException("Mod is not active: " + id);
-            return id;
-        }
     }
 }

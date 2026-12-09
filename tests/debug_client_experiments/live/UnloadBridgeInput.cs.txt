@@ -1,0 +1,4 @@
+/// <summary>Arguments of unload_mcp_fixture: none.</summary>
+public sealed class UnloadBridgeInput
+{
+}

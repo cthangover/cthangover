@@ -1,0 +1,29 @@
+using Cthangover.Core.Mods.Unload;
+using Godot;
+
+/// <summary>
+/// Cross-call owner of the unload fixture: the scheduled unload runs on a later frame, after the calling command
+/// was cancelled, and its report is read by a separate command. Command instances stay stateless.
+/// </summary>
+public static class UnloadDuringState
+{
+    private static SceneTree tree;
+
+    /// <summary>The report of the last completed unload, or null until it completes.</summary>
+    public static UnloadReport Report { get; private set; }
+
+    /// <summary>Unloads debug_client on a separate frame, 0.1 s from now.</summary>
+    public static void Schedule(SceneTree current)
+    {
+        tree = current;
+        current.CreateTimer(0.1).Timeout += UnloadBridge;
+    }
+
+    private static async void UnloadBridge()
+    {
+        var ticket = ModUnloader.Unload(new[] { "debug_client" }, tree);
+        var alive = await ticket.CollectAsync(tree);
+        Report = new UnloadReport { Released = ticket.ModIds, Alive = alive };
+        tree = null;
+    }
+}

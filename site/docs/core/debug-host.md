@@ -19,7 +19,7 @@ For the MCP adapter, add the `debug_client` mod to the active collection or pass
 |---|---|
 | `status`, `commands`, `describe` | Identify the process or list available command contracts. A mod can provide additional commands. |
 | `diagnose`, `errors.pull` | Read startup diagnostics and page through errors by passing the returned `next` as the next `since`. |
-| `inspect`, `node.inspect` | Inspect nodes, resources or registered game state. Ask for `list_properties=true` on `node.inspect` to list property names and types. |
+| `inspect`, `node.inspect` | Inspect nodes, resources or registered game state. `inspect` selects `area` (`node`, `cache`, `runtime`, `resource`, `mod`) and accepts only that area's fields; `describe` lists them. Ask for `list_properties=true` to list property names and types. |
 | `args.read`, `args.catalog`, `args.set` | Read or change effective launch arguments. |
 | `memory.stats`, `memory.inspect` | Read registered memory metrics and previews. |
 | `settings.read`, `settings.apply`, `settings.restore` | Read, apply or restore display settings. |
@@ -27,6 +27,38 @@ For the MCP adapter, add the `debug_client` mod to the active collection or pass
 | `vision.raycast`, `vision.clear` | Raycast vision. Identifies objects, shows matching player labels and clears them. |
 | `scene.switch`, `assets.refresh`, `mod.attach`, `mod.reload` | Switch scenes, refresh assets, attach a mod or reload an active mod. |
 | `operation.status` | Look up a tracked command using `operation_id`. |
+
+### Command contracts and error replies
+
+Each command has one name in one namespace: the kernel (omit `provider`) or a mod (`"provider":"<mod id>"`). `commands` lists `owner`, `name`, a short `description` and `availability` for every registered command, optionally limited to `mod`. `{"command":"describe","name":"tests.results"}` returns that command's `input_schema` and `output_schema` (JSON Schema). Add `"mod":"<id>"` for a mod command. Every command, kernel or mod, `describe` included, publishes both schemas. `describe` without `name` searches the catalogue by `query`, `mod`, `offset` and `limit`.
+
+A request is one flat JSON object. The envelope fields `command`, `provider`, `operation_id`, `client`, `keep_connection` and `io_timing` sit beside the command's arguments. A command with a published contract validates its arguments strictly before it runs. It refuses unknown fields, missing required fields, wrong JSON types and values outside a declared range, and never clamps them. One reply lists every problem with the field path, the received value and the rule, and points to `describe`:
+
+```json
+{"ok":false,"code":"invalid_arguments","error":"tests.list: invalid arguments: invalid value 500 for field 'limit': maximum allowed is 50 (allowed range 1..50). Send {\"command\":\"describe\",\"name\":\"tests.list\"} for the input contract."}
+```
+
+A successful reply is `{"ok":true,"revision":N,"result":...}`. A command that completes without success but has structured diagnostics answers `{"ok":false,"revision":N,"result":...}` with its typed result, for example `mod.reload` with compile errors or `app.quit` with `result.code="unsaved_state"`. Every refusal or failure is `{"ok":false,"code":"...","error":"..."}`, and the text names the command and says what to change. Codes from the registry:
+
+| Code | Meaning |
+|---|---|
+| `invalid_request` | No `command` string, or `provider` is not a string. |
+| `unknown_provider` | No loaded mod publishes commands under `provider`. The error lists the loaded providers. |
+| `unknown_command` | The namespace has no such command. The error names any other owner that has it. |
+| `invalid_arguments` | The arguments break the input contract. |
+| `test_run_in_progress`, `transition_in_progress` | The command is not declared available now. The error lists the commands allowed meanwhile. |
+| `command_rejected` | The command refused, with its own message. |
+| `development_control_disabled` | The process runs with `--no-development-control`; `tests.*`, `log.*` and `app.quit` refuse. |
+| `reply_confirmation_required` | The command acts only after a confirmed reply (`app.quit`), and the transport cannot confirm delivery. |
+| `command_failed` | Unexpected exception. Its type and message are returned and the stack is logged under `DEVHOST`. |
+| `contract_violation` | A command declared available during test runs changed state. The change was applied. |
+
+A command may refuse with its own stable code by throwing `ModDevelopmentRefusalException(code, message)`; the code is lower snake_case.
+A successful state mutation advances the response revision. A command reports one with `context.MarkChanged()` only when the game or process state changed. Diagnostic bookkeeping, such as a journal bookmark from `log.mark`, is not a state change and must not call it. `log.mark` therefore leaves `revision` unchanged and runs during test runs like `log.query` and `log.summary`.
+
+Each command declares its availability. While a test run is active, only commands with `during_test_run` run. During a hot reload, game switch or mod set reload, only commands with `during_transition` run, and `during_test_run` commands also run while the run is active. `status` has both.
+
+Mod authors implement `Cthangover.Core.Mods.HotReload.ModDevelopmentCommand<TInput, TOutput>`, one class per command. Describe the input with properties: `[JsonRequired]`, initializers for defaults, `[Range]`, `[MinLength]`, `[MaxLength]`, `[RegularExpression]`, `[Description]`, enums (snake_case names; pin another wire name with `[JsonStringEnumMemberName]`), and `[JsonPolymorphic]`/`[JsonDerivedType]` for a discriminator such as `inspect`'s `area`. Input types must be acyclic and must not declare envelope names. Read the operation id from `context.OperationId`. Command instances are shared, so mutable or collection-valued instance fields are rejected when the mod registers. Keep per-call state in locals or the context, and cross-call state in a separate owner class (never cached scene nodes). A mod is also rejected when its batch declares one name twice. The registry discovers only public concrete `ModDevelopmentCommand<TInput, TOutput>` subclasses with a parameterless constructor; there is no untyped command interface. Declare `Availability => ModDevelopmentAvailability.DuringTestRun` only for a genuinely read-only observer: such a command must never call `MarkChanged`, otherwise the reply is `contract_violation`. Mod observers today: `perf.read` (perf_overlay), `tool.draft.inspect` (ui_base), `terrain.cover.sample` (terrain_base), `status` (ognishchanin_terrain_lab) and `battle.status` (the battle_profile suite of ognishchanin_game). A command whose effect must follow its delivered reply overrides `RequiresConfirmedReply` and does that work in `CompleteAfterReply(SceneTree)`.
 
 Give mutations an `operation_id` UUID. Upon a dropped connection, query `operation.status` with the same UUID before retrying. `--connect-timeout` governs opening the pipe. A receipt can acknowledge scheduling before the work completes. Verify completion in the final result or test artifacts. `--pid PID raw -` accepts JSON from stdin. The separate positional form is `PID -`.
 
@@ -161,6 +193,8 @@ After texture files change, the watcher offers a reload button for up to two min
 
 For terrain and vegetation experiments, use the commands from the owning mods in a playable location. Each request reloads saved mod files. Use `assets.refresh` first when a plant recipe or atlas changes, then republish the attached scatter profile. The commands report elapsed milliseconds and replacement counts.
 
+To survey ground before placing buildings, run `DebugClient/rain_review.py --pid <PID> --probe-grid x0,z0,x1,z1,step --probe-out <file>` in a ready location. The rectangle is in terrain-local metres. The script makes several `script.run` calls (grid bands of at most 4,000 points and 30 m scatter tiles), so each call fits the 30 s budget. It writes one JSON file and prints only the path and counts. The file holds row-major grids of height, the authored trail mask, footprint wear, the drawn tread and water. It also lists the blockers: the placements of every scatter profile that is not ground cover, trees and bushes included. They come from the runtime's own placement code, so cells far from the camera that are not realised yet are covered too. Each blocker has a model radius, height and trunk radius. The file also lists the location objects inside the rectangle, footprints, water bodies and the terrain-to-content transform. The existing `--probe x,z;x,z` still prints single points.
+
 | Command | Parameters and result |
 |---|---|
 | `terrain.cover.sample` | Read-only placement measurement. Supply `world`, terrain-local `x` and `z`, and optional square `size` (1–100 m, default 100). Returns counts and scale percentiles per model and scatter profile, plus elapsed time. Optional `composition` evaluates another authored biome composition against the live raster and must carry the active biome map `Id`. No native cells are published. |
@@ -226,7 +260,7 @@ If a registered document is dirty or a live gameplay scene holds volatile state,
 
 An explicit `destroy_unsaved_data_and_accept_loss=true` in this request authorizes closing and lists the discarded state in `result.lost`. Use the flag only with explicit human consent for this request. Close a process you did not start only at the owner's direct request. The flag is never inferred from environment variables, launch arguments or settings.
 
-The dispatcher requires a transport that confirms its write. A timeout or disconnect before a confirmed reply leaves the process open. If the command is still needed after such a failure, first verify the process is still running, then use a new operation ID. The acknowledgement describes acceptance, not finished exit. `--no-development-control` disables the command.
+The command declares `RequiresConfirmedReply`, so the dispatcher requires a transport that confirms its write (`reply_confirmation_required` otherwise). A timeout or disconnect before a confirmed reply leaves the process open. If the command is still needed after such a failure, first verify the process is still running, then use a new operation ID. The acknowledgement describes acceptance, not finished exit. `--no-development-control` disables the command.
 
 For shutdown diagnostics, the `BOOT` category at debug level records each preparation handler and the boundaries before finalizer draining and the scene-tree exit request. Enable a temporary diagnostic log if these lines are needed after the endpoint closes. Confirm the owned PID has exited separately, even after the last stage is logged.
 

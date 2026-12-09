@@ -1,0 +1,12 @@
+/// <summary>Which assembly and load context served the SDK transport.</summary>
+public sealed class BridgeProbeOutput
+{
+    /// <summary>Simple name of the SDK assembly.</summary>
+    public string Sdk { get; init; }
+
+    /// <summary>True when the SDK loaded collectibly with the mod.</summary>
+    public bool Collectible { get; init; }
+
+    /// <summary>Name of the SDK's load context.</summary>
+    public string Context { get; init; }
+}

@@ -7,7 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="ManagedMcpProbe.cs.txt" />
-        <None Update="BridgeCommand.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="BridgeCommand.cs.txt;BridgeProbeInput.cs.txt;BridgeProbeOutput.cs.txt" CopyToOutputDirectory="PreserveNewest" />
         <ProjectReference Include="$(CoreProject)" />
     </ItemGroup>
 </Project>

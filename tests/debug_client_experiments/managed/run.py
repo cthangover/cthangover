@@ -15,7 +15,8 @@ def main():
         env.setdefault("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1")
     with tempfile.TemporaryDirectory(prefix="cthangover-mcp-build-") as directory:
         scratch = Path(directory)
-        for name in ("ManagedMcpProbe.csproj", "ManagedMcpProbe.cs.txt", "BridgeCommand.cs.txt"):
+        for name in ("ManagedMcpProbe.csproj", "ManagedMcpProbe.cs.txt", "BridgeCommand.cs.txt", "BridgeProbeInput.cs.txt",
+                     "BridgeProbeOutput.cs.txt"):
             shutil.copyfile(source / name, scratch / name)
         dependencies = scratch / "dependencies"
         dependencies.mkdir()

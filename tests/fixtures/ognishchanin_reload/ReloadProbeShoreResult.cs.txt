@@ -1,0 +1,12 @@
+/// <summary>Result of shore-cancel: where the staged grab ended and in which state.</summary>
+public sealed class ReloadProbeShoreResult
+{
+    public string Ground { get; init; }
+    public float Floor { get; init; }
+    public float Before { get; init; }
+    public float After { get; init; }
+    public bool OnFloor { get; init; }
+    public bool Standing { get; init; }
+    public bool Released { get; init; }
+    public string Mode { get; init; }
+}

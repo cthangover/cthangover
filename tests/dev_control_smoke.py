@@ -16,36 +16,45 @@ sys.path.insert(0, str(CLIENT.parent))
 from dev_control import PipeUnavailable, request
 
 MOD = "test_development_control"
-SOURCE = """using System;
+# One generated file per entity: the probe's typed commands, their contracts and the state they share.
+# VALUE, EXTRA and TRANSFER_VERSION are replaced by write_probe.
+SOURCES = {
+    "ProbeState.cs": """using Godot;
+
+/// <summary>Cross-call owner of the probe's runtime state; command instances stay stateless.</summary>
+public static class ProbeState
+{
+    /// <summary>The value saved by checkpoints; 0 in a fresh assembly.</summary>
+    public static int Value;
+
+    /// <summary>Makes the next checkpoint save fail.</summary>
+    public static bool FailSave;
+
+    /// <summary>The probe texture, resolved once so assets.refresh can be shown to update it in place.</summary>
+    public static Texture2D Texture;
+}
+""",
+    "ProbeSaveable.cs": """using System;
 using System.Collections.Generic;
-using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
-using Cthangover.Core.Bootstrap;
 using Cthangover.Core.Events;
 using Cthangover.Core.Mods;
 using Cthangover.Core.Mods.HotReload;
-using Cthangover.Core.Mods.Resolvers;
 using Cthangover.Core.Scenes;
-using Cthangover.Core.Settings;
 using Godot;
 
 [assembly: System.Reflection.AssemblyMetadata(ModLiveSceneTransfer.VersionKey, TRANSFER_VERSION)]
 
-public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
+/// <summary>Saves the probe state and, during a live scene transfer, the checkpoint scene's camera values.</summary>
+public sealed class ProbeSaveable : IModSaveable
 {
-    public IReadOnlyCollection<string> Commands { get; } =
-        new[] { "probe", "texture", "finish", "save-player-slot", "fail-save", "read-state", "build-scene", "attach-scene-probe", "read-scene-probe", "read-locale", EXTRA };
-    private static int state;
-    private static bool failSave;
     private List<float> restoredSceneProbe;
-    private Texture2D texture;
+
     public void OnSave(ModSlot slot)
     {
-        if (failSave)
+        if (ProbeState.FailSave)
             throw new InvalidOperationException("checkpoint probe save failure");
         var data = new DataBlob();
-        data.WriteJson(state);
+        data.WriteJson(ProbeState.Value);
         slot.Data["state"] = data;
         if (ModLiveSceneTransfer.IsTransferring)
         {
@@ -53,7 +62,7 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
             if (scene?.GetNodeOrNull<Node3D>("CheckpointScene") is { } live)
             {
                 var probe = new DataBlob();
-                probe.WriteJson(ProbeValues(live));
+                probe.WriteJson(ProbeScene.Values(live));
                 slot.Data["scene_probe"] = probe;
             }
         }
@@ -61,7 +70,7 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
 
     public void OnLoadVoid(ModSlot slot)
     {
-        state = slot.Data["state"].ReadJson<int>();
+        ProbeState.Value = slot.Data["state"].ReadJson<int>();
         if (ModLiveSceneTransfer.IsTransferring && slot.Data.TryGetValue("scene_probe", out var probe))
         {
             restoredSceneProbe = probe.ReadJson<List<float>>();
@@ -69,99 +78,33 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
         }
     }
 
-    public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
+    private void RestoreSceneProbe(SceneEnteredEvent scene)
     {
-        if (command == "read-locale")
-            return Task.FromResult<JsonNode>(new JsonObject
-            {
-                ["language"] = TranslationServer.GetLocale(),
-                ["label"] = TranslationServer.Translate("dev_control_probe_label").ToString(),
-                ["obsolete"] = TranslationServer.Translate("dev_control_probe_obsolete").ToString()
-            });
-        if (command == "save-player-slot")
-        {
-            state = 1;
-            SaveService.Save("manual");
-            state = 42;
-            return Task.FromResult<JsonNode>(null);
-        }
-        if (command == "fail-save")
-        {
-            failSave = context.Request["enabled"].GetValue<bool>();
-            return Task.FromResult<JsonNode>(null);
-        }
-        if (command == "read-state")
-            return Task.FromResult<JsonNode>(JsonValue.Create(state));
-        if (command == "attach-scene-probe")
-        {
-            var node = AttachSceneProbe(context.Tree.CurrentScene);
-            if (context.Request["change_view"]?.GetValue<bool>() == true)
-                ApplyProbeValues(node, new[] { 1.25f, 3.75f, 8.5f, 51.5f, 2.25f });
-            return Task.FromResult<JsonNode>(JsonValue.Create(true));
-        }
-        if (command == "read-scene-probe")
-        {
-            var scene = context.Tree.CurrentScene;
-            var node = scene.GetNodeOrNull<Node3D>("CheckpointScene");
-            if (node == null)
-                return Task.FromResult<JsonNode>(null);
-            return Task.FromResult<JsonNode>(new JsonObject
-            {
-                ["scene"] = scene.GetInstanceId(),
-                ["camera"] = node.GetNode<Camera3D>("Camera").GetInstanceId(),
-                ["terrain"] = node.GetNode<MeshInstance3D>("Terrain").GetInstanceId(),
-                ["values"] = System.Text.Json.JsonSerializer.SerializeToNode(ProbeValues(node))
-            });
-        }
-        if (command == "build-scene")
-        {
-            var node = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
-            try
-            {
-                return Task.FromResult<JsonNode>(JsonValue.Create(node?.GetType().Assembly == typeof(ProbeCommand).Assembly));
-            }
-            finally
-            {
-                node?.Free();
-            }
-        }
-        if (command == "finish")
-        {
-            context.Tree.CreateTimer(0.5).Timeout += Stop;
-            return Task.FromResult<JsonNode>(null);
-        }
-        if (command == "texture")
-        {
-            texture ??= Textures.Resolve("cthangover_dev_probe");
-            using var image = texture.GetImage();
-            return Task.FromResult<JsonNode>(new JsonObject
-            {
-                ["id"] = texture.GetInstanceId(),
-                ["width"] = texture.GetWidth(),
-                ["red"] = image.GetPixel(0, 0).R
-            });
-        }
-        return Task.FromResult<JsonNode>(JsonValue.Create(VALUE));
+        ModEventBus.Unsubscribe<SceneEnteredEvent>(RestoreSceneProbe);
+        ProbeScene.Apply(ProbeScene.Attach(scene.Root), restoredSceneProbe);
+        restoredSceneProbe = null;
     }
+}
+""",
+    "ProbeScene.cs": """using System;
+using System.Collections.Generic;
+using Cthangover.Core.Scenes;
+using Godot;
 
-    private static float[] ProbeValues(Node3D scene)
+/// <summary>Builds the checkpoint probe scene with the active assembly and reads or writes its camera values.</summary>
+public static class ProbeScene
+{
+    public static float[] Values(Node3D scene)
     {
         var camera = scene.GetNode<Camera3D>("Camera");
         var position = camera.Position;
         return new[] { position.X, position.Y, position.Z, camera.Fov, scene.GetNode<MeshInstance3D>("Terrain").Position.Y };
     }
 
-    private void RestoreSceneProbe(SceneEnteredEvent scene)
-    {
-        ModEventBus.Unsubscribe<SceneEnteredEvent>(RestoreSceneProbe);
-        ApplyProbeValues(AttachSceneProbe(scene.Root), restoredSceneProbe);
-        restoredSceneProbe = null;
-    }
-
-    private static Node3D AttachSceneProbe(Node root)
+    public static Node3D Attach(Node root)
     {
         var source = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
-        if (source is not Node3D node || node.GetType().Assembly != typeof(ProbeCommand).Assembly)
+        if (source is not Node3D node || node.GetType().Assembly != typeof(ProbeScene).Assembly)
         {
             source?.Free();
             throw new InvalidOperationException("Could not build the checkpoint probe with the active assembly.");
@@ -170,22 +113,307 @@ public sealed class ProbeCommand : IModDevelopmentCommand, IModSaveable
         return node;
     }
 
-    private static void ApplyProbeValues(Node3D node, IReadOnlyList<float> values)
+    public static void Apply(Node3D node, IReadOnlyList<float> values)
     {
         var camera = node.GetNode<Camera3D>("Camera");
         camera.Position = new Vector3(values[0], values[1], values[2]);
         camera.Fov = values[3];
         node.GetNode<MeshInstance3D>("Terrain").Position = new Vector3(0, values[4], 0);
     }
-
-    private void Stop() => ApplicationExit.Quit((SceneTree)Engine.GetMainLoop());
 }
-"""
+""",
+    "ProbeNoInput.cs": """/// <summary>Arguments of the probe commands that take none.</summary>
+public sealed class ProbeNoInput
+{
+}
+""",
+    "ProbeRoutineInput.cs": """/// <summary>Arguments of the versioned routine; the CLI smoke passes both to prove --arg and --json-arg reach it typed.</summary>
+public sealed class ProbeRoutineInput
+{
+    public string Label { get; init; }
+
+    public int Repeat { get; init; } = 1;
+}
+""",
+    "ProbeFailSaveInput.cs": """using System.Text.Json.Serialization;
+
+/// <summary>Arguments of fail-save.</summary>
+public sealed class ProbeFailSaveInput
+{
+    [JsonRequired]
+    public bool Enabled { get; init; }
+}
+""",
+    "ProbeAttachInput.cs": """/// <summary>Arguments of attach-scene-probe.</summary>
+public sealed class ProbeAttachInput
+{
+    /// <summary>Moves the probe camera to known values after attaching it.</summary>
+    public bool ChangeView { get; init; }
+}
+""",
+    "ProbeLocale.cs": """/// <summary>Result of read-locale.</summary>
+public sealed class ProbeLocale
+{
+    public string Language { get; init; }
+    public string Label { get; init; }
+    public string Obsolete { get; init; }
+}
+""",
+    "ProbeSceneView.cs": """/// <summary>Result of read-scene-probe: native identities and camera values of the attached probe scene.</summary>
+public sealed class ProbeSceneView
+{
+    public ulong Scene { get; init; }
+    public ulong Camera { get; init; }
+    public ulong Terrain { get; init; }
+    public float[] Values { get; init; }
+}
+""",
+    "ProbeTextureView.cs": """/// <summary>Result of texture.</summary>
+public sealed class ProbeTextureView
+{
+    public ulong Id { get; init; }
+    public int Width { get; init; }
+    public float Red { get; init; }
+}
+""",
+    "Probe.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>The routine whose name and value change between reloads.</summary>
+public sealed class ProbeRoutineCommand : ModDevelopmentCommand<ProbeRoutineInput, string>
+{
+    public override string Name => EXTRA;
+
+    public override string Description => "Returns the value compiled into this version of the probe.";
+
+    public override Task<string> ExecuteAsync(ProbeRoutineInput input, ModDevelopmentContext context, CancellationToken token)
+        => Task.FromResult(VALUE);
+}
+""",
+    "ProbeValueCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Returns the value compiled into this version of the probe under a fixed name.</summary>
+public sealed class ProbeValueCommand : ModDevelopmentCommand<ProbeNoInput, string>
+{
+    public override string Name => "probe";
+
+    public override string Description => "Returns the value compiled into this version of the probe.";
+
+    public override Task<string> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+        => Task.FromResult(VALUE);
+}
+""",
+    "ProbeReadLocaleCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Godot;
+
+/// <summary>Reads the probe's translated strings in the current locale.</summary>
+public sealed class ProbeReadLocaleCommand : ModDevelopmentCommand<ProbeNoInput, ProbeLocale>
+{
+    public override string Name => "read-locale";
+
+    public override string Description => "Returns the current locale and the probe's translated label and obsolete key.";
+
+    public override Task<ProbeLocale> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+        => Task.FromResult(new ProbeLocale
+        {
+            Language = TranslationServer.GetLocale(),
+            Label = TranslationServer.Translate("dev_control_probe_label").ToString(),
+            Obsolete = TranslationServer.Translate("dev_control_probe_obsolete").ToString()
+        });
+}
+""",
+    "ProbeSavePlayerSlotCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Settings;
+
+/// <summary>Saves the manual player slot with state 1, then sets the live state to 42.</summary>
+public sealed class ProbeSavePlayerSlotCommand : ModDevelopmentCommand<ProbeNoInput, string>
+{
+    public override string Name => "save-player-slot";
+
+    public override string Description => "Saves the manual slot with state 1 and leaves the live state at 42; returns the slot name.";
+
+    public override Task<string> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        ProbeState.Value = 1;
+        SaveService.Save("manual");
+        ProbeState.Value = 42;
+        context.MarkChanged();
+        return Task.FromResult("manual");
+    }
+}
+""",
+    "ProbeFailSaveCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Makes later checkpoint saves of the probe fail (enabled) or succeed again.</summary>
+public sealed class ProbeFailSaveCommand : ModDevelopmentCommand<ProbeFailSaveInput, bool>
+{
+    public override string Name => "fail-save";
+
+    public override string Description => "Makes the probe's checkpoint save throw while enabled is true; returns enabled.";
+
+    public override Task<bool> ExecuteAsync(ProbeFailSaveInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        ProbeState.FailSave = input.Enabled;
+        context.MarkChanged();
+        return Task.FromResult(input.Enabled);
+    }
+}
+""",
+    "ProbeReadStateCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Reads the probe state a checkpoint saves and restores.</summary>
+public sealed class ProbeReadStateCommand : ModDevelopmentCommand<ProbeNoInput, int>
+{
+    public override string Name => "read-state";
+
+    public override string Description => "Returns the probe state saved by checkpoints.";
+
+    public override Task<int> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+        => Task.FromResult(ProbeState.Value);
+}
+""",
+    "ProbeAttachSceneCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Adds the checkpoint probe scene to the current scene, optionally with known camera values.</summary>
+public sealed class ProbeAttachSceneCommand : ModDevelopmentCommand<ProbeAttachInput, bool>
+{
+    public override string Name => "attach-scene-probe";
+
+    public override string Description => "Adds the checkpoint probe scene to the current scene; change_view moves its camera to known values.";
+
+    public override Task<bool> ExecuteAsync(ProbeAttachInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var node = ProbeScene.Attach(context.Tree.CurrentScene);
+        if (input.ChangeView)
+            ProbeScene.Apply(node, new[] { 1.25f, 3.75f, 8.5f, 51.5f, 2.25f });
+        context.MarkChanged();
+        return Task.FromResult(true);
+    }
+}
+""",
+    "ProbeReadSceneCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Godot;
+
+/// <summary>Reads the attached probe scene, or null when the current scene has none.</summary>
+public sealed class ProbeReadSceneCommand : ModDevelopmentCommand<ProbeNoInput, ProbeSceneView>
+{
+    public override string Name => "read-scene-probe";
+
+    public override string Description => "Returns the attached probe scene's identities and camera values, or null.";
+
+    public override Task<ProbeSceneView> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var scene = context.Tree.CurrentScene;
+        var node = scene.GetNodeOrNull<Node3D>("CheckpointScene");
+        if (node == null)
+            return Task.FromResult<ProbeSceneView>(null);
+        return Task.FromResult(new ProbeSceneView
+        {
+            Scene = scene.GetInstanceId(),
+            Camera = node.GetNode<Camera3D>("Camera").GetInstanceId(),
+            Terrain = node.GetNode<MeshInstance3D>("Terrain").GetInstanceId(),
+            Values = ProbeScene.Values(node)
+        });
+    }
+}
+""",
+    "ProbeBuildSceneCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Scenes;
+
+/// <summary>Builds the checkpoint scene once and reports whether its script came from the active assembly.</summary>
+public sealed class ProbeBuildSceneCommand : ModDevelopmentCommand<ProbeNoInput, bool>
+{
+    public override string Name => "build-scene";
+
+    public override string Description => "Builds and frees the checkpoint scene; true when its script type belongs to the active probe assembly.";
+
+    public override Task<bool> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var node = TscnScenes.LoadAndBuild("scenes/dev_control_checkpoint.tscn");
+        try
+        {
+            return Task.FromResult(node?.GetType().Assembly == typeof(ProbeBuildSceneCommand).Assembly);
+        }
+        finally
+        {
+            node?.Free();
+        }
+    }
+}
+""",
+    "ProbeFinishCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Bootstrap;
+using Cthangover.Core.Mods.HotReload;
+using Godot;
+
+/// <summary>Quits the game half a second after replying.</summary>
+public sealed class ProbeFinishCommand : ModDevelopmentCommand<ProbeNoInput, bool>
+{
+    public override string Name => "finish";
+
+    public override string Description => "Quits the game 0.5 s after the reply.";
+
+    public override Task<bool> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        context.Tree.CreateTimer(0.5).Timeout += Stop;
+        context.MarkChanged();
+        return Task.FromResult(true);
+    }
+
+    private static void Stop() => ApplicationExit.Quit((SceneTree)Engine.GetMainLoop());
+}
+""",
+    "ProbeTextureCommand.cs": """using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Mods.Resolvers;
+
+/// <summary>Reads the probe texture resolved once per assembly, to show assets.refresh updating it in place.</summary>
+public sealed class ProbeTextureCommand : ModDevelopmentCommand<ProbeNoInput, ProbeTextureView>
+{
+    public override string Name => "texture";
+
+    public override string Description => "Returns the instance id, width and first red value of the probe texture.";
+
+    public override Task<ProbeTextureView> ExecuteAsync(ProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        ProbeState.Texture ??= Textures.Resolve("cthangover_dev_probe");
+        using var image = ProbeState.Texture.GetImage();
+        return Task.FromResult(new ProbeTextureView
+        {
+            Id = ProbeState.Texture.GetInstanceId(),
+            Width = ProbeState.Texture.GetWidth(),
+            Red = image.GetPixel(0, 0).R
+        });
+    }
+}
+""",
+}
 
 
 def write_probe(path, value, extra, transfer_version="1"):
-    source = SOURCE.replace("VALUE", json.dumps(value)).replace("EXTRA", json.dumps(extra))
-    path.write_text(source.replace("TRANSFER_VERSION", json.dumps(transfer_version)), encoding="utf-8")
+    """Writes every probe source next to path (src/Probe.cs holds the versioned routine)."""
+    for name, source in SOURCES.items():
+        source = source.replace("VALUE", json.dumps(value)).replace("EXTRA", json.dumps(extra))
+        (path.parent / name).write_text(source.replace("TRANSFER_VERSION", json.dumps(transfer_version)), encoding="utf-8")
 
 
 def write_locale(directory, version, include_obsolete=False):
@@ -313,7 +541,7 @@ def run(project, output, godot, checkpoint_only=False, locale_only=False):
                 print("PASS development locale", flush=True)
                 return
 
-            assert "old-routine" in cli(process, "commands", f"--mod={MOD}")
+            assert any(row["name"] == "old-routine" for row in cli(process, "commands", f"--mod={MOD}"))
             node = cli(process, "node.inspect", "--path=/root/SceneManager", "--field=currentSceneName",
                        "--field=isInitialized", "--property=name")
             assert node["fields"]["currentSceneName"] == "my_novel_town" and node["properties"]["name"] == "SceneManager", node

@@ -1,0 +1,4 @@
+/// <summary>Arguments of the broken fixture command: none.</summary>
+public sealed class BrokenBridgeInput
+{
+}

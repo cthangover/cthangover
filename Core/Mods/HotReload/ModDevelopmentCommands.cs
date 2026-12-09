@@ -7,111 +7,76 @@ namespace Cthangover.Core.Mods.HotReload
     using System.Threading;
     using System.Threading.Tasks;
     using Cthangover.Core.Games;
+    using Cthangover.Core.Mods.HotReload.Contracts;
     using Cthangover.Core.Mods.Testing;
     using Cthangover.Core.Utils;
     using Godot;
 
     /// <summary>
-    /// Registry and interpreter of development commands. The debug host owns transport and dispatching;
-    /// this class owns meaning: it looks up exactly the one strategy that claims a command in a namespace,
-    /// runs it on the game thread and reports whether the process changed (so the reply revision advances).
+    /// The process's development command registry and its link to the live game. The debug host owns transport and
+    /// dispatching; <see cref="ModDevelopmentCommandRegistry"/> owns meaning; this facade owns the process instance,
+    /// registers the kernel's commands eagerly at boot, and samples the gate (test run, transitions) per request.
     /// <para>
-    /// Registration has two sources and one rule each. Kernel built-ins are discovered by reflection on the
-    /// first execution and live under the empty owner; mod strategies arrive through
-    /// <see cref="Cthangover.Core.Mods.Consumers.ModDevelopmentCommandConsumer"/> keyed by the mod id and
-    /// leave with the mod assembly on unload, so a hot-reloaded mod can never leave a stale command behind.
-    /// A request names its owner with the optional <c>provider</c> field — omitting it addresses the kernel
-    /// namespace, which is why built-ins must not rely on mod namespaces.
-    /// </para>
-    /// <para>
-    /// Dispatch is deliberately strict: zero or several matching strategies is a refusal, never a guess, and
-    /// a transition already in progress refuses every command except <c>status</c>. The registry keeps no
-    /// per-connection state — the host serializes calls — so it remains safe under any transport.
+    /// Kernel commands live under the empty owner and are registered by <see cref="RegisterKernel"/> before mods load:
+    /// an invalid or duplicate kernel command throws there, failing the boot instead of a later call. Mod commands
+    /// arrive through <see cref="Cthangover.Core.Mods.Consumers.ModDevelopmentCommandConsumer"/>, one batch per mod
+    /// assembly, and leave with the assembly, so a hot-reloaded mod can never leave a stale command behind. A request
+    /// names its owner with the optional <c>provider</c> field — omitting it addresses the kernel namespace.
     /// </para>
     /// </summary>
     internal static class ModDevelopmentCommands
     {
-        private static readonly Dictionary<string, List<IModDevelopmentCommand>> Strategies = new(StringComparer.Ordinal);
-        private static bool builtInsRegistered;
-        private static long revision;
-
-        /// <summary>Registers one strategy under its owner namespace (empty for kernel built-ins).</summary>
-        internal static void Add(string owner, IModDevelopmentCommand strategy)
-        {
-            if (!Strategies.TryGetValue(owner, out var entries))
-                Strategies.Add(owner, entries = new List<IModDevelopmentCommand>());
-            entries.Add(strategy);
-        }
-
-        /// <summary>Removes one strategy; the owner namespace disappears with its last strategy.</summary>
-        internal static void Remove(string owner, IModDevelopmentCommand strategy)
-        {
-            if (Strategies.TryGetValue(owner, out var entries) && entries.Remove(strategy) && entries.Count == 0)
-                Strategies.Remove(owner);
-        }
+        private static readonly ModDevelopmentCommandRegistry Registry = new();
+        private static bool kernelRegistered;
 
         /// <summary>
-        /// Enumerates every command visible to the requested namespace (empty owner = all providers,
-        /// a loaded mod id = that mod's strategies) sorted by owner, then command.
+        /// Creates and validates every kernel command once (kernel and mod commands share one typed contract). Throws
+        /// <see cref="InvalidOperationException"/> listing every problem when any kernel command is invalid or a name
+        /// is declared twice.
         /// </summary>
-        internal static List<ModDevelopmentCommandEntry> Describe(string owner)
+        internal static void RegisterKernel()
         {
-            var rows = new List<ModDevelopmentCommandEntry>();
-            foreach (var pair in Strategies)
-            {
-                if (owner.Length > 0 && pair.Key != owner)
-                {
-                    continue;
-                }
-
-                foreach (var strategy in pair.Value)
-                {
-                    foreach (var command in strategy.Commands)
-                    {
-                        rows.Add(new ModDevelopmentCommandEntry(pair.Key, command, strategy.Description));
-                    }
-                }
-            }
-
-            return rows.OrderBy(row => row.Owner, StringComparer.Ordinal)
-                .ThenBy(row => row.Command, StringComparer.Ordinal).ToList();
+            if (kernelRegistered)
+                return;
+            kernelRegistered = true;
+            var kernel = typeof(ModDevelopmentCommands).Assembly;
+            var problems = Registry.AddBatch("", kernel, Reflections.FindAndCreate<ModDevelopmentCommand>(kernel));
+            if (problems.Count != 0)
+                throw new InvalidOperationException("Invalid kernel development commands: " + string.Join(" | ", problems));
         }
 
-        private static JsonObject Failure(string message) => new() { ["ok"] = false, ["error"] = message };
+        /// <summary>Registers the commands of one mod assembly as a batch (errors are logged by the registry).</summary>
+        internal static void AddBatch(string owner, object batch, IEnumerable<ModDevelopmentCommand> commands)
+            => Registry.AddBatch(owner, batch, commands);
 
-        internal static async Task<JsonObject> ExecuteAsync(SceneTree tree, JsonObject request, CancellationToken token)
+        /// <summary>Drops the commands of one mod assembly and their serializer metadata.</summary>
+        internal static void RemoveBatch(string owner, object batch) => Registry.RemoveBatch(owner, batch);
+
+        /// <summary>Every registered command of one owner (null for all), sorted by owner, then name.</summary>
+        internal static List<ModDevelopmentCommandRegistration> Describe(string owner) => Registry.Describe(owner);
+
+        /// <summary>One registered command, or null.</summary>
+        internal static ModDevelopmentCommandRegistration Find(string owner, string name) => Registry.Find(owner, name);
+
+        /// <summary>The registered command a request addresses (its <c>command</c> and <c>provider</c>), or null.</summary>
+        internal static ModDevelopmentCommandRegistration Resolve(JsonObject request) => Registry.Resolve(request);
+
+        internal static Task<JsonObject> ExecuteAsync(SceneTree tree, JsonObject request, CancellationToken token)
         {
-            if (!builtInsRegistered)
+            var transition = ModHotReloadService.IsReloadRunning ? "a mod hot reload"
+                : GameSession.IsSwitching ? "a game switch"
+                : ModManager.Instance.IsReloading ? "a mod set reload"
+                : null;
+            if (!kernelRegistered)
             {
-                foreach (var strategy in Reflections.FindAndCreate<IModDevelopmentCommand>(typeof(ModDevelopmentCommands).Assembly))
-                    Add("", strategy);
-                builtInsRegistered = true;
+                return Task.FromResult(new JsonObject
+                {
+                    ["ok"] = false, ["code"] = "host_unavailable",
+                    ["error"] = "Kernel development commands are not registered yet; boot has not reached command registration. Retry once the game has booted.",
+                });
             }
 
-            var context = new ModDevelopmentContext(tree, request);
-            var command = context.Require("command");
-            var owner = request["provider"]?.GetValue<string>() ?? "";
-            var observes = owner.Length == 0 && command is
-                "status" or "commands" or "errors.pull" or "log.query" or "log.summary" or "log.mark" or
-                "tests.list" or "tests.status" or "tests.results" or "tests.attachment";
-            if ((owner != "" || command != "status") && !(ModTestRuns.IsRunning && observes)
-                && (ModHotReloadService.IsReloadRunning || GameSession.IsSwitching || ModManager.Instance.IsReloading))
-                return Failure("A game transition is already in progress.");
-            if (ModTestRuns.IsRunning && !observes)
-                return Failure("A test run is already in progress.");
-
-            if (!Strategies.TryGetValue(owner, out var entries))
-                return Failure("No command provider: " + owner);
-            var matches = entries.Where(strategy => strategy.Commands.Contains(command, StringComparer.Ordinal)).ToArray();
-            if (matches.Length != 1)
-                return Failure(matches.Length == 0 ? "Unknown command: " + command : "Ambiguous command: " + command);
-
-            using var diagnostics = DiagnosticScope.Enter(sourceMod: owner.Length == 0 ? null : owner,
-                operationId: request["operation_id"] is JsonValue operation && operation.TryGetValue<string>(out var id) ? id : null);
-            var result = await matches[0].ExecuteAsync(context, command, token);
-            if (context.Changed)
-                revision++;
-            return new JsonObject { ["ok"] = context.Succeeded, ["revision"] = revision, ["result"] = result?.DeepClone() };
+            return Registry.ExecuteAsync(tree, request, new ModDevelopmentGateState(ModTestRuns.IsRunning, transition), token);
         }
     }
 }

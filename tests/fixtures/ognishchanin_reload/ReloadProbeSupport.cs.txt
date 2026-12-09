@@ -1,0 +1,66 @@
+using System;
+using Cthangover.Mods.Actor3d;
+using Cthangover.Mods.Navigation3d;
+using Cthangover.Mods.Scene3d;
+using Godot;
+
+/// <summary>
+/// Actor lookup and the snapshot shared by the reload probe commands. The smoke test rewrites <see cref="Revision"/>
+/// before each reload to prove the new assembly answers.
+/// </summary>
+public static class ReloadProbeSupport
+{
+    public const string Actor = "proto_land_actor";
+    public const string Slot = "__p0_replay";
+    public const int Revision = 1;
+
+    /// <summary>The probed actor when it stands on the floor of a ready location, otherwise null.</summary>
+    public static Actor3dBody ReadyActor()
+    {
+        if (Scene3dHost.Current?.Error is { } error)
+            throw new InvalidOperationException(error);
+        var actor = Actor3dSession.Current?.Find(Actor);
+        return actor?.Host?.Ready == true && actor.IsOnFloor() ? actor : null;
+    }
+
+    /// <summary>The probed actor, refusing until it stands in a ready location.</summary>
+    public static Actor3dBody RequireActor()
+        => ReadyActor() ?? throw new InvalidOperationException($"actor {Actor} is not on the floor of a ready location yet; poll inspect until ready is true.");
+
+    /// <summary>Why the actor is not ready.</summary>
+    public static ReloadProbeNotReady NotReady()
+    {
+        var actor = Actor3dSession.Current?.Find(Actor);
+        return new ReloadProbeNotReady { ActorExists = actor != null, LocationReady = actor?.Host?.Ready };
+    }
+
+    /// <summary>Live identities of the actor, its location and its visual.</summary>
+    public static ReloadProbeSnapshot Snapshot(Actor3dBody actor, bool patched)
+    {
+        var visual = actor.Presentation.Visual;
+        var dock = actor.Host.LocalNode("ogn_dock");
+        var collision = dock.FindChild("ImportCollision", true, false);
+        var path = Navigation3dRuntime.Current?.Query(actor.Host, Actor, actor.GlobalPosition,
+            actor.GlobalPosition + Vector3.Right * 2, null, 1);
+        return new ReloadProbeSnapshot
+        {
+            Revision = Revision,
+            Host = actor.Host.GetInstanceId(),
+            Body = actor.GetInstanceId(),
+            Collider = actor.GetNode<CollisionShape3D>("Capsule").Shape.GetInstanceId(),
+            DockCollision = collision?.GetInstanceId(),
+            DockPosition = Vector(dock.GlobalPosition),
+            Model = visual.Model.GetInstanceId(),
+            Animation = visual.Animation.GetInstanceId(),
+            Action = visual.Animation.Clock.ActionId,
+            Position = Vector(actor.GlobalPosition),
+            Radius = actor.EffectiveActionProfile.Radius,
+            SocketX = patched ? visual.Socket("p0_probe").Position.X : 0,
+            Lod = visual.LodId,
+            NavStatus = path?.Status,
+            NavPoints = path?.Points.Length
+        };
+    }
+
+    private static float[] Vector(Vector3 value) => new[] { value.X, value.Y, value.Z };
+}

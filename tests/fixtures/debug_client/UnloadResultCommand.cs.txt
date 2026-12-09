@@ -1,0 +1,19 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Reads the report of the unload scheduled by test.debug.unload_during_call; null until it completes.</summary>
+public sealed class UnloadResultCommand : ModDevelopmentCommand<UnloadFixtureNoInput, UnloadReport>
+{
+    /// <inheritdoc />
+    public override string Name => "test.debug.unload_result";
+
+    /// <inheritdoc />
+    public override string Description => "Returns the released and still alive mods of the scheduled unload, or null until it completes.";
+
+    /// <inheritdoc />
+    public override Task<UnloadReport> ExecuteAsync(UnloadFixtureNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        return Task.FromResult(UnloadDuringState.Report);
+    }
+}

@@ -27,27 +27,29 @@ namespace Cthangover.Core
 }
 """
 MOD_SOURCE = """
-using System.Collections.Generic;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Cthangover.Core;
 using Cthangover.Core.Mods.HotReload;
 
 /// <summary>Calls the current kernel API from an assembly that can be reused between launches.</summary>
-public sealed class CacheContractCommand : IModDevelopmentCommand
+public sealed class CacheContractCommand : ModDevelopmentCommand<CacheContractInput, long>
 {
     /// <summary>Lets the smoke test call through the actual runtime mod assembly.</summary>
-    public IReadOnlyCollection<string> Commands { get; } = new[] { "cache_contract.probe" };
+    public override string Name => "cache_contract.probe";
 
     /// <summary>Reports the core marker obtained over the compiled API boundary.</summary>
-    public string Description => "Read the core marker from the cached mod.";
+    public override string Description => "Read the core marker from the cached mod.";
 
-    /// <summary>Returns the marker as detached JSON so the caller can check the active implementation.</summary>
-    public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
-    {
-        return Task.FromResult<JsonNode>(JsonValue.Create(CacheAbiProbe.Marker()));
-    }
+    /// <summary>Returns the marker (int or long in the probe core) so the caller can check the active implementation.</summary>
+    public override Task<long> ExecuteAsync(CacheContractInput input, ModDevelopmentContext context, CancellationToken token)
+        => Task.FromResult<long>(CacheAbiProbe.Marker());
+}
+"""
+INPUT_SOURCE = """
+/// <summary>Arguments of cache_contract.probe: none.</summary>
+public sealed class CacheContractInput
+{
 }
 """
 
@@ -87,6 +89,7 @@ def install_mod(workspace):
     metadata = {"id": MOD, "name": MOD, "version": "0.1.0", "sources": ["src/*.cs"]}
     (mod / "manifest.json").write_text(json.dumps(metadata), encoding="utf-8")
     (mod / "src/CacheContractCommand.cs").write_text(MOD_SOURCE, encoding="utf-8")
+    (mod / "src/CacheContractInput.cs").write_text(INPUT_SOURCE, encoding="utf-8")
 
 
 def launch(godot, workspace, environment, root, label):

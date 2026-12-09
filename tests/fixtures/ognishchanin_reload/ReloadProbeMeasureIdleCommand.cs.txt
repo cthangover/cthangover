@@ -1,0 +1,24 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Advances the actor's live idle clock by 0.1 s and reports its speed.</summary>
+public sealed class ReloadProbeMeasureIdleCommand : ModDevelopmentCommand<ReloadProbeNoInput, ReloadProbeIdleSpeed>
+{
+    public override string Name => "measure-idle";
+
+    public override string Description => "Advances the ready actor's idle animation by 0.1 s and returns the clock speed.";
+
+    public override Task<ReloadProbeIdleSpeed> ExecuteAsync(ReloadProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var visual = ReloadProbeSupport.RequireActor().Presentation.Visual;
+        var clock = visual.Animation.Clock;
+        if (clock.Role != "idle")
+            throw new InvalidOperationException("Expected the live idle role, found " + clock.Role);
+        var before = clock.Position;
+        visual.Advance(.1);
+        context.MarkChanged();
+        return Task.FromResult(new ReloadProbeIdleSpeed { Speed = (clock.Position - before) / .1 });
+    }
+}

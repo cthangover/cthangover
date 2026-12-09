@@ -1,17 +1,17 @@
-using System.Collections.Generic;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Cthangover.Core.Mods.HotReload;
 
 /// <summary>Would publish a development command if its source compiled.</summary>
-public sealed class BrokenBridge : IModDevelopmentCommand
+public sealed class BrokenBridge : ModDevelopmentCommand<BrokenBridgeInput, string[]>
 {
-    public IReadOnlyCollection<string> Commands { get; } = new[] { "compilation" };
-    public string Description => "Intentionally broken development command";
+    public override string Name => "compilation";
 
-    public Task<JsonNode> ExecuteAsync(ModDevelopmentContext context, string command, CancellationToken token)
+    public override string Description => "Intentionally broken development command";
+
+    public override Task<string[]> ExecuteAsync(BrokenBridgeInput input, ModDevelopmentContext context, CancellationToken token)
     {
-        return Task.FromResult<JsonNode>(MissingBridgeSymbol);
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<string[]>(MissingBridgeSymbol);
     }
 }

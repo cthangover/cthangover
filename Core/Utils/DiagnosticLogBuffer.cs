@@ -85,7 +85,8 @@ namespace Cthangover.Core.Utils
             lock (gate)
             {
                 if (marks.Count >= MaxMarks && !marks.ContainsKey(name))
-                    throw new InvalidOperationException("The diagnostic mark limit has been reached.");
+                    throw new InvalidOperationException($"field 'name' received \"{name}\", but the process already holds "
+                        + $"{MaxMarks} bookmarks, the maximum. Reuse an existing name: marking it again replaces that bookmark.");
                 var mark = (sequence, DateTimeOffset.UtcNow);
                 marks[name] = mark;
                 return mark;
@@ -97,7 +98,8 @@ namespace Cthangover.Core.Utils
             lock (gate)
             {
                 return marks.TryGetValue(name, out var mark) ? mark.Sequence
-                    : throw new ArgumentException("Unknown diagnostic mark: " + name);
+                    : throw new ArgumentException($"field 'mark' received \"{name}\", but no bookmark of that name exists "
+                        + "in this process. Create it with log.mark before the action, or select the interval with since instead.");
             }
         }
 

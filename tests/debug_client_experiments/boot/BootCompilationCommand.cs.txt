@@ -1,0 +1,23 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Utils;
+
+/// <summary>Reports compiler diagnostics retained by the kernel and marks a warning after DebugHost starts.</summary>
+public sealed class BootCompilationCommand : ModDevelopmentCommand<BootNoInput, string[]>
+{
+    public override string Name => "compilation";
+
+    public override string Description => "Returns the kernel's retained compiler diagnostics and logs a warning after DebugHost startup.";
+
+    public override Task<string[]> ExecuteAsync(BootNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        if (!GameEnvironment.IsRuntime)
+            throw new InvalidOperationException("The boot probe needs a running game.");
+
+        GameLogger.Log("MCP_BOOT_PROBE", "warning after DebugHost startup", LogLevel.Warning);
+        return Task.FromResult(GameLogger.CompilationErrors.ToArray());
+    }
+}

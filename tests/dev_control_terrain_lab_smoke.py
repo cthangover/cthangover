@@ -57,10 +57,10 @@ def verify(process, project, output):
     assert redone["terrain"] == redone["shown"] == applied["terrain"] and redone["undo"] == 1, redone
     command(process, "close", provider=LAB)
     shore = verify_shore(process, output)
-    source = project / "mods_private" / LAB / "src" / "TerrainLabCommand.cs"
+    source = project / "mods_private" / LAB / "src" / "TerrainLabPigmentInput.cs"
     text = source.read_text(encoding="utf-8")
-    assert text.count('"strength", .65f') == 1
-    source.write_text(text.replace('"strength", .65f', '"strength", .55f'), encoding="utf-8")
+    assert text.count("Strength { get; init; } = .65f;") == 1
+    source.write_text(text.replace("Strength { get; init; } = .65f;", "Strength { get; init; } = .55f;"), encoding="utf-8")
     reloaded = command(process, "mod.reload", mod=LAB, checkpoint=False)
     assert reloaded["loaded"] == [LAB] and reloaded["unloaded"] == [LAB] and not reloaded["leaked"], reloaded
     reopened = command(process, "open", provider=LAB)

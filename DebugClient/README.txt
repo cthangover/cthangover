@@ -27,7 +27,8 @@ Call these tools from the MCP client:
   diagnose({"mod":"my_mod"}) shows relevant compiler and runtime diagnostics.
   inspect({"area":"node","path":"/root/SceneManager"}) reads live state.
       The areas are node, cache, runtime, resource, and mod.
-  describe({"query":"model"}) searches the live command catalog.
+  describe({"query":"model"}) searches the live command catalog;
+      describe({"name":"tests.results"}) returns that command's JSON schemas.
   run({"command":"status"}) calls a registered command.
       Use provider for a mod command and arguments for its JSON object, e.g.
       run({"provider":"scene3d_base","command":"replace-model",

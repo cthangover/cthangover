@@ -1,0 +1,27 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Utils;
+
+/// <summary>Triggers the real mod unloader on a separate frame while the MCP caller waits for this call.</summary>
+public sealed class UnloadDuringCallCommand : ModDevelopmentCommand<UnloadFixtureNoInput, bool>
+{
+    /// <inheritdoc />
+    public override string Name => "test.debug.unload_during_call";
+
+    /// <inheritdoc />
+    public override string Description => "Schedules a debug_client unload during this cancellable call; read test.debug.unload_result afterwards.";
+
+    /// <summary>Waits for cancellation without blocking the game thread that performs the unload.</summary>
+    public override async Task<bool> ExecuteAsync(UnloadFixtureNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        if (!GameEnvironment.IsRuntime)
+            throw new InvalidOperationException("This fixture needs a running scene tree.");
+
+        UnloadDuringState.Schedule(context.Tree);
+        context.MarkChanged();
+        await Task.Delay(TimeSpan.FromSeconds(15), token);
+        return false;
+    }
+}

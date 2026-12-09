@@ -1,0 +1,19 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Bootstrap;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Quits the game with exit code 0; the reply may be lost with the process, which the smoke tolerates.</summary>
+public sealed class ReloadProbeFinishCommand : ModDevelopmentCommand<ReloadProbeNoInput, ReloadProbeEmpty>
+{
+    public override string Name => "finish";
+
+    public override string Description => "Quits the game with exit code 0.";
+
+    public override Task<ReloadProbeEmpty> ExecuteAsync(ReloadProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        ApplicationExit.Quit(context.Tree, 0);
+        context.MarkChanged();
+        return Task.FromResult(new ReloadProbeEmpty());
+    }
+}

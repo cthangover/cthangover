@@ -48,8 +48,9 @@ def prepare(workspace, build_output):
         (folder / "src").mkdir(parents=True)
         manifest = {"id": mod, "name": mod, "version": "0.1.0", "sources": ["src/*.cs"]}
         (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    shutil.copy2(HERE / "BrokenBridge.cs.txt", workspace / "mods" / BROKEN / "src/BrokenBridge.cs")
-    for name in ("BootCommand.cs", "BootInitializer.cs"):
+    for name in ("BrokenBridge.cs", "BrokenBridgeInput.cs"):
+        shutil.copy2(HERE / (name + ".txt"), workspace / "mods" / BROKEN / "src" / name)
+    for name in ("BootNoInput.cs", "BootCompilationCommand.cs", "BootFinishCommand.cs", "BootInitializer.cs"):
         shutil.copy2(HERE / (name + ".txt"), workspace / "mods" / HEALTHY / "src" / name)
 
 

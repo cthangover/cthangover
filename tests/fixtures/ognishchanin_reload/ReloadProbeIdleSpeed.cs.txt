@@ -1,0 +1,6 @@
+/// <summary>Result of measure-idle.</summary>
+public sealed class ReloadProbeIdleSpeed
+{
+    /// <summary>Idle clock advance per second of animation time.</summary>
+    public double Speed { get; init; }
+}

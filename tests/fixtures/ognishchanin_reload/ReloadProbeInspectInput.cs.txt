@@ -1,0 +1,6 @@
+/// <summary>Arguments of inspect.</summary>
+public sealed class ReloadProbeInspectInput
+{
+    /// <summary>True once the presentation patch with the p0_probe socket is applied; reads that socket's offset.</summary>
+    public bool Patched { get; init; }
+}

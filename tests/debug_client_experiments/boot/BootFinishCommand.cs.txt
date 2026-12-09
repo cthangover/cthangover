@@ -1,0 +1,31 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Bootstrap;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Utils;
+using Godot;
+
+/// <summary>Stops the isolated game a quarter second after replying, so the reply reaches the caller first.</summary>
+public sealed class BootFinishCommand : ModDevelopmentCommand<BootNoInput, bool>
+{
+    public override string Name => "finish";
+
+    public override string Description => "Quits the isolated game 0.25 s after the reply.";
+
+    public override Task<bool> ExecuteAsync(BootNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        if (!GameEnvironment.IsRuntime)
+            throw new InvalidOperationException("The boot probe needs a running game.");
+
+        context.Tree.CreateTimer(0.25).Timeout += Quit;
+        context.MarkChanged();
+        return Task.FromResult(true);
+    }
+
+    private static void Quit()
+    {
+        if (GameEnvironment.IsRuntime && Engine.GetMainLoop() is SceneTree tree)
+            ApplicationExit.Quit(tree);
+    }
+}

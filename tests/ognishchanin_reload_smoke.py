@@ -66,7 +66,12 @@ def verify_shore(result):
     assert result["mode"] == "Ground", result
 
 
-def exercise(game, fixture, source, started, record):
+def write_sources(fixture, sources, revision=1):
+    for name, text in sources.items():
+        (fixture / "src" / name).write_text(text.replace("Revision = 1;", f"Revision = {revision};"), encoding="utf-8")
+
+
+def exercise(game, fixture, sources, started, record):
     initial = playable(game)
     record.update(initial=initial, cold_ms=(time.monotonic() - started) * 1000, pid=game.pid)
     assert initial["dock_collision"] is not None, initial
@@ -100,8 +105,7 @@ def exercise(game, fixture, source, started, record):
         patch(fixture, "actor3d", ACTOR, {"Radius": radius})
         patch(fixture, "model3d_asset", "ognishchanin/start/dock", {"Options": {"MaxTextureSize": 1024 // (revision - 1)}})
         patch(fixture, "anim3d_controller", "ognishchanin/start_combat", {"Roles$add": [{"Id": "idle", "Speed": speed}]})
-        (fixture / "src/ReloadProbeCommand.cs").write_text(
-            source.replace("Revision = 1;", f"Revision = {revision};"), encoding="utf-8")
+        write_sources(fixture, sources, revision)
         started = time.monotonic()
         reloaded = send(game, "mod.reload", mod=FIXTURE, checkpoint=True)
         assert reloaded["applied"] and not reloaded["leaked"] and FIXTURE in reloaded["loaded"], reloaded
@@ -140,14 +144,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cthangover-p0-reload-") as temporary:
         profile = Path(temporary)
         fixture = profile / "cthangover/mods" / FIXTURE
-        source = (PROJECT / "tests/fixtures/ognishchanin_reload/ReloadProbeCommand.cs.txt").read_text(encoding="utf-8")
+        sources = {path.name.removesuffix(".txt"): path.read_text(encoding="utf-8")
+                   for path in (PROJECT / "tests/fixtures/ognishchanin_reload").glob("*.cs.txt")}
         write_json(fixture / "manifest.json", {"id": FIXTURE, "name": "Ognishchanin reload probe", "version": "0.1.0",
                    "depends": ["ognishchanin_game", "actor3d_base", "navigation3d_base"], "sources": ["src/*.cs"]})
         write_json(fixture / "definitions/shore.json", {"Kind": "traversal3d", "Items": [{"Id": "p0/shore_grab",
                    "Location": "proto_land/yard", "Capability": 4, "Start": {"Position": [-4.57659, -.67, -30.648985]},
                    "End": {"Position": [-4.57659, .16, -30.648985]}}]})
         (fixture / "src").mkdir()
-        (fixture / "src/ReloadProbeCommand.cs").write_text(source, encoding="utf-8")
+        write_sources(fixture, sources)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         command = [args.godot, "--path", str(PROJECT), "--resolution", "960x540", "--", "--game=ognishchanin", "--new",
                    f"--with-mods={FIXTURE}", "--development-control", "--no-hot-reload"]
@@ -159,7 +164,7 @@ def main():
                                                         stderr=subprocess.STDOUT) as game:
             game.profile = profile
             try:
-                exercise(game, fixture, source, started, record)
+                exercise(game, fixture, sources, started, record)
                 try:
                     probe(game, "finish")
                 except (BrokenPipeError, ValueError):

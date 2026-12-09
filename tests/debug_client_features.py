@@ -204,7 +204,7 @@ def run(godot, build_output, allow_scripts, restart_cache):
         environment = make_environment(root)
         result = exercise_game(godot, workspace, root, environment, allow_scripts)
         if restart_cache:
-            fixture = workspace / "mods" / HEALTHY / "src/BootCommand.cs"
+            fixture = workspace / "mods" / HEALTHY / "src/BootCompilationCommand.cs"
             with fixture.open("a", encoding="utf-8") as source:
                 source.write("\n// Changed between two launches with the same core and cache.\n")
             result.update(exercise_game(godot, workspace, root, environment, False, verify_warm_cache=True))

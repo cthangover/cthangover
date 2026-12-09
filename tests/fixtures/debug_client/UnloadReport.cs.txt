@@ -1,0 +1,11 @@
+using System.Collections.Generic;
+
+/// <summary>What the real mod unloader released and which contexts survived collection.</summary>
+public sealed class UnloadReport
+{
+    /// <summary>Mod ids the unload ticket released.</summary>
+    public IReadOnlyList<string> Released { get; init; }
+
+    /// <summary>Mod ids whose load contexts were still alive after collection.</summary>
+    public IReadOnlyList<string> Alive { get; init; }
+}

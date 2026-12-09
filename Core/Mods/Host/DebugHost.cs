@@ -9,7 +9,7 @@ namespace Cthangover.Core.Mods.Host
     using Cthangover.Core.Games;
     using Cthangover.Core.Games.LaunchParameters;
     using Cthangover.Core.Mods.HotReload;
-    using Cthangover.Core.Mods.HotReload.Impls;
+    using Cthangover.Core.Mods.HotReload.Contracts;
     using Cthangover.Core.Utils;
     using Godot;
 
@@ -133,10 +133,10 @@ namespace Cthangover.Core.Mods.Host
                         + " (active " + bus.ActiveConnections + ")");
                 }
 
-                var quit = ModDevelopmentQuitCommand.Matches(packet.Payload);
-                if (quit && packet.ResponseWritten == null)
+                var confirmed = ModDevelopmentCommands.Resolve(packet.Payload) is { RequiresConfirmedReply: true } registration ? registration : null;
+                if (confirmed != null && packet.ResponseWritten == null)
                 {
-                    Complete(packet, Failure("app.quit requires a transport that confirms response delivery.",
+                    Complete(packet, Failure(confirmed.Label + " requires a transport that confirms response delivery; send it over the local development pipe or the debug_client MCP run tool.",
                         "reply_confirmation_required"));
                     return;
                 }
@@ -144,8 +144,8 @@ namespace Cthangover.Core.Mods.Host
                 var tree = GetTree();
                 var answer = await ModDevelopmentCommands.ExecuteAsync(tree, packet.Payload, cancellation.Token);
                 Complete(packet, answer);
-                if (quit && answer["ok"]?.GetValue<bool>() == true)
-                    await QuitAfterReply(tree, packet.ResponseWritten, cancellation.Token);
+                if (confirmed != null && answer["ok"]?.GetValue<bool>() == true)
+                    await CompleteAfterReply(tree, confirmed, packet.ResponseWritten, cancellation.Token);
             }
             catch (OperationCanceledException error) when (packet.Cancellation.IsCancellationRequested)
             {
@@ -166,20 +166,26 @@ namespace Cthangover.Core.Mods.Host
             }
         }
 
-        private static async Task QuitAfterReply(SceneTree tree, Task<bool> responseWritten, CancellationToken cancellation)
+        /// <summary>
+        /// Runs the post-reply part of a command declaring <see cref="ModDevelopmentCommand.RequiresConfirmedReply"/> once
+        /// the transport confirms the reply was flushed; skips it (and logs) when delivery fails or is not confirmed in
+        /// six seconds, so e.g. <c>app.quit</c> never exits with its acknowledgement undelivered.
+        /// </summary>
+        private static async Task CompleteAfterReply(SceneTree tree, ModDevelopmentCommandRegistration registration,
+            Task<bool> responseWritten, CancellationToken cancellation)
         {
             try
             {
                 if (await responseWritten.WaitAsync(TimeSpan.FromSeconds(6), cancellation))
                 {
-                    ApplicationExit.Quit(tree);
+                    registration.Command.CompleteAfterReply(tree);
                     return;
                 }
             }
             catch (Exception error) when (error is TimeoutException or OperationCanceledException)
             {
             }
-            DebugHostInstance.Log("app.quit cancelled before the response was flushed.", LogLevel.Warning);
+            DebugHostInstance.Log(registration.Label + " cancelled before the response was flushed.", LogLevel.Warning);
         }
 
         private void Complete(DebugHostPacket packet, JsonObject answer)

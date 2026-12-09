@@ -1,0 +1,4 @@
+/// <summary>Arguments of the reload probe commands that take none.</summary>
+public sealed class ReloadProbeNoInput
+{
+}

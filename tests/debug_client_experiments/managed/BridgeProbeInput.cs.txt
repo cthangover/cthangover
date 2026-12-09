@@ -1,0 +1,4 @@
+/// <summary>Arguments of mcp.probe: none.</summary>
+public sealed class BridgeProbeInput
+{
+}

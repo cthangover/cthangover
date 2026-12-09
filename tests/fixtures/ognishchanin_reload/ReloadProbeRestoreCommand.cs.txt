@@ -1,0 +1,21 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Games;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Loads the replay slot written by checkpoint and enters it.</summary>
+public sealed class ReloadProbeRestoreCommand : ModDevelopmentCommand<ReloadProbeNoInput, ReloadProbeEmpty>
+{
+    public override string Name => "restore";
+
+    public override string Description => "Loads and enters the replay checkpoint slot.";
+
+    public override Task<ReloadProbeEmpty> ExecuteAsync(ReloadProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        if (!GameSession.LoadAndEnter(context.Tree.Root.GetNode("SceneManager"), ReloadProbeSupport.Slot))
+            throw new InvalidOperationException("The replay checkpoint could not be restored; send checkpoint first.");
+        context.MarkChanged();
+        return Task.FromResult(new ReloadProbeEmpty());
+    }
+}

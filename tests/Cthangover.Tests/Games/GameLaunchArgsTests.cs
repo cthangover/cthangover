@@ -10,6 +10,7 @@ namespace Engine.Tests.Games
     /// The launch args decide what the boot loads: one game (<c>--game</c>),
     /// a save of it or a new run, extra mods, or every mod.
     /// </summary>
+    [Collection(Cthangover.Tests.Mods.HotReload.Kernel.LaunchArgsCollection.Name)]
     public class GameLaunchArgsTests
     {
         [Fact]

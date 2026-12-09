@@ -1,0 +1,17 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+
+/// <summary>Reads the probed actor's identities, or why it is not ready yet.</summary>
+public sealed class ReloadProbeInspectCommand : ModDevelopmentCommand<ReloadProbeInspectInput, ReloadProbeState>
+{
+    public override string Name => "inspect";
+
+    public override string Description => "Returns the probed actor's live identities, or ready=false while its location prepares.";
+
+    public override Task<ReloadProbeState> ExecuteAsync(ReloadProbeInspectInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var actor = ReloadProbeSupport.ReadyActor();
+        return Task.FromResult<ReloadProbeState>(actor == null ? ReloadProbeSupport.NotReady() : ReloadProbeSupport.Snapshot(actor, input.Patched));
+    }
+}

@@ -1,0 +1,23 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Cthangover.Core.Mods.HotReload;
+using Cthangover.Core.Settings;
+
+/// <summary>Saves a manual slot and the replay slot once the actor is ready, then returns the snapshot.</summary>
+public sealed class ReloadProbeCheckpointCommand : ModDevelopmentCommand<ReloadProbeNoInput, ReloadProbeState>
+{
+    public override string Name => "checkpoint";
+
+    public override string Description => "Saves p0_manual and the replay slot when the actor is ready and returns its snapshot (ready=false saves nothing).";
+
+    public override Task<ReloadProbeState> ExecuteAsync(ReloadProbeNoInput input, ModDevelopmentContext context, CancellationToken token)
+    {
+        var actor = ReloadProbeSupport.ReadyActor();
+        if (actor == null)
+            return Task.FromResult<ReloadProbeState>(ReloadProbeSupport.NotReady());
+        SaveService.Save("p0_manual");
+        SaveService.Save(ReloadProbeSupport.Slot, rememberSession: false);
+        context.MarkChanged();
+        return Task.FromResult<ReloadProbeState>(ReloadProbeSupport.Snapshot(actor, false));
+    }
+}

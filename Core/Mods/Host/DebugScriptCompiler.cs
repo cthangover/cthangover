@@ -5,7 +5,7 @@ namespace Cthangover.Core.Mods.Host
     using System.IO;
     using System.Reflection;
     using System.Text;
-    using System.Text.Json.Nodes;
+    using Cthangover.Core.Mods.HotReload.Impls.Scripts;
     using System.Threading;
     using Cthangover.Core.Mods.Compilation;
     using Godot;
@@ -32,7 +32,7 @@ namespace Cthangover.Core.Mods.Host
             this.cancellationToken = cancellationToken;
         }
 
-        internal (byte[] Image, byte[] Symbols, JsonArray Diagnostics) Compile()
+        internal (byte[] Image, byte[] Symbols, List<ScriptDiagnostic> Diagnostics) Compile()
         {
             var references = new List<MetadataReference>();
             foreach (var file in FrameworkReferencePack.AssemblyPaths)
@@ -56,7 +56,7 @@ namespace Cthangover.Core.Mods.Host
                 options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb, pdbFilePath: name + ".pdb"),
                 cancellationToken: cancellationToken);
 
-            var diagnostics = new JsonArray();
+            var diagnostics = new List<ScriptDiagnostic>();
             AddDiagnostics(result.Diagnostics, DiagnosticSeverity.Error, diagnostics);
             AddDiagnostics(result.Diagnostics, DiagnosticSeverity.Warning, diagnostics);
             return result.Success ? (image.ToArray(), symbols.ToArray(), diagnostics) : (null, null, diagnostics);
@@ -72,7 +72,7 @@ namespace Cthangover.Core.Mods.Host
             references.Add(MetadataReference.CreateFromFile(path));
         }
 
-        private static void AddDiagnostics(IEnumerable<Diagnostic> source, DiagnosticSeverity severity, JsonArray destination)
+        private static void AddDiagnostics(IEnumerable<Diagnostic> source, DiagnosticSeverity severity, List<ScriptDiagnostic> destination)
         {
             foreach (var diagnostic in source)
             {
@@ -82,20 +82,17 @@ namespace Cthangover.Core.Mods.Host
                     continue;
 
                 var message = diagnostic.GetMessage();
-                var result = new JsonObject
+                var located = diagnostic.Location.IsInSource;
+                var position = located ? diagnostic.Location.GetLineSpan() : default;
+                destination.Add(new ScriptDiagnostic
                 {
-                    ["severity"] = severity == DiagnosticSeverity.Error ? "error" : "warning",
-                    ["code"] = diagnostic.Id,
-                    ["message"] = message.Length <= MaxDiagnosticLength ? message : message[..MaxDiagnosticLength]
-                };
-                if (diagnostic.Location.IsInSource)
-                {
-                    var position = diagnostic.Location.GetLineSpan();
-                    result["file"] = position.Path;
-                    result["line"] = position.StartLinePosition.Line + 1;
-                    result["column"] = position.StartLinePosition.Character + 1;
-                }
-                destination.Add(result);
+                    Severity = severity == DiagnosticSeverity.Error ? "error" : "warning",
+                    Code = diagnostic.Id,
+                    Message = message.Length <= MaxDiagnosticLength ? message : message[..MaxDiagnosticLength],
+                    File = located ? position.Path : null,
+                    Line = located ? position.StartLinePosition.Line + 1 : null,
+                    Column = located ? position.StartLinePosition.Character + 1 : null,
+                });
             }
         }
     }

@@ -2,8 +2,6 @@ namespace Cthangover.Core.Mods.Host
 {
     using System;
     using System.Collections.Generic;
-    using System.Text.Json;
-    using System.Text.Json.Nodes;
     using Cthangover.Core.Utils;
 
     /// <summary>
@@ -119,7 +117,7 @@ namespace Cthangover.Core.Mods.Host
         }
 
         /// <summary>Captures records and their paging cursor together, before another producer can append.</summary>
-        internal static JsonObject Read(long? since, int limit, LogLevel minimum, string mod)
+        internal static ModErrorFeedPage Read(long? since, int limit, LogLevel minimum, string mod)
         {
             List<Record> page;
             long latest;
@@ -145,14 +143,9 @@ namespace Cthangover.Core.Mods.Host
                 dropped = since.HasValue && Records.Count > 0 && since.Value < Records[0].Sequence - 1;
             }
 
-            return new JsonObject
+            return new ModErrorFeedPage
             {
-                ["entries"] = JsonSerializer.SerializeToNode(page),
-                ["latest"] = latest,
-                ["next"] = next,
-                ["has_more"] = hasMore,
-                ["older_available"] = olderAvailable,
-                ["history_truncated"] = dropped
+                Entries = page, Latest = latest, Next = next, HasMore = hasMore, OlderAvailable = olderAvailable, HistoryTruncated = dropped,
             };
         }
 

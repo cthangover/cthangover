@@ -1,0 +1,20 @@
+/// <summary>Identities and values the reload smoke compares across reloads.</summary>
+public sealed class ReloadProbeSnapshot : ReloadProbeState
+{
+    public bool Ready { get; init; } = true;
+    public int Revision { get; init; }
+    public ulong Host { get; init; }
+    public ulong Body { get; init; }
+    public ulong Collider { get; init; }
+    public ulong? DockCollision { get; init; }
+    public float[] DockPosition { get; init; }
+    public ulong Model { get; init; }
+    public ulong Animation { get; init; }
+    public long Action { get; init; }
+    public float[] Position { get; init; }
+    public float Radius { get; init; }
+    public float SocketX { get; init; }
+    public string Lod { get; init; }
+    public string NavStatus { get; init; }
+    public int? NavPoints { get; init; }
+}

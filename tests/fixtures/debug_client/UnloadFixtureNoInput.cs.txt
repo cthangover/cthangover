@@ -1,0 +1,4 @@
+/// <summary>Arguments of the unload fixture commands: none.</summary>
+public sealed class UnloadFixtureNoInput
+{
+}

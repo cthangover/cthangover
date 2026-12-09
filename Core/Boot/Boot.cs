@@ -108,6 +108,7 @@ namespace Cthangover.Core.Bootstrap
             try
             {
                 Phase = BootPhase.PreparingPaths;
+                Mods.HotReload.ModDevelopmentCommands.RegisterKernel();
                 // The whole pipeline runs under ModRegistry's pipeline lock
                 // (pipelineRunning is set for its duration), so a stray
                 // concurrent Initialize from a background thread or tooling is
@@ -164,6 +165,7 @@ namespace Cthangover.Core.Bootstrap
             try
             {
                 Phase = BootPhase.PreparingPaths;
+                Mods.HotReload.ModDevelopmentCommands.RegisterKernel();
                 BootProgress.EnterPhase(BootPhase.PreparingPaths);
                 ModManager.Instance.PreparePaths();
 

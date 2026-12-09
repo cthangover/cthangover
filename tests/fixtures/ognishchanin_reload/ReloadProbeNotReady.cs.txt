@@ -1,0 +1,12 @@
+/// <summary>The probed actor is not on the floor of a ready location yet.</summary>
+public sealed class ReloadProbeNotReady : ReloadProbeState
+{
+    /// <summary>Always false.</summary>
+    public bool Ready { get; init; }
+
+    /// <summary>True when the actor exists in the session.</summary>
+    public bool ActorExists { get; init; }
+
+    /// <summary>Readiness of the actor's location, or null without an actor.</summary>
+    public bool? LocationReady { get; init; }
+}

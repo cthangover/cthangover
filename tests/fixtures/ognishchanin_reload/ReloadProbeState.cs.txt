@@ -1,0 +1,8 @@
+using System.Text.Json.Serialization;
+
+/// <summary>Result of inspect and checkpoint: the not-ready marker or the live snapshot, flat without a discriminator.</summary>
+[JsonDerivedType(typeof(ReloadProbeNotReady))]
+[JsonDerivedType(typeof(ReloadProbeSnapshot))]
+public abstract class ReloadProbeState
+{
+}

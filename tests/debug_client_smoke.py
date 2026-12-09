@@ -61,8 +61,8 @@ def install_fixtures(workspace):
     assert (mod / "lib/DebugClient.Mcp.dll").is_file(), "Build the Release MCP bridge first."
     shutil.copytree(mod, workspace / "mods/debug_client",
                     ignore=shutil.ignore_patterns(".git", "source_code", "docs"))
-    shutil.copyfile(PROJECT / "tests/fixtures/debug_client/UnloadDuringCommand.cs.txt",
-                    workspace / "mods" / HEALTHY / "src/UnloadDuringCommand.cs")
+    for source in (PROJECT / "tests/fixtures/debug_client").glob("*.cs.txt"):
+        shutil.copyfile(source, workspace / "mods" / HEALTHY / "src" / source.name.removesuffix(".txt"))
 
 
 def wait_ready(game, core_log, marker):

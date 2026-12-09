@@ -8,44 +8,63 @@ namespace Cthangover.Core.Utils
     using System.Text.Json.Nodes;
     using System.Text.RegularExpressions;
     using System.Threading;
+    using Cthangover.Core.Mods.HotReload.Impls.Journal;
 
-    /// <summary>Evaluates selectors and page budgets on detached records outside the writer's lock.</summary>
+    /// <summary>
+    /// Evaluates selectors and page budgets on detached records outside the writer's lock. It serves the typed
+    /// <c>log.query</c> and <c>log.summary</c> inputs, already validated by the contract binder (kinds, lengths and
+    /// ranges), and refuses only the combinations the binder cannot see. Rows are admitted against the UTF-8 byte
+    /// budget in their serialized form; <see cref="PageEnvelopeBytes"/> reserves room for the typed envelope.
+    /// </summary>
     internal static class DiagnosticLogQuery
     {
         private const int ScanLimit = 4096;
-        private const int MaxResponseBytes = 128 * 1024;
         private const int PageEnvelopeBytes = 1536;
         private const int MaxCategories = 32;
         private static readonly TimeSpan QueryBudget = TimeSpan.FromMilliseconds(50);
 
-        internal static JsonObject Read(DiagnosticLogBuffer buffer, JsonObject request, bool summary, CancellationToken token)
+        /// <summary>One <c>log.query</c> page, count page or context page; throws <see cref="ArgumentException"/> on a refused combination.</summary>
+        internal static LogQueryOutput Query(DiagnosticLogBuffer buffer, LogQueryInput input, CancellationToken token)
         {
-            var filter = new DiagnosticLogFilter(request);
-            var countsOnly = !summary && DiagnosticLogFilter.Boolean(request, "counts_only");
-            var collapse = !summary && DiagnosticLogFilter.Boolean(request, "collapse");
-            var context = Limit(request, "context", 0, 0, 12);
-            if (context > 0 && (countsOnly || collapse || summary))
-                throw new ArgumentException("context requires an ordinary log.query page.");
+            if (input.Context > 0 && (input.CountsOnly || input.Collapse))
+                throw new ArgumentException($"field 'context' received {input.Context}, but context applies only to an ordinary page; "
+                    + "send it without counts_only and collapse, or set context to 0.");
+            return (LogQueryOutput)Read(buffer, input, input, token);
+        }
 
-            var maximum = Limit(request, "max", 100, 1, 256);
-            var remainingBytes = Limit(request, "max_bytes", MaxResponseBytes, 4096, MaxResponseBytes) - PageEnvelopeBytes;
-            var mark = DiagnosticLogFilter.String(request, "mark", 64);
-            var since = DiagnosticLogFilter.Number(request, "since") ?? 0;
-            if (mark != null)
-                since = Math.Max(since, buffer.MarkSequence(mark));
-            var lower = DiagnosticLogFilter.Number(request, "min_seq") ?? 0;
+        /// <summary>One <c>log.summary</c> of the selected interval.</summary>
+        internal static LogSummaryOutput Summarize(DiagnosticLogBuffer buffer, LogSummaryInput input, CancellationToken token)
+            => (LogSummaryOutput)Read(buffer, input, null, token);
+
+        private static LogInterval Read(DiagnosticLogBuffer buffer, LogSelectionInput selection, LogQueryInput query, CancellationToken token)
+        {
+            var filter = new DiagnosticLogFilter(selection);
+            var summary = query == null;
+            var countsOnly = query?.CountsOnly == true;
+            var collapse = !countsOnly && query?.Collapse == true;
+            var context = query?.Context ?? 0;
+            var maximum = query?.Max ?? 0;
+            var remainingBytes = selection.MaxBytes - PageEnvelopeBytes;
+            var since = selection.Since ?? 0;
+            if (selection.Mark != null)
+                since = Math.Max(since, buffer.MarkSequence(selection.Mark));
+            var lower = selection.MinSeq ?? 0;
             if (lower > 0)
                 since = Math.Max(since, lower - 1);
-            var through = DiagnosticLogFilter.Number(request, "through");
-            var last = DiagnosticLogFilter.Number(request, "max_seq");
+            var through = selection.Through;
+            var last = selection.MaxSeq;
             if (last.HasValue)
                 through = Math.Min(through ?? last.Value, last.Value);
 
+            LogInterval result = summary ? new LogSummaryOutput()
+                : countsOnly ? new LogCountPage()
+                : context > 0 ? new LogContextPage()
+                : new LogEntryPage();
             var page = buffer.Read(since, through, ScanLimit, context);
-            var entries = new JsonArray();
-            var neighbors = new JsonArray();
-            var firstErrors = new JsonArray();
-            var exceptions = new JsonArray();
+            var entries = new List<JsonObject>();
+            var neighbors = new List<JsonObject>();
+            var firstErrors = new List<JsonObject>();
+            var exceptions = new List<JsonObject>();
             var levels = new int[4];
             var categories = new Dictionary<string, int>(StringComparer.Ordinal);
             var groups = new Dictionary<(LogLevel, string, string, string), JsonObject>();
@@ -71,7 +90,8 @@ namespace Cthangover.Core.Utils
                 }
                 catch (RegexMatchTimeoutException error)
                 {
-                    throw new ArgumentException("The log expression exceeded its per-record matching budget.", error);
+                    throw new ArgumentException($"field 'regex' received \"{filter.Expression}\", which exceeded its per-record "
+                        + $"matching budget on record {entry.Sequence}; simplify the expression or narrow the interval.", error);
                 }
                 if (include)
                 {
@@ -114,45 +134,62 @@ namespace Cthangover.Core.Utils
                 scanned++;
             }
 
-            var result = new JsonObject
+            result.Oldest = page.Oldest;
+            result.Latest = page.Latest;
+            result.Through = page.Through;
+            result.Next = next;
+            result.HasMore = next < page.Through;
+            result.HistoryTruncated = page.Truncated;
+            result.Evicted = page.Evicted;
+            result.OversizeDropped = page.Dropped;
+            result.Scanned = scanned;
+            result.Matched = count;
+            result.EntriesOmitted = omittedEntries;
+            switch (result)
             {
-                ["oldest"] = page.Oldest, ["latest"] = page.Latest, ["through"] = page.Through,
-                ["next"] = next, ["has_more"] = next < page.Through, ["history_truncated"] = page.Truncated,
-                ["evicted"] = page.Evicted, ["oversize_dropped"] = page.Dropped,
-                ["scanned"] = scanned, ["matched"] = count, ["entries_omitted"] = omittedEntries
-            };
-            if (summary || countsOnly)
-                AddCounts(result, levels, categories, categoriesOmitted, ref remainingBytes);
-            if (summary)
-            {
-                var top = new JsonArray();
-                foreach (var group in repeated.Values.Where(group => group.Count > 1)
-                    .OrderByDescending(group => group.Count).ThenBy(group => group.First.Sequence).Take(10))
+                case LogSummaryOutput summaryResult:
                 {
-                    var row = group.First.ToSummary();
-                    row["count"] = group.Count;
-                    row["last_seq"] = group.Last;
-                    if (!AddWithinBudget(top, row, ref remainingBytes))
-                        break;
+                    var (levelCounts, categoryCounts, omittedCategories) = Counts(levels, categories, categoriesOmitted, ref remainingBytes);
+                    var top = new List<JsonObject>();
+                    foreach (var group in repeated.Values.Where(group => group.Count > 1)
+                        .OrderByDescending(group => group.Count).ThenBy(group => group.First.Sequence).Take(10))
+                    {
+                        var row = group.First.ToSummary();
+                        row["count"] = group.Count;
+                        row["last_seq"] = group.Last;
+                        if (!AddWithinBudget(top, row, ref remainingBytes))
+                            break;
+                    }
+                    summaryResult.Levels = levelCounts;
+                    summaryResult.Categories = categoryCounts;
+                    summaryResult.CategoryRowsOmitted = omittedCategories;
+                    summaryResult.TopRepeated = top;
+                    summaryResult.FirstErrors = firstErrors;
+                    summaryResult.Exceptions = exceptions;
+                    break;
                 }
-                result["top_repeated"] = top;
-                result["first_errors"] = firstErrors;
-                result["exceptions"] = exceptions;
-            }
-            else if (!countsOnly)
-                result["entries"] = entries;
-
-            if (matches != null)
-            {
-                var contextOmitted = AppendContext(page, matches, context, neighbors, ref remainingBytes);
-                result["context"] = neighbors;
-                result["context_omitted"] = contextOmitted;
+                case LogCountPage countPage:
+                {
+                    var (levelCounts, categoryCounts, omittedCategories) = Counts(levels, categories, categoriesOmitted, ref remainingBytes);
+                    countPage.Levels = levelCounts;
+                    countPage.Categories = categoryCounts;
+                    countPage.CategoryRowsOmitted = omittedCategories;
+                    break;
+                }
+                case LogEntryPage entryPage:
+                    entryPage.Entries = entries;
+                    if (entryPage is LogContextPage contextPage)
+                    {
+                        contextPage.ContextOmitted = AppendContext(page, matches, context, neighbors, ref remainingBytes);
+                        contextPage.Context = neighbors;
+                    }
+                    break;
             }
             return result;
         }
 
         private static bool AddEntry(DiagnosticLogRecord entry, (LogLevel, string, string, string) key, bool collapse,
-            Dictionary<(LogLevel, string, string, string), JsonObject> groups, JsonArray entries,
+            Dictionary<(LogLevel, string, string, string), JsonObject> groups, List<JsonObject> entries,
             int maximum, ref int remainingBytes, ref int omitted)
         {
             if (collapse && groups.TryGetValue(key, out var group))
@@ -189,7 +226,7 @@ namespace Cthangover.Core.Utils
         }
 
         private static int AppendContext(DiagnosticLogPage page, bool[] selected, int radius,
-            JsonArray neighbors, ref int remainingBytes)
+            List<JsonObject> neighbors, ref int remainingBytes)
         {
             var included = new bool[selected.Length];
             for (var index = 0; index < selected.Length; index++)
@@ -211,15 +248,15 @@ namespace Cthangover.Core.Utils
             return omitted;
         }
 
-        private static void AddCounts(JsonObject result, int[] levels, Dictionary<string, int> categories,
-            int categoriesOmitted, ref int remainingBytes)
+        private static (LogLevelCounts Levels, Dictionary<string, int> Categories, int Omitted) Counts(int[] levels,
+            Dictionary<string, int> categories, int categoriesOmitted, ref int remainingBytes)
         {
-            result["levels"] = new JsonObject
+            var levelCounts = new LogLevelCounts
             {
-                ["debug"] = levels[(int)LogLevel.Debug], ["message"] = levels[(int)LogLevel.Message],
-                ["warning"] = levels[(int)LogLevel.Warning], ["error"] = levels[(int)LogLevel.Error]
+                Debug = levels[(int)LogLevel.Debug], Message = levels[(int)LogLevel.Message],
+                Warning = levels[(int)LogLevel.Warning], Error = levels[(int)LogLevel.Error],
             };
-            var counts = new JsonObject();
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var (category, count) in categories)
             {
                 var bytes = Encoding.UTF8.GetByteCount(new JsonObject { [category] = count }.ToJsonString()) + 1;
@@ -231,11 +268,10 @@ namespace Cthangover.Core.Utils
                 counts[category] = count;
                 remainingBytes -= bytes;
             }
-            result["categories"] = counts;
-            result["category_rows_omitted"] = categoriesOmitted;
+            return (levelCounts, counts, categoriesOmitted);
         }
 
-        private static bool AddWithinBudget(JsonArray entries, JsonObject entry, ref int remainingBytes, int reserve = 0)
+        private static bool AddWithinBudget(List<JsonObject> entries, JsonObject entry, ref int remainingBytes, int reserve = 0)
         {
             var bytes = Encoding.UTF8.GetByteCount(entry.ToJsonString()) + 1 + reserve;
             if (bytes > remainingBytes)
@@ -244,8 +280,5 @@ namespace Cthangover.Core.Utils
             remainingBytes -= bytes;
             return true;
         }
-
-        private static int Limit(JsonObject request, string field, int fallback, int minimum, int maximum)
-            => (int)Math.Clamp(DiagnosticLogFilter.Number(request, field) ?? fallback, minimum, maximum);
     }
 }

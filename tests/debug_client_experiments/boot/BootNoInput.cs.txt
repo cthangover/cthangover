@@ -1,0 +1,4 @@
+/// <summary>Arguments of the healthy boot fixture commands: none.</summary>
+public sealed class BootNoInput
+{
+}

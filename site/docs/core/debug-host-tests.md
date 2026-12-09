@@ -12,6 +12,8 @@ Use the development endpoint to inspect runs without opening a report file. The 
 | `tests.attachment` | `run_id`, entry `id`, `sha256`, byte `offset`, `length` up to 512 KiB (default 32 KiB). Returns a Base64 chunk and the next byte offset. |
 | `tests.results.ack` | `run_id`. Releases the consumed result and its attachments. Call only after retrieving what you need. |
 
+Each command accepts only the fields listed for it, and for `tests.results` only the fields of the selected `view`. A value outside a stated range is refused rather than clamped. Request `{"command":"describe","name":"tests.results"}` for the exact schema. Without `run_id`, `tests.status`, `tests.results` and `tests.attachment` use the latest run. An unknown `run_id` is refused. `tests.status` reports `idle` only before the first run. `tests.results.ack` requires `run_id`.
+
 ```json
 {"command":"tests.results","run_id":"<run>","view":"toc","kind":"metric","violations_only":true,"limit":10}
 ```
@@ -36,7 +38,7 @@ unchanged. The default 32 KiB still works with previous clients and older server
 
 For diagnostics, `io_timing:true` adds `transport_timing.dispatch_ms` and
 `transport_timing.json_ms` on local report reads. Attachment results also include
-`encoding_ms` for JSON node creation and base64 conversion. The client can time
+`encoding_ms` for the base64 conversion. The client can time
 the full exchange and connection open. Dispatch includes time waiting on the game
 thread. The reported JSON time covers serialization before timing fields and UTF‑8
 framing. These optional values never affect cursors or chunk contents.

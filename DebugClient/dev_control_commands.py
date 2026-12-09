@@ -6,6 +6,10 @@ import re
 import sys
 
 
+# Parsed options that configure the client itself and never travel to the game: commands refuse unknown fields.
+CLIENT_OPTIONS = frozenset(("pid", "strategy", "discovery", "connect_timeout"))
+
+
 class CommandStrategy:
     """Own one command's help, argument declarations and request mapping."""
 
@@ -31,7 +35,7 @@ class CommandStrategy:
         return {
             "command": self.name,
             **{key: value for key, value in vars(args).items()
-               if key not in ("pid", "strategy") and value is not None},
+               if key not in CLIENT_OPTIONS and value is not None},
         }
 
 

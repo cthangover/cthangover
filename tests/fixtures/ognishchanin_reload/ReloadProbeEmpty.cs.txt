@@ -1,0 +1,4 @@
+/// <summary>Result of restore and finish: an empty object.</summary>
+public sealed class ReloadProbeEmpty
+{
+}

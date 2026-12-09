@@ -33,7 +33,7 @@ def run(project, output, godot):
                 reply = request(process.pid, replace)
                 if reply["ok"]:
                     break
-                if reply.get("error") != "A ready 3D location is required." or time.monotonic() > deadline:
+                if "no ready 3D location is active" not in reply.get("error", "") or time.monotonic() > deadline:
                     raise RuntimeError(reply)
                 time.sleep(0.5)
             old_model = reply["result"]
