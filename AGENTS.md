@@ -42,6 +42,21 @@ Use [Raycast vision (Рейкастовое зрение)](site/docs/core/debug-
 objects, recipes, materials or wind response in the current view. Inspect a frame as a last resort when the
 text results cannot answer the question. Leave visual acceptance of colour and composition to the reviewer.
 
+**"Look at it" means raycast vision.** When the owner asks an agent to look at, see or check something in the
+running game ("посмотри", "глянь", "что там видно"), aim the camera at it and run `vision.raycast` before anything
+else, and answer from its text result. Take a frame only when vision cannot answer (for example it returns no
+hits for the thing in question); say so in the reply and report the missing coverage as a DebugHost gap.
+
+**Owner-facing debug controls.** Do not hand the owner DebugHost JSON to type. When the owner has to switch,
+tune or compare something in the running game, put controls for it on the
+[on-screen debug panel](site/docs/core/debug-host.md#debug-panel) (`ui_base`): `debug_panel.add` creates a
+button, check, option list, slider or section header bound to any DebugHost request, and the control runs that
+request when the owner uses it. Supply only `id`, a Russian `label`, `kind`, `section` and the bound request;
+the panel computes position, size and style itself and fills in `operation_id`. `debug_panel.add` with an
+existing `id` replaces that control, `debug_panel.remove` deletes one control or a whole `section`,
+`debug_panel.clear` removes everything so another tool set can be built, and `debug_panel.list` returns the
+values the owner chose. Remove the controls of a finished review.
+
 **Core vision in every game.** Use `vision.raycast` to inspect visible 3D, 2D and UI nodes and
 `vision.clear` to dismiss the overlay. The shared implementation lives in `Core/Mods/Vision`.
 
