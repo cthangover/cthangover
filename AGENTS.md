@@ -55,7 +55,12 @@ request when the owner uses it. Supply only `id`, a Russian `label`, `kind`, `se
 the panel computes position, size and style itself and fills in `operation_id`. `debug_panel.add` with an
 existing `id` replaces that control, `debug_panel.remove` deletes one control or a whole `section`,
 `debug_panel.clear` removes everything so another tool set can be built, and `debug_panel.list` returns the
-values the owner chose. Remove the controls of a finished review.
+values the owner chose. **Build or rebuild a panel with one `debug_panel.apply` call, never one call per control:**
+it takes `clear`, `remove` (ids), `remove_sections`, `remove_prefixes` and `items` (controls as `add` takes them)
+and reports each entry, so a tool replaces only its own sections. A control's `read` must be a cheap getter (it runs
+on every refresh pass on the game-thread queue). Batch host-side work the same way: one host action per test
+window (a script that issues the whole sequence, polls inside, aborts at the first call without a reply and
+returns one result), with a Russian description saying what that action does. Remove the controls of a finished review.
 
 **Core vision in every game.** Use `vision.raycast` to inspect visible 3D, 2D and UI nodes and
 `vision.clear` to dismiss the overlay. The shared implementation lives in `Core/Mods/Vision`.

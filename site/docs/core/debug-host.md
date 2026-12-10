@@ -201,14 +201,17 @@ For example, the Ognishchanin battle profiling fixture exposes `battle.status` a
 
 A request template is `{"provider": "<mod, omitted for kernel commands>", "command": "<name>", "fields": {...}}`. The panel adds `command`, `provider` and a fresh `operation_id` to every use. It sends through the same queue as an external request (`DebugHost.ExecuteAsync`), with the same validation and consent rules. A control in flight is disabled until its reply arrives. Afterwards the control shows `✓` briefly or `✗ <code>: <message>` until the next use. A value is kept only after a successful call, so a refused switch springs back.
 
-A value control may also carry `read` (a request template that reports the live state) and `read_field` (a dotted path into that reply's `result`, for example `far_end` or `frame.mean_ms`). The panel sends every `read` after `debug_panel.add`, after any successful use of a control (a preset may move other values) and when the owner presses ⟳ in the header. A check takes `true` or a non-zero number as on, a slider snaps the number to its step, and an option matches a choice `id` or `value`. Without `read` a control shows the last value set through the panel, which goes stale when something else changes it.
+A value control may also carry `read` (a request template that reports the live state) and `read_field` (a dotted path into that reply's `result`, for example `far_end` or `frame.mean_ms`). The panel sends every `read` after `debug_panel.add` or `debug_panel.apply`, after any successful use of a control (a preset may move other values) and when the owner presses ⟳ in the header. Read passes never overlap: a request during a pass runs one more pass after it, and each read gives up after 5 s. A `read` must be a cheap getter: it runs on every pass, on the one game-thread command queue, so a debug script or a command that rebuilds content does not belong there. A check takes `true` or a non-zero number as on, a slider snaps the number to its step, and an option matches a choice `id` or `value`. Without `read` a control shows the last value set through the panel, which goes stale when something else changes it.
 
 | Command (provider `ui_base`) | Effect |
 |---|---|
+| `debug_panel.apply` | Batch edit in one call: `clear`, `remove` (ids), `remove_sections`, `remove_prefixes` (id prefixes), then `items` (controls in display order, each as `debug_panel.add` takes it). Steps run in that order, so a tool replaces its own sections without touching other tools' controls. Reports every entry as `added`, `replaced`, `removed`, `not_found` or `refused`; a missing id or an invalid item does not fail the rest. Starts one read pass |
 | `debug_panel.add` | Adds the control, or replaces the control with the same `id` in place. A replacement without `value` keeps the owner's current value |
 | `debug_panel.remove` | Removes one control by `id`, or every control of one `section` with its header |
 | `debug_panel.clear` | Removes every control; a reply still in flight no longer reaches any control |
 | `debug_panel.list` | Returns the controls with their current `value`, `busy`, `calls`, `last_ok`, `last_code` and `last_message` |
+
+**Build a panel with one `debug_panel.apply` call, never one call per control.** Each call is a transport round trip (and, through the Windows bridge, one host action); a 90-control panel built control by control took over two minutes.
 
 Refusals: `panel_control_invalid` (a description contradicts its kind, for example a slider without `min` < `max`, or a template field naming a transport field) and `panel_control_unknown` (no such `id` or `section`).
 
@@ -221,6 +224,10 @@ Refusals: `panel_control_invalid` (a description contradicts its kind, for examp
  "read":{"provider":"terrain_base","command":"terrain.grass.layers"},"read_field":"far_end"}
 {"provider":"ui_base","command":"debug_panel.remove","section":"Обзор травы"}
 {"provider":"ui_base","command":"debug_panel.clear"}
+{"provider":"ui_base","command":"debug_panel.apply","remove_sections":["Обзор травы"],"items":[
+ {"id":"grass_review","label":"Обзор травы","kind":"section"},
+ {"id":"far_end","label":"Конец дальней полосы, м","kind":"slider","section":"Обзор травы","request":{"provider":"terrain_base","command":"terrain.grass.layers"},
+  "value_field":"far_end","min":0,"max":200,"step":5,"read":{"provider":"terrain_base","command":"terrain.grass.layers"},"read_field":"far_end"}]}
 ```
 
 Read what the owner chose with `debug_panel.list`. When a request file passes through a Windows shell, write non-ASCII labels as `\u` escapes: a file read without a byte order mark loses its Cyrillic.
